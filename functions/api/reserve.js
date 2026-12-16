@@ -99,7 +99,10 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
-    if (!env.SUPABASE_URL || !env.SUPABASE_KEY) {
+    const supabaseKey =
+      env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_KEY;
+
+    if (!env.SUPABASE_URL || !supabaseKey) {
       throw new Error("Supabase configuration is missing");
     }
 
@@ -142,8 +145,8 @@ export async function onRequestPost({ request, env }) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "apikey": env.SUPABASE_KEY,
-          "Authorization": `Bearer ${env.SUPABASE_KEY}`
+          "apikey": supabaseKey,
+          "Authorization": `Bearer ${supabaseKey}`
         },
         body: JSON.stringify({
           p_game_id: "cd20422e-5b57-40ab-a318-1c8738b3d76d",

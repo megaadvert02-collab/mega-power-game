@@ -31,7 +31,6 @@ async function verifyTelegram(initData, botToken) {
 
   const encoder = new TextEncoder();
 
-  // Telegram derives the secret key with WebAppData as the HMAC key.
   const secretKey = await crypto.subtle.importKey(
     "raw",
     encoder.encode("WebAppData"),
@@ -64,11 +63,12 @@ async function verifyTelegram(initData, botToken) {
     .map(b => b.toString(16).padStart(2, "0"))
     .join("");
 
-  // Constant-time comparison
   let difference = 0;
 
   for (let i = 0; i < 64; i++) {
-    difference |= calculatedHash.charCodeAt(i) ^ hash.toLowerCase().charCodeAt(i);
+    difference |=
+      calculatedHash.charCodeAt(i) ^
+      hash.toLowerCase().charCodeAt(i);
   }
 
   if (difference !== 0) {
@@ -83,7 +83,7 @@ async function verifyTelegram(initData, botToken) {
     throw new Error("Invalid Telegram user data");
   }
 
-  if (!user?.id || !user.first_name) {
+  if (!Number.isSafeInteger(user?.id) || !user.first_name) {
     throw new Error("Telegram user not found");
   }
 
@@ -92,21 +92,17 @@ async function verifyTelegram(initData, botToken) {
 
 export async function onRequestPost({ request, env }) {
   try {
-    if (request.method !== "POST") {
-      return Response.json(
-        { error: "Method not allowed" },
-        { status: 405 }
+    const supabaseUrl = env.SUPABASE_URL;
+    const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!supabaseUrl || !serviceKey) {
+      throw new Error(
+        "Missing Supabase URL or service role key in Cloudflare"
       );
     }
 
-    const supabaseKey =
-      env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_KEY;
-
-    if (!env.SUPABASE_URL || !supabaseKey) {
-      throw new Error("Supabase configuration is missing");
-    }
-
-    const { initData, numbers } = await request.json();
+    const body = await request.json();
+    const { initData, numbers } = body;
 
     if (!initData || !Array.isArray(numbers)) {
       return Response.json(
@@ -140,13 +136,13 @@ export async function onRequestPost({ request, env }) {
     ].filter(Boolean).join(" ");
 
     const response = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/rpc/reserve_numbers`,
+      `${supabaseUrl}/rest/v1/rpc/reserve_numbers`,
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "apikey": supabaseKey,
-          "Authorization": `Bearer ${supabaseKey}`
+          "apikey": serviceKey,
+          "Authorization": `Bearer ${serviceKey}`
         },
         body: JSON.stringify({
           p_game_id: "cd20422e-5b57-40ab-a318-1c8738b3d76d",
@@ -168,13 +164,14 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (!response.ok) {
+      const message =
+        result?.message ||
+        result?.details ||
+        "Reservation failed";
+
       return Response.json(
-        {
-          error: result?.message ||
-                 result?.details ||
-                 "Reservation failed"
-        },
-        { status: response.status }
+        { error: message },
+        { status: 400 }
       );
     }
 
@@ -183,7 +180,7 @@ export async function onRequestPost({ request, env }) {
       reservation_id: result,
       numbers,
       total: numbers.length * 20,
-      message: "Numbers reserved successfully"
+      message: "Numbers purchased successfully"
     });
 
   } catch (error) {

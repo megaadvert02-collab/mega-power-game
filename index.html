@@ -361,11 +361,21 @@ submitDepositButton.addEventListener('click', async () => {
         transactionReference
       })
     });
-    const result = await response.json();
+   
+const responseText = await response.text();
 
-    if (!response.ok || !result.success) {
-      throw new Error(result.error || 'Could not submit deposit.');
-    }
+let result;
+
+try {
+  result = responseText ? JSON.parse(responseText) : {};
+} catch {
+  throw new Error('Invalid server response. Please try again.');
+}
+
+if (!response.ok || !result.success) {
+  throw new Error(result.error || 'Could not submit deposit.');
+}
+
 
     depositMessage.textContent =
       'Deposit submitted successfully. Status: PENDING. Your wallet will be credited after verification.';

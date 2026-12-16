@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -61,27 +62,110 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 <button class="primary" id="continue" disabled type="button">
 Continue
 </button>
-<p class="notice">Demo preview only. No payment is collected and no number is actually reserved yet.</p>
+<p class="notice" id="notice">Select your numbers to continue to reservation.</p>
 </aside>
 </div>
 <footer>MEGA POWER · Built for a simple, clear game experience</footer>
 </div>
+
 <script>
-const selected=new Set(), price=20;
-const groups=document.getElementById('groups');
-for(let g=0;g<5;g++){
- const section=document.createElement('div');
- section.innerHTML=`<div class="group-title">Group ${g+1} · Numbers ${g*10+1}–${g*10+10}</div><div class="numbers"></div>`;
- const grid=section.querySelector('.numbers');
- for(let n=g*10+1;n<=g*10+10;n++){
-  const b=document.createElement('button');b.className='num';b.textContent=n;
-  b.setAttribute('aria-label',`Number ${n}, available`);
-  b.onclick=()=>{if(selected.has(n)){selected.delete(n);b.classList.remove('selected')}else{selected.add(n);b.classList.add('selected')}update()};
-  grid.appendChild(b);
- }
- groups.appendChild(section);
+const selected = new Set();
+const price = 20;
+const groups = document.getElementById('groups');
+const continueButton = document.getElementById('continue');
+const notice = document.getElementById('notice');
+
+for (let g = 0; g < 5; g++) {
+  const section = document.createElement('div');
+  section.innerHTML = `<div class="group-title">Group ${g+1} · Numbers ${g*10+1}–${g*10+10}</div><div class="numbers"></div>`;
+
+  const grid = section.querySelector('.numbers');
+
+  for (let n = g*10+1; n <= g*10+10; n++) {
+    const b = document.createElement('button');
+    b.className = 'num';
+    b.textContent = n;
+    b.setAttribute('aria-label', `Number ${n}, available`);
+
+    b.onclick = () => {
+      if (selected.has(n)) {
+        selected.delete(n);
+        b.classList.remove('selected');
+      } else {
+        selected.add(n);
+        b.classList.add('selected');
+      }
+      update();
+    };
+
+    grid.appendChild(b);
+  }
+
+  groups.appendChild(section);
 }
-function update(){document.getElementById('count').textContent=selected.size;document.getElementById('total').textContent=(selected.size*price)+' ETB';document.getElementById('continue').disabled=selected.size===0}
+
+function update() {
+  document.getElementById('count').textContent = selected.size;
+  document.getElementById('total').textContent = (selected.size * price) + ' ETB';
+  continueButton.disabled = selected.size === 0;
+}
+
+continueButton.addEventListener('click', async () => {
+  if (selected.size === 0) return;
+
+  const telegram = window.Telegram?.WebApp;
+  const initData = telegram?.initData;
+
+  if (!initData) {
+    alert('Please open MEGA POWER inside Telegram.');
+    return;
+  }
+
+  continueButton.disabled = true;
+  continueButton.textContent = 'Reserving...';
+  notice.textContent = 'Processing your reservation...';
+
+  try {
+    const response = await fetch('/api/reserve', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        initData: initData,
+        numbers: [...selected]
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || 'Reservation failed.');
+    }
+
+    alert('Numbers reserved successfully!');
+
+    selected.clear();
+
+    document.querySelectorAll('.num.selected').forEach(button => {
+      button.classList.remove('selected');
+    });
+
+    notice.textContent = 'Reservation completed successfully.';
+    update();
+
+  } catch (error) {
+    alert(error.message);
+    notice.textContent = error.message;
+
+  } finally {
+    continueButton.textContent = 'Continue';
+    continueButton.disabled = selected.size === 0;
+  }
+});
+
+update();
 </script>
 </body>
 </html>
+```

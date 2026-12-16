@@ -2,12 +2,21 @@
 export async function onRequestPost({ request, env }) {
   try {
     // Authenticate the request from MacroDroid.
-    const secret = request.headers.get("Authorization") || "";
-    const expected = `Bearer ${env.SMS_WEBHOOK_SECRET}`;
+   const secret = request.headers.get("Authorization") || "";
 
-    if (!env.SMS_WEBHOOK_SECRET || secret !== expected) {
-      return json({ success: false, error: "Unauthorized" }, 401);
-    }
+if (!secret.startsWith("Bearer ") || !env.SMS_WEBHOOK_SECRET) {
+  return json({
+    success: false,
+    error: "Authorization header or Cloudflare secret is missing"
+  }, 401);
+}
+
+if (secret.slice(7) !== env.SMS_WEBHOOK_SECRET.trim()) {
+  return json({
+    success: false,
+    error: "Secret does not match"
+  }, 401);
+}
 
     const body = await request.json();
     const sms = String(body.sms || "").trim();

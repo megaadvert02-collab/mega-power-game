@@ -91,11 +91,12 @@ export async function onRequestPost({ request, env }) {
       throw new Error("Supabase configuration is missing");
     }
 
-    const { initData } = await request.json();
+    const body = await request.json();
+    const { initData } = body;
 
     if (!initData) {
       return Response.json(
-        { error: "Telegram authentication is required" },
+        { success: false, error: "Telegram authentication is required" },
         { status: 401 }
       );
     }
@@ -115,10 +116,20 @@ export async function onRequestPost({ request, env }) {
       }
     );
 
-    const data = await response.json();
+    const responseText = await response.text();
+
+    let data;
+
+    try {
+      data = responseText ? JSON.parse(responseText) : [];
+    } catch {
+      throw new Error("Supabase returned invalid JSON");
+    }
 
     if (!response.ok) {
-      throw new Error("Could not retrieve wallet balance");
+      throw new Error(
+        data?.message || data?.error || "Could not retrieve wallet balance"
+      );
     }
 
     return Response.json({
@@ -132,9 +143,9 @@ export async function onRequestPost({ request, env }) {
     });
 
   } catch (error) {
-    return Response.json(
-      { success: false, error: error.message || "Server error" },
-      { status: 400 }
-    );
+    return Response.json({
+      success: false,
+      error: error.message || "Server error"
+    }, { status: 400 });
   }
 }

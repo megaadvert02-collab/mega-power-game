@@ -1,0 +1,140 @@
+
+async function verifyTelegram(initData, botToken) {
+  if (!botToken) throw new Error("Telegram bot token is not configured");
+
+  const params = new URLSearchParams(initData);
+  const hash = params.get("hash");
+
+  if (!hash || !/^[a-f0-9]{64}$/i.test(hash)) {
+    throw new Error("Invalid Telegram verification hash");
+  }
+
+  params.delete("hash");
+
+  const authDate = Number(params.get("auth_date"));
+  const now = Math.floor(Date.now() / 1000);
+
+  if (!authDate || now - authDate > 86400 || authDate > now + 60) {
+    throw new Error("Telegram session expired. Reopen the app.");
+  }
+
+  const dataCheckString = [...params.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, value]) => `${key}=${value}`)
+    .join("\n");
+
+  const encoder = new TextEncoder();
+
+  const secretKey = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode("WebAppData"),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+
+  const secret = await crypto.subtle.sign(
+    "HMAC",
+    secretKey,
+    encoder.encode(botToken)
+  );
+
+  const validationKey = await crypto.subtle.importKey(
+    "raw",
+    secret,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    validationKey,
+    encoder.encode(dataCheckString)
+  );
+
+  const calculatedHash = [...new Uint8Array(signature)]
+    .map(b => b.toString(16).padStart(2, "0"))
+    .join("");
+
+  let difference = 0;
+
+  for (let i = 0; i < 64; i++) {
+    difference |= calculatedHash.charCodeAt(i) ^
+      hash.toLowerCase().charCodeAt(i);
+  }
+
+  if (difference !== 0) {
+    throw new Error("Telegram verification failed");
+  }
+
+  let user;
+
+  try {
+    user = JSON.parse(params.get("user") || "null");
+  } catch {
+    throw new Error("Invalid Telegram user data");
+  }
+
+  if (!Number.isSafeInteger(user?.id)) {
+    throw new Error("Telegram user not found");
+  }
+
+  return user;
+}
+
+export async function onRequestPost({ request, env }) {
+  try {
+    const key = env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!env.SUPABASE_URL || !key) {
+      throw new Error("Supabase configuration is missing");
+    }
+
+    const { initData } = await request.json();
+
+    if (!initData) {
+      return Response.json(
+        { error: "Telegram authentication is required" },
+        { status: 401 }
+      );
+    }
+
+    const user = await verifyTelegram(
+      initData,
+      env.TELEGRAM_BOT_TOKEN
+    );
+
+    const response = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/wallets?select=balance,currency&telegram_user_id=eq.${user.id}&currency=eq.ETB`,
+      {
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`
+        }
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error("Could not retrieve wallet balance");
+    }
+
+    return Response.json({
+      success: true,
+      balance: data.length ? Number(data[0].balance) : 0,
+      currency: "ETB"
+    }, {
+      headers: {
+        "Cache-Control": "no-store"
+      }
+    });
+
+  } catch (error) {
+    return Response.json(
+      { success: false, error: error.message || "Server error" },
+      { status: 400 }
+    );
+  }
+}

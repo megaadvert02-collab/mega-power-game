@@ -248,6 +248,10 @@ async function loadNumbers() {
       throw new Error(result.error || 'Could not load number board');
     }
 
+    for (let n = 1; n <= 50; n++) {
+      numberStatus.set(n, 'available');
+    }
+
     result.numbers.forEach(row => {
       const n = Number(row.number);
 
@@ -259,6 +263,12 @@ async function loadNumbers() {
         } else {
           numberStatus.set(n, 'reserved');
         }
+      }
+    });
+
+    selected.forEach(n => {
+      if (numberStatus.get(n) !== 'available') {
+        selected.delete(n);
       }
     });
 

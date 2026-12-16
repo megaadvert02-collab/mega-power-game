@@ -6,7 +6,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MEGA POWER — Number Game</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-
 <style>
 :root{--bg:#0b1220;--panel:#121d30;--muted:#91a2bb;--text:#f4f7fb;--green:#19a66a;--yellow:#e5ad32;--blue:#3979dc;--line:#263650}
 *{box-sizing:border-box}
@@ -51,6 +50,14 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .wallet-label{font-size:12px;color:#91a2bb}
 .wallet-value{font-size:25px;font-weight:800;color:#55dca7;margin-top:6px}
 .refresh-wallet{background:transparent;border:1px solid #39516e;color:#b8c6d8;border-radius:8px;padding:7px 10px;margin-top:10px;cursor:pointer;font-size:12px}
+.deposit-box{background:#0c1728;border:1px solid #293b55;border-radius:14px;padding:15px;margin:0 0 20px}
+.deposit-box h3{font-size:14px;margin:0 0 12px}
+.deposit-box label{display:block;color:#a9bad0;font-size:12px;margin:10px 0 5px}
+.deposit-box input,.deposit-box select{width:100%;background:#101e32;border:1px solid #39516e;color:#f4f7fb;border-radius:8px;padding:11px;font-size:14px}
+.deposit-account{background:#14243a;border:1px solid #2b4161;border-radius:9px;padding:10px;margin-top:10px;font-size:12px;line-height:1.6;color:#d8e3f1}
+.deposit-submit{width:100%;background:#3979dc;color:white;border:0;border-radius:9px;padding:12px;font-weight:800;margin-top:12px;cursor:pointer}
+.deposit-submit:disabled{opacity:.5;cursor:not-allowed}
+.deposit-message{font-size:12px;line-height:1.5;color:#a9bad0;margin-top:10px;overflow-wrap:anywhere}
 footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 @media(max-width:760px){
 .layout{grid-template-columns:1fr}
@@ -63,10 +70,8 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 }
 </style>
 </head>
-
 <body>
 <div class="wrap">
-
 <header>
 <div class="brand">MEGA <span>POWER</span></div>
 <div class="tag">NUMBER GAME</div>
@@ -76,7 +81,6 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 <div class="eyebrow">Your chance starts here</div>
 <h1>Choose your numbers.</h1>
 <p class="sub">Select available numbers from the board. Review your selection before continuing.</p>
-
 <div class="stats">
 <div class="stat"><strong>50</strong><small>Total numbers</small></div>
 <div class="stat"><strong>20 ETB</strong><small>Per number</small></div>
@@ -85,18 +89,15 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 </section>
 
 <div class="layout">
-
 <section class="panel">
 <h2>Number board</h2>
 <p class="hint">Choose one or more green numbers.</p>
-
 <div class="legend">
 <span><i class="dot" style="background:#19a66a"></i>Available</span>
 <span><i class="dot" style="background:#e5ad32"></i>Reserved</span>
 <span><i class="dot" style="background:#3979dc"></i>Paid</span>
 <span><i class="dot" style="background:white"></i>Selected</span>
 </div>
-
 <div class="groups" id="groups"></div>
 </section>
 
@@ -110,33 +111,45 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 <button class="refresh-wallet" id="refreshWallet" type="button">Refresh balance</button>
 </div>
 
+<div class="deposit-box">
+<h3>Deposit to your wallet</h3>
+<p class="hint">Send money to one of the accounts below, then submit your transaction reference.</p>
+<label for="depositMethod">Payment method</label>
+<select id="depositMethod">
+<option value="Telebirr">Telebirr</option>
+<option value="CBE">CBE</option>
+</select>
+<div class="deposit-account" id="depositAccount">
+<strong>Telebirr</strong><br>
+Account: 0927772029<br>
+Name: Samuel Tilahun
+</div>
+<label for="depositAmount">Amount (ETB)</label>
+<input id="depositAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter amount">
+<label for="depositReference">Transaction reference / ID</label>
+<input id="depositReference" type="text" maxlength="120" autocomplete="off" placeholder="Enter transaction reference">
+<button class="deposit-submit" id="submitDeposit" type="button">Submit deposit</button>
+<div class="deposit-message" id="depositMessage" aria-live="polite">Your deposit will remain pending until it is verified.</div>
+</div>
+
 <h2>Your selection</h2>
 <p class="hint">Review before purchasing.</p>
-
 <div class="summary-row">
 <span>Selected numbers</span>
 <strong id="count">0</strong>
 </div>
-
 <div class="summary-row">
 <span>Price per number</span>
 <strong>20 ETB</strong>
 </div>
-
 <div class="total">
 Total amount
 <strong id="total">0 ETB</strong>
 </div>
-
-<button class="primary" id="continue" disabled type="button">
-Continue
-</button>
-
+<button class="primary" id="continue" disabled type="button">Continue</button>
 <p class="notice" id="notice">Loading number board and wallet...</p>
 </aside>
-
 </div>
-
 <footer>MEGA POWER · Built for a simple, clear game experience</footer>
 </div>
 
@@ -162,39 +175,32 @@ for (let n = 1; n <= 50; n++) {
 
 for (let g = 0; g < 5; g++) {
   const section = document.createElement('div');
-
   section.innerHTML = `
     <div class="group-title">
       Group ${g+1} · Numbers ${g*10+1}–${g*10+10}
     </div>
     <div class="numbers"></div>
   `;
-
   const grid = section.querySelector('.numbers');
 
   for (let n = g*10+1; n <= g*10+10; n++) {
     const button = document.createElement('button');
-
     button.className = 'num';
     button.textContent = n;
     button.dataset.number = n;
 
     button.onclick = () => {
       if (numberStatus.get(n) !== 'available') return;
-
       if (selected.has(n)) {
         selected.delete(n);
       } else {
         selected.add(n);
       }
-
       renderBoard();
       update();
     };
-
     grid.appendChild(button);
   }
-
   groups.appendChild(section);
 }
 
@@ -202,7 +208,6 @@ function renderBoard() {
   document.querySelectorAll('.num').forEach(button => {
     const n = Number(button.dataset.number);
     const status = numberStatus.get(n);
-
     button.className = 'num';
 
     if (status === 'reserved') {
@@ -216,10 +221,7 @@ function renderBoard() {
     } else if (status === 'available') {
       button.disabled = false;
       button.title = 'Available';
-
-      if (selected.has(n)) {
-        button.classList.add('selected');
-      }
+      if (selected.has(n)) button.classList.add('selected');
     } else {
       button.disabled = true;
       button.title = 'Loading number status';
@@ -231,7 +233,6 @@ function update() {
   document.getElementById('count').textContent = selected.size;
   document.getElementById('total').textContent =
     (selected.size * price) + ' ETB';
-
   continueButton.disabled = selected.size === 0;
 }
 
@@ -241,20 +242,16 @@ async function loadNumbers() {
       method: 'GET',
       cache: 'no-store'
     });
-
     const result = await response.json();
 
     if (!response.ok || !result.success || !Array.isArray(result.numbers)) {
       throw new Error(result.error || 'Could not load number board');
     }
 
-    for (let n = 1; n <= 50; n++) {
-      numberStatus.set(n, 'available');
-    }
+    for (let n = 1; n <= 50; n++) numberStatus.set(n, 'available');
 
     result.numbers.forEach(row => {
       const n = Number(row.number);
-
       if (n >= 1 && n <= 50) {
         if (row.status === 'available') {
           numberStatus.set(n, 'available');
@@ -267,14 +264,11 @@ async function loadNumbers() {
     });
 
     selected.forEach(n => {
-      if (numberStatus.get(n) !== 'available') {
-        selected.delete(n);
-      }
+      if (numberStatus.get(n) !== 'available') selected.delete(n);
     });
 
     renderBoard();
     update();
-
     notice.textContent = 'Number board loaded. Select your numbers.';
   } catch (error) {
     notice.textContent = 'Number board error: ' + error.message;
@@ -296,12 +290,9 @@ async function loadWallet() {
   try {
     const response = await fetch('/api/wallet', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ initData })
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({initData})
     });
-
     const result = await response.json();
 
     if (!response.ok || !result.success) {
@@ -310,13 +301,86 @@ async function loadWallet() {
 
     walletBalance.textContent =
       Number(result.balance).toLocaleString() + ' ETB';
-
   } catch (error) {
     walletBalance.textContent = 'Unavailable';
     notice.textContent = 'Wallet error: ' + error.message;
   }
 }
 
+/* DEPOSIT FEATURE */
+const depositMethod = document.getElementById('depositMethod');
+const depositAccount = document.getElementById('depositAccount');
+const depositAmount = document.getElementById('depositAmount');
+const depositReference = document.getElementById('depositReference');
+const submitDepositButton = document.getElementById('submitDeposit');
+const depositMessage = document.getElementById('depositMessage');
+
+function updateDepositAccount() {
+  if (depositMethod.value === 'CBE') {
+    depositAccount.innerHTML =
+      '<strong>CBE</strong><br>Account: 1000414603077<br>Name: Samuel Tilahun';
+  } else {
+    depositAccount.innerHTML =
+      '<strong>Telebirr</strong><br>Account: 0927772029<br>Name: Samuel Tilahun';
+  }
+}
+
+depositMethod.addEventListener('change', updateDepositAccount);
+
+submitDepositButton.addEventListener('click', async () => {
+  const initData = window.Telegram?.WebApp?.initData;
+  const amount = Number(depositAmount.value);
+  const transactionReference = depositReference.value.trim();
+  const paymentMethod = depositMethod.value;
+
+  if (!initData) {
+    depositMessage.textContent = 'Please open the Mini App using your Telegram bot.';
+    return;
+  }
+  if (!Number.isSafeInteger(amount) || amount < 1) {
+    depositMessage.textContent = 'Enter a valid whole amount in ETB.';
+    return;
+  }
+  if (transactionReference.length < 4) {
+    depositMessage.textContent = 'Enter the transaction reference from your payment receipt.';
+    return;
+  }
+
+  submitDepositButton.disabled = true;
+  submitDepositButton.textContent = 'Submitting...';
+  depositMessage.textContent = 'Submitting your deposit for verification...';
+
+  try {
+    const response = await fetch('/api/deposit', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        initData,
+        amount,
+        paymentMethod,
+        transactionReference
+      })
+    });
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || 'Could not submit deposit.');
+    }
+
+    depositMessage.textContent =
+      'Deposit submitted successfully. Status: PENDING. Your wallet will be credited after verification.';
+    depositAmount.value = '';
+    depositReference.value = '';
+    alert('Deposit submitted. It is pending verification.');
+  } catch (error) {
+    depositMessage.textContent = error.message;
+  } finally {
+    submitDepositButton.disabled = false;
+    submitDepositButton.textContent = 'Submit deposit';
+  }
+});
+
+updateDepositAccount();
 refreshWalletButton.addEventListener('click', loadWallet);
 
 continueButton.addEventListener('click', async () => {
@@ -331,7 +395,6 @@ continueButton.addEventListener('click', async () => {
   }
 
   const numbersToReserve = [...selected];
-
   continueButton.disabled = true;
   continueButton.textContent = 'Processing...';
   notice.textContent = 'Checking wallet and reserving numbers...';
@@ -339,15 +402,12 @@ continueButton.addEventListener('click', async () => {
   try {
     const response = await fetch('/api/reserve', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
+      headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
         initData,
         numbers: numbersToReserve
       })
     });
-
     const result = await response.json();
 
     if (!response.ok || !result.success) {
@@ -362,25 +422,14 @@ continueButton.addEventListener('click', async () => {
     renderBoard();
     update();
 
-    await Promise.all([
-      loadWallet(),
-      loadNumbers()
-    ]);
-
+    await Promise.all([loadWallet(), loadNumbers()]);
     notice.textContent =
       'Purchase successful. Your numbers have been reserved.';
-
     alert('Numbers purchased successfully!');
-
   } catch (error) {
     alert(error.message);
     notice.textContent = error.message;
-
-    await Promise.all([
-      loadWallet(),
-      loadNumbers()
-    ]);
-
+    await Promise.all([loadWallet(), loadNumbers()]);
   } finally {
     continueButton.textContent = 'Continue';
     continueButton.disabled = selected.size === 0;
@@ -389,10 +438,8 @@ continueButton.addEventListener('click', async () => {
 
 renderBoard();
 update();
-
 loadNumbers();
 loadWallet();
 </script>
-
 </body>
 </html>

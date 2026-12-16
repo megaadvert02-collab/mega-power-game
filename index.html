@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -40,6 +40,7 @@ h1{font-size:clamp(28px,5vw,44px);margin:10px 0}
 .num.selected{outline:2px solid white;background:#187b58;color:white}
 .num.reserved{background:#4b3917;border-color:#9d7725;color:#ffe5a5;cursor:not-allowed}
 .num.paid{background:#193b70;border-color:#3979dc;color:#c8ddff;cursor:not-allowed}
+.num:disabled{cursor:not-allowed}
 .summary{position:sticky;top:14px}
 .summary-row{display:flex;justify-content:space-between;margin:13px 0;color:#b8c6d8;font-size:14px}
 .summary-row strong{color:white}
@@ -138,9 +139,17 @@ if (window.Telegram && window.Telegram.WebApp) {
 const selected = new Set();
 const price = 20;
 
+// Store number status on this page
+const numberStatus = new Map();
+
 const groups = document.getElementById('groups');
 const continueButton = document.getElementById('continue');
 const notice = document.getElementById('notice');
+
+// Initialize all 50 numbers as available
+for (let n = 1; n <= 50; n++) {
+  numberStatus.set(n, 'available');
+}
 
 // Create number groups
 for (let g = 0; g < 5; g++) {
@@ -162,17 +171,22 @@ for (let g = 0; g < 5; g++) {
 
     button.className = 'num';
     button.textContent = n;
+    button.dataset.number = n;
 
     button.onclick = () => {
 
-      if (selected.has(n)) {
-        selected.delete(n);
-        button.classList.remove('selected');
-      } else {
-        selected.add(n);
-        button.classList.add('selected');
+      // Never allow selection of reserved or paid numbers
+      if (numberStatus.get(n) !== 'available') {
+        return;
       }
 
+      if (selected.has(n)) {
+        selected.delete(n);
+      } else {
+        selected.add(n);
+      }
+
+      renderBoard();
       update();
     };
 
@@ -180,6 +194,41 @@ for (let g = 0; g < 5; g++) {
   }
 
   groups.appendChild(section);
+}
+
+// Update number colors and availability
+function renderBoard() {
+
+  document.querySelectorAll('.num').forEach(button => {
+
+    const n = Number(button.dataset.number);
+    const status = numberStatus.get(n);
+
+    button.className = 'num';
+
+    if (status === 'reserved') {
+
+      button.classList.add('reserved');
+      button.disabled = true;
+      button.title = 'Reserved';
+
+    } else if (status === 'paid') {
+
+      button.classList.add('paid');
+      button.disabled = true;
+      button.title = 'Paid';
+
+    } else {
+
+      button.disabled = false;
+      button.title = 'Available';
+
+      if (selected.has(n)) {
+        button.classList.add('selected');
+      }
+    }
+
+  });
 }
 
 // Update selection and total
@@ -206,6 +255,9 @@ continueButton.addEventListener('click', async () => {
     return;
   }
 
+  // Save the exact numbers being submitted
+  const numbersToReserve = [...selected];
+
   continueButton.disabled = true;
   continueButton.textContent = 'Reserving...';
 
@@ -223,7 +275,7 @@ continueButton.addEventListener('click', async () => {
 
       body: JSON.stringify({
         initData: initData,
-        numbers: [...selected]
+        numbers: numbersToReserve
       })
 
     });
@@ -234,17 +286,25 @@ continueButton.addEventListener('click', async () => {
       throw new Error(result.error || 'Reservation failed.');
     }
 
-    alert('Numbers reserved successfully!');
+    // Mark only successfully submitted numbers as reserved
+    numbersToReserve.forEach(n => {
 
-    selected.clear();
+      numberStatus.set(n, 'reserved');
 
-    document.querySelectorAll('.num.selected').forEach(button => {
-      button.classList.remove('selected');
+      selected.delete(n);
+
     });
 
-    notice.textContent = 'Reservation completed successfully.';
+    // Immediately refresh the number board
+    renderBoard();
 
+    // Refresh the selection and total
     update();
+
+    notice.textContent =
+      'Reservation completed successfully. Your numbers are reserved.';
+
+    alert('Numbers reserved successfully!');
 
   } catch (error) {
 
@@ -261,9 +321,11 @@ continueButton.addEventListener('click', async () => {
 
 });
 
+// Initial display
+renderBoard();
 update();
+
 </script>
 
 </body>
 </html>
-```

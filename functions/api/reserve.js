@@ -1,16 +1,26 @@
 
 async function verifyTelegram(initData, botToken) {
+  if (!botToken) {
+    throw new Error("Telegram bot token is not configured");
+  }
+
   const params = new URLSearchParams(initData);
   const hash = params.get("hash");
 
-  if (!hash) throw new Error("Missing Telegram verification hash");
+  if (!hash || !/^[a-f0-9]{64}$/i.test(hash)) {
+    throw new Error("Invalid Telegram verification hash");
+  }
 
   params.delete("hash");
 
   const authDate = Number(params.get("auth_date"));
+  const now = Math.floor(Date.now() / 1000);
 
-  if (!authDate || Date.now() / 1000 - authDate > 86400 ||
-      authDate > Date.now() / 1000 + 60) {
+  if (
+    !authDate ||
+    now - authDate > 86400 ||
+    authDate > now + 60
+  ) {
     throw new Error("Telegram session expired. Reopen the app.");
   }
 
@@ -21,9 +31,10 @@ async function verifyTelegram(initData, botToken) {
 
   const encoder = new TextEncoder();
 
-  const secretKey = await crypto.subtle.importKey(
+  // Correct Telegram WebApp HMAC derivation
+  const botTokenKey = await crypto.subtle.importKey(
     "raw",
-    encoder.encode("WebAppData"),
+    encoder.encode(botToken),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"]
@@ -31,8 +42,8 @@ async function verifyTelegram(initData, botToken) {
 
   const secret = await crypto.subtle.sign(
     "HMAC",
-    secretKey,
-    encoder.encode(botToken)
+    botTokenKey,
+    encoder.encode("WebAppData")
   );
 
   const validationKey = await crypto.subtle.importKey(
@@ -53,19 +64,45 @@ async function verifyTelegram(initData, botToken) {
     .map(b => b.toString(16).padStart(2, "0"))
     .join("");
 
-  if (calculatedHash !== hash) {
+  // Constant-time comparison
+  let difference = 0;
+
+  for (let i = 0; i < 64; i++) {
+    difference |= calculatedHash.charCodeAt(i) ^ hash.toLowerCase().charCodeAt(i);
+  }
+
+  if (difference !== 0) {
     throw new Error("Telegram verification failed");
   }
 
-  const user = JSON.parse(params.get("user") || "null");
+  let user;
 
-  if (!user?.id) throw new Error("Telegram user not found");
+  try {
+    user = JSON.parse(params.get("user") || "null");
+  } catch {
+    throw new Error("Invalid Telegram user data");
+  }
+
+  if (!user?.id || !user.first_name) {
+    throw new Error("Telegram user not found");
+  }
 
   return user;
 }
 
 export async function onRequestPost({ request, env }) {
   try {
+    if (request.method !== "POST") {
+      return Response.json(
+        { error: "Method not allowed" },
+        { status: 405 }
+      );
+    }
+
+    if (!env.SUPABASE_URL || !env.SUPABASE_KEY) {
+      throw new Error("Supabase configuration is missing");
+    }
+
     const { initData, numbers } = await request.json();
 
     if (!initData || !Array.isArray(numbers)) {
@@ -78,7 +115,9 @@ export async function onRequestPost({ request, env }) {
     if (
       numbers.length < 1 ||
       numbers.length > 50 ||
-      numbers.some(n => !Number.isInteger(n) || n < 1 || n > 50) ||
+      numbers.some(
+        n => !Number.isInteger(n) || n < 1 || n > 50
+      ) ||
       new Set(numbers).size !== numbers.length
     ) {
       return Response.json(
@@ -108,18 +147,30 @@ export async function onRequestPost({ request, env }) {
         },
         body: JSON.stringify({
           p_game_id: "cd20422e-5b57-40ab-a318-1c8738b3d76d",
-          p_telegram_user_id: String(user.id),
+          p_telegram_user_id: Number(user.id),
           p_full_name: fullName,
           p_numbers: numbers
         })
       }
     );
 
-    const result = await response.json();
+    const responseText = await response.text();
+
+    let result;
+
+    try {
+      result = responseText ? JSON.parse(responseText) : null;
+    } catch {
+      throw new Error("Unexpected response from Supabase");
+    }
 
     if (!response.ok) {
       return Response.json(
-        { error: result.message || result.details || "Reservation failed" },
+        {
+          error: result?.message ||
+                 result?.details ||
+                 "Reservation failed"
+        },
         { status: response.status }
       );
     }

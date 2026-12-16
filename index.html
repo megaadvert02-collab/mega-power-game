@@ -5,136 +5,227 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MEGA POWER — Number Game</title>
+
+<!-- Telegram Web App Library -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
 <style>
 :root{--bg:#0b1220;--panel:#121d30;--muted:#91a2bb;--text:#f4f7fb;--green:#19a66a;--yellow:#e5ad32;--blue:#3979dc;--line:#263650}
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101d33,#080e19 65%);color:var(--text);font-family:Arial,sans-serif;min-height:100vh}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(160deg,#101d33,#080e19 65%);color:var(--text);font-family:Arial,sans-serif;min-height:100vh}
 .wrap{max-width:1050px;margin:auto;padding:24px 16px 48px}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:24px}
-.brand{font-weight:900;letter-spacing:1.5px;font-size:22px}.brand span{color:#45d49a}
+.brand{font-weight:900;letter-spacing:1.5px;font-size:22px}
+.brand span{color:#45d49a}
 .tag{font-size:12px;color:#a9bad0;border:1px solid var(--line);padding:7px 10px;border-radius:99px}
 .hero{background:linear-gradient(120deg,#172b47,#132039);border:1px solid #2b4161;border-radius:22px;padding:26px;margin-bottom:18px}
 .eyebrow{color:#55dca7;font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase}
-h1{font-size:clamp(28px,5vw,44px);margin:10px 0}.sub{color:#a9bad0;line-height:1.5;margin:0}
+h1{font-size:clamp(28px,5vw,44px);margin:10px 0}
+.sub{color:#a9bad0;line-height:1.5;margin:0}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px}
-.stat{background:#0c1728;border:1px solid #293b55;border-radius:14px;padding:13px}.stat strong{display:block;font-size:22px}.stat small{color:var(--muted)}
+.stat{background:#0c1728;border:1px solid #293b55;border-radius:14px;padding:13px}
+.stat strong{display:block;font-size:22px}
+.stat small{color:var(--muted)}
 .layout{display:grid;grid-template-columns:1fr 290px;gap:18px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
-.panel h2{font-size:17px;margin:0 0 7px}.hint{font-size:13px;color:var(--muted);margin:0 0 16px}
+.panel h2{font-size:17px;margin:0 0 7px}
+.hint{font-size:13px;color:var(--muted);margin:0 0 16px}
 .legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:17px;color:#c0ccdc;font-size:12px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
-.groups{display:grid;gap:16px}.group-title{font-size:12px;color:#9eb0c8;margin-bottom:9px;text-transform:uppercase;letter-spacing:1px}
+.groups{display:grid;gap:16px}
+.group-title{font-size:12px;color:#9eb0c8;margin-bottom:9px;text-transform:uppercase;letter-spacing:1px}
 .numbers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .num{border:1px solid #267c5b;background:#123c30;color:#bff5dc;border-radius:10px;min-height:48px;font-size:15px;font-weight:bold;cursor:pointer}
-.num:hover{filter:brightness(1.2);transform:translateY(-1px)}.num.selected{outline:2px solid white;background:#187b58;color:white}
-.num.reserved{background:#4b3917;border-color:#9d7725;color:#ffe5a5;cursor:not-allowed}.num.paid{background:#193b70;border-color:#3979dc;color:#c8ddff;cursor:not-allowed}
-.summary{position:sticky;top:14px}.summary-row{display:flex;justify-content:space-between;margin:13px 0;color:#b8c6d8;font-size:14px}.summary-row strong{color:white}
-.total{border-top:1px solid var(--line);padding-top:15px;margin-top:16px;font-size:14px}.total strong{font-size:25px;display:block;margin-top:5px}
+.num:hover{filter:brightness(1.2);transform:translateY(-1px)}
+.num.selected{outline:2px solid white;background:#187b58;color:white}
+.num.reserved{background:#4b3917;border-color:#9d7725;color:#ffe5a5;cursor:not-allowed}
+.num.paid{background:#193b70;border-color:#3979dc;color:#c8ddff;cursor:not-allowed}
+.summary{position:sticky;top:14px}
+.summary-row{display:flex;justify-content:space-between;margin:13px 0;color:#b8c6d8;font-size:14px}
+.summary-row strong{color:white}
+.total{border-top:1px solid var(--line);padding-top:15px;margin-top:16px;font-size:14px}
+.total strong{font-size:25px;display:block;margin-top:5px}
 button.primary{width:100%;background:#21b779;color:#062417;border:0;border-radius:11px;padding:14px;font-weight:800;font-size:15px;margin-top:18px;cursor:pointer}
-button.primary:disabled{opacity:.45;cursor:not-allowed}.notice{font-size:11px;line-height:1.5;color:#8294ad;margin-top:13px}
+button.primary:disabled{opacity:.45;cursor:not-allowed}
+.notice{font-size:11px;line-height:1.5;color:#8294ad;margin-top:13px}
 footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
-@media(max-width:760px){.layout{grid-template-columns:1fr}.summary{position:static}.stats{gap:7px}.stat{padding:10px}.stat strong{font-size:19px}.numbers{grid-template-columns:repeat(5,minmax(0,1fr))}.num{min-height:44px}}
+@media(max-width:760px){
+.layout{grid-template-columns:1fr}
+.summary{position:static}
+.stats{gap:7px}
+.stat{padding:10px}
+.stat strong{font-size:19px}
+.numbers{grid-template-columns:repeat(5,minmax(0,1fr))}
+.num{min-height:44px}
+}
 </style>
 </head>
+
 <body>
 <div class="wrap">
-<header><div class="brand">MEGA <span>POWER</span></div><div class="tag">NUMBER GAME · DEMO</div></header>
+
+<header>
+<div class="brand">MEGA <span>POWER</span></div>
+<div class="tag">NUMBER GAME</div>
+</header>
+
 <section class="hero">
 <div class="eyebrow">Your chance starts here</div>
 <h1>Choose your numbers.</h1>
 <p class="sub">Select available numbers from the board. Review your selection before continuing.</p>
+
 <div class="stats">
 <div class="stat"><strong>50</strong><small>Total numbers</small></div>
 <div class="stat"><strong>20 ETB</strong><small>Per number</small></div>
 <div class="stat"><strong>5</strong><small>Groups</small></div>
 </div>
 </section>
+
 <div class="layout">
+
 <section class="panel">
-<h2>Number board</h2><p class="hint">Choose one or more green numbers.</p>
-<div class="legend"><span><i class="dot" style="background:#19a66a"></i>Available</span><span><i class="dot" style="background:#e5ad32"></i>Reserved</span><span><i class="dot" style="background:#3979dc"></i>Paid</span><span><i class="dot" style="background:white"></i>Selected</span></div>
+<h2>Number board</h2>
+<p class="hint">Choose one or more green numbers.</p>
+
+<div class="legend">
+<span><i class="dot" style="background:#19a66a"></i>Available</span>
+<span><i class="dot" style="background:#e5ad32"></i>Reserved</span>
+<span><i class="dot" style="background:#3979dc"></i>Paid</span>
+<span><i class="dot" style="background:white"></i>Selected</span>
+</div>
+
 <div class="groups" id="groups"></div>
 </section>
+
 <aside class="panel summary">
-<h2>Your selection</h2><p class="hint">Review before reserving.</p>
-<div class="summary-row"><span>Selected numbers</span><strong id="count">0</strong></div>
-<div class="summary-row"><span>Price per number</span><strong>20 ETB</strong></div>
-<div class="total">Total amount<strong id="total">0 ETB</strong></div>
+<h2>Your selection</h2>
+<p class="hint">Review before reserving.</p>
+
+<div class="summary-row">
+<span>Selected numbers</span>
+<strong id="count">0</strong>
+</div>
+
+<div class="summary-row">
+<span>Price per number</span>
+<strong>20 ETB</strong>
+</div>
+
+<div class="total">
+Total amount
+<strong id="total">0 ETB</strong>
+</div>
+
 <button class="primary" id="continue" disabled type="button">
 Continue
 </button>
-<p class="notice" id="notice">Select your numbers to continue to reservation.</p>
+
+<p class="notice" id="notice">Select your numbers to continue.</p>
 </aside>
+
 </div>
+
 <footer>MEGA POWER · Built for a simple, clear game experience</footer>
 </div>
 
 <script>
+// Initialize Telegram
+if (window.Telegram && window.Telegram.WebApp) {
+  window.Telegram.WebApp.ready();
+  window.Telegram.WebApp.expand();
+}
+
 const selected = new Set();
 const price = 20;
+
 const groups = document.getElementById('groups');
 const continueButton = document.getElementById('continue');
 const notice = document.getElementById('notice');
 
+// Create number groups
 for (let g = 0; g < 5; g++) {
+
   const section = document.createElement('div');
-  section.innerHTML = `<div class="group-title">Group ${g+1} · Numbers ${g*10+1}–${g*10+10}</div><div class="numbers"></div>`;
+
+  section.innerHTML = `
+    <div class="group-title">
+      Group ${g+1} · Numbers ${g*10+1}–${g*10+10}
+    </div>
+    <div class="numbers"></div>
+  `;
 
   const grid = section.querySelector('.numbers');
 
   for (let n = g*10+1; n <= g*10+10; n++) {
-    const b = document.createElement('button');
-    b.className = 'num';
-    b.textContent = n;
-    b.setAttribute('aria-label', `Number ${n}, available`);
 
-    b.onclick = () => {
+    const button = document.createElement('button');
+
+    button.className = 'num';
+    button.textContent = n;
+
+    button.onclick = () => {
+
       if (selected.has(n)) {
         selected.delete(n);
-        b.classList.remove('selected');
+        button.classList.remove('selected');
       } else {
         selected.add(n);
-        b.classList.add('selected');
+        button.classList.add('selected');
       }
+
       update();
     };
 
-    grid.appendChild(b);
+    grid.appendChild(button);
   }
 
   groups.appendChild(section);
 }
 
+// Update selection and total
 function update() {
+
   document.getElementById('count').textContent = selected.size;
-  document.getElementById('total').textContent = (selected.size * price) + ' ETB';
+
+  document.getElementById('total').textContent =
+    (selected.size * price) + ' ETB';
+
   continueButton.disabled = selected.size === 0;
 }
 
+// Reserve selected numbers
 continueButton.addEventListener('click', async () => {
+
   if (selected.size === 0) return;
 
   const telegram = window.Telegram?.WebApp;
   const initData = telegram?.initData;
 
   if (!initData) {
-    alert('Please open MEGA POWER inside Telegram.');
+    alert('Telegram authentication data is missing. Please open the Mini App using your Telegram bot.');
     return;
   }
 
   continueButton.disabled = true;
   continueButton.textContent = 'Reserving...';
+
   notice.textContent = 'Processing your reservation...';
 
   try {
+
     const response = await fetch('/api/reserve', {
+
       method: 'POST',
+
       headers: {
         'Content-Type': 'application/json'
       },
+
       body: JSON.stringify({
         initData: initData,
         numbers: [...selected]
       })
+
     });
 
     const result = await response.json();
@@ -152,20 +243,27 @@ continueButton.addEventListener('click', async () => {
     });
 
     notice.textContent = 'Reservation completed successfully.';
+
     update();
 
   } catch (error) {
+
     alert(error.message);
+
     notice.textContent = error.message;
 
   } finally {
+
     continueButton.textContent = 'Continue';
     continueButton.disabled = selected.size === 0;
+
   }
+
 });
 
 update();
 </script>
+
 </body>
 </html>
 ```

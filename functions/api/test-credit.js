@@ -1,7 +1,7 @@
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestGet({ request, env }) {
   try {
-    // Authenticate MacroDroid
+    // Authenticate request
     const auth = request.headers.get("Authorization") || "";
 
     if (
@@ -10,16 +10,6 @@ export async function onRequestPost({ request, env }) {
       auth.slice(7).trim() !== env.SMS_WEBHOOK_SECRET.trim()
     ) {
       return json({ success: false, error: "Unauthorized" }, 401);
-    }
-
-    // Read test request
-    const body = await request.json();
-
-    if (
-      body.telegram_user_id !== 8479565450 &&
-      body.telegram_user_id !== "8479565450"
-    ) {
-      return json({ success: false, error: "Invalid test user" }, 400);
     }
 
     const supabaseKey =
@@ -32,7 +22,7 @@ export async function onRequestPost({ request, env }) {
       }, 500);
     }
 
-    // Call the restricted, one-time test function
+    // Fixed, one-time test credit
     const response = await fetch(
       `${env.SUPABASE_URL}/rest/v1/rpc/test_wallet_credit`,
       {

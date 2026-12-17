@@ -13,10 +13,8 @@ export async function onRequestPost({ request, env }) {
     }
 
     // 2. Read incoming SMS.
-    const body = await request.json();
-    const sms = String(body.sms || "").trim();
-    const sender = String(body.sender || "").trim();
-
+    const sms = (await request.text()).trim();
+const sender = "";
     if (!sms) {
       return json({ success: false, error: "SMS message is missing" }, 400);
     }

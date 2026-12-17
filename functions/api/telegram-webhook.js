@@ -1,23 +1,18 @@
 
 export async function onRequestPost({ request, env }) {
   try {
-    // Authenticate the request from MacroDroid.
-   const secret = request.headers.get("Authorization") || "";
+    // 1. Authenticate MacroDroid.
+    const secret = request.headers.get("Authorization") || "";
 
-if (!secret.startsWith("Bearer ") || !env.SMS_WEBHOOK_SECRET) {
-  return json({
-    success: false,
-    error: "Authorization header or Cloudflare secret is missing"
-  }, 401);
-}
+    if (
+      !secret.startsWith("Bearer ") ||
+      !env.SMS_WEBHOOK_SECRET ||
+      secret.slice(7).trim() !== env.SMS_WEBHOOK_SECRET.trim()
+    ) {
+      return json({ success: false, error: "Unauthorized" }, 401);
+    }
 
-if (secret.slice(7) !== env.SMS_WEBHOOK_SECRET.trim()) {
-  return json({
-    success: false,
-    error: "Secret does not match"
-  }, 401);
-}
-
+    // 2. Read incoming SMS.
     const body = await request.json();
     const sms = String(body.sms || "").trim();
     const sender = String(body.sender || "").trim();
@@ -26,73 +21,95 @@ if (secret.slice(7) !== env.SMS_WEBHOOK_SECRET.trim()) {
       return json({ success: false, error: "SMS message is missing" }, 400);
     }
 
-    // Only accept successful CBE transfer messages.
-    if (
-      !/successfully transferred/i.test(sms) ||
-      !/\bCBE\b/i.test(sms)
-    ) {
+    // 3. Recognize incoming Telebirr payments only.
+    const incomingTelebirr =
+      /You have received ETB/i.test(sms) &&
+      /Your transaction number is/i.test(sms);
+
+    if (!incomingTelebirr) {
       return json({
         success: false,
-        error: "This is not a recognized CBE transfer SMS"
+        error: "Not a recognized incoming Telebirr payment"
       }, 400);
     }
 
-    // Extract the transfer amount.
+    // 4. Extract amount and transaction reference.
     const amountMatch = sms.match(
-      /total of ETB\s*([\d,]+(?:\.\d{1,2})?)/i
+      /You have received ETB\s*([\d,]+(?:\.\d{1,2})?)/i
     );
 
-    // Extract the receiving account suffix.
-    const accountMatch = sms.match(
-      /to account\s+\d+\*+(\d{4})/i
+    const referenceMatch = sms.match(
+      /Your transaction number is\s*([A-Z0-9]+)/i
     );
 
-    // Extract the CBE receipt URL reference, if present.
-    const receiptMatch = sms.match(
-      /https?:\/\/[^\s]+/i
-    );
-
-    const amount = amountMatch
-      ? Number(amountMatch[1].replace(/,/g, ""))
-      : null;
-
-    const receivingAccountSuffix = accountMatch
-      ? accountMatch[1]
-      : null;
-
-    const receiptUrl = receiptMatch
-      ? receiptMatch[0].replace(/[),]+$/, "")
-      : null;
-
-    const receiptReference = receiptUrl
-      ? receiptUrl.split("/").pop()
-      : null;
-
-    if (!amount || amount <= 0 || !receivingAccountSuffix) {
+    if (!amountMatch || !referenceMatch) {
       return json({
         success: false,
-        error: "Could not extract payment amount or receiving account",
-        sender
+        error: "Could not extract amount or transaction number"
       }, 400);
+    }
+
+    const amount = Number(amountMatch[1].replace(/,/g, ""));
+    const transactionReference = referenceMatch[1].trim();
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return json({ success: false, error: "Invalid amount" }, 400);
+    }
+
+    // 5. Connect to Supabase.
+    const supabaseKey =
+      env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_KEY;
+
+    if (!env.SUPABASE_URL || !supabaseKey) {
+      return json({
+        success: false,
+        error: "Supabase configuration is missing"
+      }, 500);
+    }
+
+    // 6. Verify deposit and credit wallet atomically.
+    const response = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/rpc/verify_telebirr_deposit`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": supabaseKey,
+          "Authorization": `Bearer ${supabaseKey}`
+        },
+        body: JSON.stringify({
+          p_transaction_reference: transactionReference,
+          p_amount: amount,
+          p_sms_message: sms
+        })
+      }
+    );
+
+    const resultText = await response.text();
+    let result;
+
+    try {
+      result = JSON.parse(resultText);
+    } catch {
+      throw new Error("Supabase returned an invalid response: " + resultText);
+    }
+
+    if (!response.ok) {
+      throw new Error(result.message || resultText);
     }
 
     return json({
-      success: true,
-      message: "CBE SMS received and parsed. No wallet credited yet.",
-      amount,
-      receivingAccountSuffix,
-      receiptReference,
-      receiptUrl,
+      ...result,
+      transactionReference,
       sender
     });
 
   } catch (error) {
-  return json({
-    success: false,
-    error: String(error),
-    details: error.stack || null
-  }, 500);
-}
+    return json({
+      success: false,
+      error: String(error)
+    }, 500);
+  }
 }
 
 function json(data, status = 200) {
@@ -104,4 +121,3 @@ function json(data, status = 200) {
     }
   });
 }
-

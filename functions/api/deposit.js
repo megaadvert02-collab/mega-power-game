@@ -96,6 +96,7 @@ export async function onRequestPost({ request, env }) {
     const initData = body?.initData;
     const amount = Number(body?.amount);
     const paymentMethod = body?.paymentMethod;
+
     const transactionReference =
       String(body?.transactionReference || "").trim();
 
@@ -135,6 +136,7 @@ export async function onRequestPost({ request, env }) {
       env.TELEGRAM_BOT_TOKEN
     );
 
+    // STEP 1: Save the pending deposit
     const response = await fetch(
       `${env.SUPABASE_URL}/rest/v1/deposits`,
       {
@@ -143,7 +145,7 @@ export async function onRequestPost({ request, env }) {
           apikey: key,
           Authorization: `Bearer ${key}`,
           "Content-Type": "application/json",
-          Prefer: "return=minimal"
+          Prefer: "return=representation"
         },
         body: JSON.stringify({
           telegram_user_id: user.id,
@@ -174,13 +176,62 @@ export async function onRequestPost({ request, env }) {
       throw new Error("Could not save deposit: " + errorText);
     }
 
+    const deposits = await response.json();
+    const deposit = deposits?.[0];
+
+    if (!deposit?.id) {
+      throw new Error("Deposit saved but its ID could not be retrieved.");
+    }
+
+    // STEP 2: Match this deposit with an already saved SMS
+    const matchResponse = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/rpc/match_deposit_with_saved_payment`,
+      {
+        method: "POST",
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          p_deposit_id: deposit.id
+        })
+      }
+    );
+
+    // Deposit is already saved, even if matching encounters an error.
+    if (!matchResponse.ok) {
+      const matchError = await matchResponse.text();
+
+      console.error(
+        "Deposit saved but matching failed:",
+        matchError
+      );
+
+      return Response.json({
+        success: true,
+        depositId: deposit.id,
+        status: "pending",
+        matchingSuccess: false,
+        message: "Deposit submitted. Automatic matching needs attention."
+      });
+    }
+
+    const matchResult = await matchResponse.json();
+
+    // STEP 3: Return the matching result
     return Response.json({
       success: true,
-      status: "pending",
-      message: "Deposit submitted and waiting for verification."
+      depositId: deposit.id,
+      status: matchResult?.status || "pending",
+      matchingSuccess: true,
+      matching: matchResult,
+      message: "Deposit submitted and matching completed."
     });
 
   } catch (error) {
+    console.error("Deposit error:", error);
+
     return Response.json(
       {
         success: false,

@@ -1,7 +1,9 @@
 
 export async function onRequestPost({ request, env }) {
+  let sms = "";
+
   try {
-    // 1. Authenticate MacroDroid.
+    // 1. Authenticate MacroDroid
     const secret = request.headers.get("Authorization") || "";
 
     if (
@@ -12,26 +14,42 @@ export async function onRequestPost({ request, env }) {
       return json({ success: false, error: "Unauthorized" }, 401);
     }
 
-    // 2. Read incoming SMS.
-    const sms = (await request.text()).trim();
-const sender = "";
+    // 2. Read the actual incoming SMS
+    sms = (await request.text()).trim();
+
+    const diagnostics = {
+      smsReceived: sms,
+      contentLength: sms.length,
+      contentType: request.headers.get("Content-Type"),
+      incomingTelebirr: false,
+      amountFound: false,
+      referenceFound: false
+    };
+
     if (!sms) {
-      return json({ success: false, error: "SMS message is missing" }, 400);
+      return json({
+        success: false,
+        error: "SMS message is missing",
+        diagnostics
+      }, 400);
     }
 
-    // 3. Recognize incoming Telebirr payments only.
+    // 3. Recognize incoming Telebirr payments
     const incomingTelebirr =
       /You have received ETB/i.test(sms) &&
       /Your transaction number is/i.test(sms);
 
+    diagnostics.incomingTelebirr = incomingTelebirr;
+
     if (!incomingTelebirr) {
       return json({
         success: false,
-        error: "Not a recognized incoming Telebirr payment"
+        error: "Not a recognized incoming Telebirr payment",
+        diagnostics
       }, 400);
     }
 
-    // 4. Extract amount and transaction reference.
+    // 4. Extract amount and transaction reference
     const amountMatch = sms.match(
       /You have received ETB\s*([\d,]+(?:\.\d{1,2})?)/i
     );
@@ -40,10 +58,22 @@ const sender = "";
       /Your transaction number is\s*([A-Z0-9]+)/i
     );
 
+    diagnostics.amountFound = !!amountMatch;
+    diagnostics.referenceFound = !!referenceMatch;
+
+    diagnostics.extractedAmount = amountMatch
+      ? amountMatch[1]
+      : null;
+
+    diagnostics.extractedReference = referenceMatch
+      ? referenceMatch[1]
+      : null;
+
     if (!amountMatch || !referenceMatch) {
       return json({
         success: false,
-        error: "Could not extract amount or transaction number"
+        error: "Could not extract amount or transaction number",
+        diagnostics
       }, 400);
     }
 
@@ -51,21 +81,26 @@ const sender = "";
     const transactionReference = referenceMatch[1].trim();
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      return json({ success: false, error: "Invalid amount" }, 400);
+      return json({
+        success: false,
+        error: "Invalid amount",
+        diagnostics
+      }, 400);
     }
 
-    // 5. Connect to Supabase.
+    // 5. Connect to Supabase
     const supabaseKey =
       env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_KEY;
 
     if (!env.SUPABASE_URL || !supabaseKey) {
       return json({
         success: false,
-        error: "Supabase configuration is missing"
+        error: "Supabase configuration is missing",
+        diagnostics
       }, 500);
     }
 
-    // 6. Verify deposit and credit wallet atomically.
+    // 6. Verify deposit and credit wallet atomically
     const response = await fetch(
       `${env.SUPABASE_URL}/rest/v1/rpc/verify_telebirr_deposit`,
       {
@@ -84,28 +119,44 @@ const sender = "";
     );
 
     const resultText = await response.text();
+
     let result;
 
     try {
       result = JSON.parse(resultText);
     } catch {
-      throw new Error("Supabase returned an invalid response: " + resultText);
+      throw new Error(
+        "Supabase returned an invalid response: " + resultText
+      );
     }
 
     if (!response.ok) {
-      throw new Error(result.message || resultText);
+      return json({
+        success: false,
+        error: result.message || resultText,
+        stage: "Supabase verification",
+        transactionReference,
+        diagnostics
+      }, 500);
     }
 
+    // 7. Successful response
     return json({
       ...result,
       transactionReference,
-      sender
+      sender: "",
+      diagnostics
     });
 
   } catch (error) {
     return json({
       success: false,
-      error: String(error)
+      error: String(error),
+      stage: "Webhook processing",
+      diagnostics: {
+        smsReceived: sms,
+        contentLength: sms.length
+      }
     }, 500);
   }
 }

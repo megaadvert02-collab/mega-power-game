@@ -1,26 +1,27 @@
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestGet({ request, env }) {
   let sms = "";
 
   try {
-    // 1. Authenticate MacroDroid
-    const secret = request.headers.get("Authorization") || "";
+    // 1. Read secret and SMS from URL query parameters
+    const url = new URL(request.url);
+    const secret = url.searchParams.get("secret") || "";
 
     if (
-      !secret.startsWith("Bearer ") ||
+      !secret ||
       !env.SMS_WEBHOOK_SECRET ||
-      secret.slice(7).trim() !== env.SMS_WEBHOOK_SECRET.trim()
+      secret.trim() !== env.SMS_WEBHOOK_SECRET.trim()
     ) {
       return json({ success: false, error: "Unauthorized" }, 401);
     }
 
-    // 2. Read the actual incoming SMS
-    sms = (await request.text()).trim();
+    // 2. Read actual incoming SMS
+    sms = (url.searchParams.get("sms") || "").trim();
 
     const diagnostics = {
       smsReceived: sms,
       contentLength: sms.length,
-      contentType: request.headers.get("Content-Type"),
+      contentType: "URL query parameter",
       incomingTelebirr: false,
       amountFound: false,
       referenceFound: false

@@ -1,13 +1,13 @@
 
 export async function onRequestGet({ request, env }) {
   try {
-    // Authenticate request
-    const auth = request.headers.get("Authorization") || "";
+    const url = new URL(request.url);
+    const secret = url.searchParams.get("secret");
 
     if (
-      !auth.startsWith("Bearer ") ||
+      !secret ||
       !env.SMS_WEBHOOK_SECRET ||
-      auth.slice(7).trim() !== env.SMS_WEBHOOK_SECRET.trim()
+      secret.trim() !== env.SMS_WEBHOOK_SECRET.trim()
     ) {
       return json({ success: false, error: "Unauthorized" }, 401);
     }
@@ -22,7 +22,6 @@ export async function onRequestGet({ request, env }) {
       }, 500);
     }
 
-    // Fixed, one-time test credit
     const response = await fetch(
       `${env.SUPABASE_URL}/rest/v1/rpc/test_wallet_credit`,
       {

@@ -87,11 +87,12 @@ if (secret.slice(7) !== env.SMS_WEBHOOK_SECRET.trim()) {
     });
 
   } catch (error) {
-    return json({
-      success: false,
-      error: error.message || "Server error"
-    }, 500);
-  }
+  return json({
+    success: false,
+    error: String(error),
+    details: error.stack || null
+  }, 500);
+}
 }
 
 function json(data, status = 200) {

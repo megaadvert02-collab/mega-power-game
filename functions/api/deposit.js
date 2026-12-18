@@ -136,19 +136,73 @@ export async function onRequestPost({ request, env }) {
       env.TELEGRAM_BOT_TOKEN
     );
 
-    // STEP 1: Save the pending deposit
-    const response = await fetch(
+    const telegramUserId = user.id;
+
+    const fullName = [
+      user.first_name,
+      user.last_name
+    ].filter(Boolean).join(" ") || user.username || "Telegram User";
+
+    const gameId = "cd20422e-5b57-40ab-a318-1c8738b3d76d";
+
+    const headers = {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      Prefer: "resolution=ignore-duplicates,return=minimal"
+    };
+
+    // STEP 1: Create wallet if it does not exist
+
+    const walletResponse = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/wallets?on_conflict=telegram_user_id`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          telegram_user_id: telegramUserId,
+          currency: "ETB"
+        })
+      }
+    );
+
+    if (!walletResponse.ok) {
+      const error = await walletResponse.text();
+      throw new Error("Wallet creation failed: " + error);
+    }
+
+    // STEP 2: Create participant if not already registered
+
+    const participantResponse = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/participants?on_conflict=game_id,telegram_user_id`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          game_id: gameId,
+          telegram_user_id: telegramUserId,
+          full_name: fullName
+        })
+      }
+    );
+
+    if (!participantResponse.ok) {
+      const error = await participantResponse.text();
+      throw new Error("Participant creation failed: " + error);
+    }
+
+    // STEP 3: Save pending deposit
+
+    const depositResponse = await fetch(
       `${env.SUPABASE_URL}/rest/v1/deposits`,
       {
         method: "POST",
         headers: {
-          apikey: key,
-          Authorization: `Bearer ${key}`,
-          "Content-Type": "application/json",
+          ...headers,
           Prefer: "return=representation"
         },
         body: JSON.stringify({
-          telegram_user_id: user.id,
+          telegram_user_id: telegramUserId,
           amount,
           payment_method: paymentMethod,
           transaction_reference: transactionReference,
@@ -157,12 +211,12 @@ export async function onRequestPost({ request, env }) {
       }
     );
 
-    if (!response.ok) {
-      const errorText = await response.text();
+    if (!depositResponse.ok) {
+      const error = await depositResponse.text();
 
       if (
-        response.status === 409 ||
-        /duplicate|unique/i.test(errorText)
+        depositResponse.status === 409 ||
+        /duplicate|unique/i.test(error)
       ) {
         return Response.json(
           {
@@ -173,52 +227,18 @@ export async function onRequestPost({ request, env }) {
         );
       }
 
-      throw new Error("Could not save deposit: " + errorText);
+      throw new Error("Could not save deposit: " + error);
     }
 
-    const deposits = await response.json();
+    const deposits = await depositResponse.json();
     const deposit = deposits?.[0];
 
     if (!deposit?.id) {
       throw new Error("Deposit saved but its ID could not be retrieved.");
     }
 
-    // STEP 2: Create an ETB wallet if the user does not have one
-    const walletResponse = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/wallets?on_conflict=telegram_user_id`,
-      {
-        method: "POST",
-        headers: {
-          apikey: key,
-          Authorization: `Bearer ${key}`,
-          "Content-Type": "application/json",
-          Prefer: "resolution=ignore-duplicates,return=minimal"
-        },
-        body: JSON.stringify({
-          telegram_user_id: user.id
-        })
-      }
-    );
+    // STEP 4: Match deposit with saved SMS
 
-    if (!walletResponse.ok) {
-      const walletError = await walletResponse.text();
-
-      console.error(
-        "Deposit saved but wallet creation failed:",
-        walletError
-      );
-
-      return Response.json({
-        success: true,
-        depositId: deposit.id,
-        status: "pending",
-        walletCreationSuccess: false,
-        matchingSuccess: false,
-        message: "Deposit submitted, but wallet creation needs attention."
-      });
-    }
-
-    // STEP 3: Match this deposit with an already saved SMS
     const matchResponse = await fetch(
       `${env.SUPABASE_URL}/rest/v1/rpc/match_deposit_with_saved_payment`,
       {
@@ -234,36 +254,33 @@ export async function onRequestPost({ request, env }) {
       }
     );
 
-    // Deposit is already saved, even if matching encounters an error.
     if (!matchResponse.ok) {
-      const matchError = await matchResponse.text();
+      const error = await matchResponse.text();
 
-      console.error(
-        "Deposit saved but matching failed:",
-        matchError
-      );
+      console.error("Deposit matching failed:", error);
 
       return Response.json({
         success: true,
         depositId: deposit.id,
         status: "pending",
         walletCreationSuccess: true,
+        participantCreationSuccess: true,
         matchingSuccess: false,
-        message: "Deposit submitted. Automatic matching needs attention."
+        message: "Deposit saved. Waiting for payment verification."
       });
     }
 
     const matchResult = await matchResponse.json();
 
-    // STEP 4: Return the matching result
     return Response.json({
       success: true,
       depositId: deposit.id,
       status: matchResult?.status || "pending",
       walletCreationSuccess: true,
-      matchingSuccess: true,
+      participantCreationSuccess: true,
+      matchingSuccess: matchResult?.matched === true,
       matching: matchResult,
-      message: "Deposit submitted and matching completed."
+      message: matchResult?.message || "Deposit submitted successfully."
     });
 
   } catch (error) {

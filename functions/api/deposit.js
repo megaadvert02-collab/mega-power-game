@@ -183,7 +183,42 @@ export async function onRequestPost({ request, env }) {
       throw new Error("Deposit saved but its ID could not be retrieved.");
     }
 
-    // STEP 2: Match this deposit with an already saved SMS
+    // STEP 2: Create an ETB wallet if the user does not have one
+    const walletResponse = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/wallets?on_conflict=telegram_user_id`,
+      {
+        method: "POST",
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+          Prefer: "resolution=ignore-duplicates,return=minimal"
+        },
+        body: JSON.stringify({
+          telegram_user_id: user.id
+        })
+      }
+    );
+
+    if (!walletResponse.ok) {
+      const walletError = await walletResponse.text();
+
+      console.error(
+        "Deposit saved but wallet creation failed:",
+        walletError
+      );
+
+      return Response.json({
+        success: true,
+        depositId: deposit.id,
+        status: "pending",
+        walletCreationSuccess: false,
+        matchingSuccess: false,
+        message: "Deposit submitted, but wallet creation needs attention."
+      });
+    }
+
+    // STEP 3: Match this deposit with an already saved SMS
     const matchResponse = await fetch(
       `${env.SUPABASE_URL}/rest/v1/rpc/match_deposit_with_saved_payment`,
       {
@@ -212,6 +247,7 @@ export async function onRequestPost({ request, env }) {
         success: true,
         depositId: deposit.id,
         status: "pending",
+        walletCreationSuccess: true,
         matchingSuccess: false,
         message: "Deposit submitted. Automatic matching needs attention."
       });
@@ -219,11 +255,12 @@ export async function onRequestPost({ request, env }) {
 
     const matchResult = await matchResponse.json();
 
-    // STEP 3: Return the matching result
+    // STEP 4: Return the matching result
     return Response.json({
       success: true,
       depositId: deposit.id,
       status: matchResult?.status || "pending",
+      walletCreationSuccess: true,
       matchingSuccess: true,
       matching: matchResult,
       message: "Deposit submitted and matching completed."

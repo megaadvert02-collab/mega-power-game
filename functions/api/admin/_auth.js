@@ -165,3 +165,52 @@ export const ADMIN_SESSION_COOKIE =
   "__Host-mega_power_admin_session";
 
 export const ADMIN_SESSION_MAX_AGE = 30 * 24 * 60 * 60;
+
+
+export async function hashAdminSessionToken(env, token) {
+  if (!env.MEGA_POWER_ADMIN_SESSION_SECRET || !token) {
+    throw new Error("Invalid admin session");
+  }
+
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(env.MEGA_POWER_ADMIN_SESSION_SECRET),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(token)
+  );
+
+  return [...new Uint8Array(signature)]
+    .map(byte => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export function getAdminSessionCookie(request) {
+  const cookieHeader = request.headers.get("Cookie") || "";
+
+  const cookie = cookieHeader
+    .split(";")
+    .map(item => item.trim())
+    .find(item => item.startsWith(`${ADMIN_SESSION_COOKIE}=`));
+
+  return cookie
+    ? cookie.substring(ADMIN_SESSION_COOKIE.length + 1)
+    : null;
+}
+
+export function clearAdminSessionCookie() {
+  return [
+    `${ADMIN_SESSION_COOKIE}=`,
+    "Path=/",
+    "HttpOnly",
+    "Secure",
+    "SameSite=Lax",
+    "Max-Age=0"
+  ].join("; ");
+}

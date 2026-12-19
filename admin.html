@@ -1,0 +1,506 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MEGA POWER | Admin Dashboard</title>
+
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: #0b1020;
+      color: #f1f5f9;
+      font-family: Arial, sans-serif;
+    }
+
+    header {
+      padding: 20px;
+      background: #111a30;
+      border-bottom: 1px solid #27334d;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    h1 { font-size: 21px; margin: 0; }
+    h2 { font-size: 18px; }
+
+    .brand { color: #38bdf8; font-weight: bold; }
+
+    main {
+      max-width: 1100px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    .card {
+      background: #111a30;
+      border: 1px solid #27334d;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+
+    .muted { color: #94a3b8; font-size: 13px; }
+
+    .status {
+      display: inline-block;
+      padding: 5px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      background: #334155;
+    }
+
+    .active { color: #4ade80; }
+    .suspended { color: #fbbf24; }
+    .revoked { color: #f87171; }
+
+    input, select {
+      width: 100%;
+      padding: 12px;
+      margin: 7px 0 14px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #0b1020;
+      color: white;
+    }
+
+    button {
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 7px;
+      background: #0284c7;
+      color: white;
+      cursor: pointer;
+      font-weight: bold;
+      margin: 3px;
+    }
+
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .danger { background: #b91c1c; }
+    .warning { background: #a16207; }
+    .success { background: #15803d; }
+    .secondary { background: #334155; }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      min-width: 760px;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 12px 9px;
+      border-bottom: 1px solid #27334d;
+      text-align: left;
+    }
+
+    th { color: #94a3b8; }
+
+    #message {
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 15px;
+      display: none;
+      background: #1e293b;
+    }
+
+    #dashboard { display: none; }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 600px) {
+      header { padding: 14px; }
+      main { padding: 12px; }
+      h1 { font-size: 17px; }
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <div>
+    <h1><span class="brand">MEGA POWER</span></h1>
+    <div class="muted">Administrator Dashboard</div>
+  </div>
+
+  <div class="top-actions">
+    <button class="secondary" id="refreshBtn" onclick="loadAdmins()">
+      Refresh
+    </button>
+    <button class="danger" onclick="logout()">Logout</button>
+  </div>
+</header>
+
+<main>
+
+  <div id="message"></div>
+
+  <section id="loading" class="card">
+    Checking administrator access...
+  </section>
+
+  <section id="dashboard">
+
+    <div class="card">
+      <h2>Welcome</h2>
+      <div id="adminInfo" class="muted"></div>
+      <div id="ownerLabel" class="brand"></div>
+    </div>
+
+    <section id="addAdminCard" class="card hidden">
+      <h2>Add Administrator</h2>
+
+      <form id="addAdminForm">
+        <label>Administrator Telegram User ID</label>
+        <input
+          type="number"
+          id="newTelegramId"
+          min="1"
+          step="1"
+          placeholder="Enter Telegram user ID"
+          required
+        >
+
+        <label>Administrator Role</label>
+        <select id="newRole" required>
+          <option value="administrator">Administrator</option>
+          <option value="game_manager">Game Manager</option>
+          <option value="finance_manager">Finance Manager</option>
+          <option value="support_manager">Support Manager</option>
+          <option value="super_admin">Super Admin</option>
+        </select>
+
+        <button type="submit">Add Administrator</button>
+      </form>
+
+      <p class="muted">
+        Each administrator receives their own role assignment and wallet.
+        Existing wallet balances are preserved.
+      </p>
+    </section>
+
+    <div class="card">
+      <h2>Administrator Management</h2>
+      <p class="muted">
+        View administrator accounts, roles, wallet balances and access status.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Telegram ID</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Wallet (ETB)</th>
+              <th>Free Trials</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminRows">
+            <tr>
+              <td colspan="6">Loading administrators...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </section>
+
+</main>
+
+<script>
+const tg = window.Telegram?.WebApp;
+
+if (tg) {
+  tg.ready();
+  tg.expand();
+}
+
+let currentAdmin = null;
+let canManageAdmins = false;
+
+function showMessage(message, error = false) {
+  const box = document.getElementById("message");
+  box.textContent = message;
+  box.style.display = "block";
+  box.style.color = error ? "#fca5a5" : "#86efac";
+}
+
+async function api(url, options = {}) {
+  const response = await fetch(url, {
+    credentials: "same-origin",
+    cache: "no-store",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers
+    }
+  });
+
+  let data;
+
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("The server returned an invalid response.");
+  }
+
+  if (!response.ok || !data.success) {
+    throw new Error(data.error || "Request failed.");
+  }
+
+  return data;
+}
+
+async function initialize() {
+  try {
+    // First try the existing persistent browser session.
+    try {
+      const result = await api("/api/admin/me");
+      currentAdmin = result.administrator;
+    } catch (error) {
+      if (!tg?.initData) {
+        throw new Error(
+          "Open this page inside your MEGA POWER Telegram Mini App to log in."
+        );
+      }
+
+      // If no valid session exists, authenticate through Telegram.
+      const login = await api("/api/admin/login", {
+        method: "POST",
+        body: JSON.stringify({
+          initData: tg.initData
+        })
+      });
+
+      currentAdmin = {
+        telegram_user_id: login.administrator.telegram_user_id,
+        roles: login.administrator.roles,
+        permissions: []
+      };
+
+      // Load the authoritative permissions from the session endpoint.
+      const verified = await api("/api/admin/me");
+      currentAdmin = verified.administrator;
+    }
+
+    document.getElementById("loading").style.display = "none";
+    document.getElementById("dashboard").style.display = "block";
+
+    const roles = currentAdmin.roles || [];
+    const permissions = currentAdmin.permissions || [];
+
+    const isOwner = roles.some(
+      role => role.role_key === "super_admin"
+    ) &&
+      String(currentAdmin.telegram_user_id) === "8479565450";
+
+    canManageAdmins = isOwner || permissions.some(
+      permission => permission.permission_key === "admins.manage"
+    );
+
+    document.getElementById("adminInfo").textContent =
+      "Telegram ID: " + currentAdmin.telegram_user_id +
+      " | Roles: " + roles.map(role => role.role_name).join(", ");
+
+    if (isOwner) {
+      document.getElementById("ownerLabel").textContent =
+        "PLATFORM OWNER • SUPER ADMIN";
+    }
+
+    if (canManageAdmins) {
+      document.getElementById("addAdminCard").classList.remove("hidden");
+    }
+
+    await loadAdmins();
+
+  } catch (error) {
+    document.getElementById("loading").textContent = error.message;
+    showMessage(error.message, true);
+  }
+}
+
+async function loadAdmins() {
+  if (!canManageAdmins) return;
+
+  const button = document.getElementById("refreshBtn");
+  button.disabled = true;
+
+  try {
+    const result = await api("/api/admin/admins");
+
+    const tbody = document.getElementById("adminRows");
+    tbody.replaceChildren();
+
+    if (!result.administrators.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 6;
+      cell.textContent = "No administrators found.";
+      row.appendChild(cell);
+      tbody.appendChild(row);
+      return;
+    }
+
+    result.administrators.forEach(admin => {
+      const row = document.createElement("tr");
+
+      function cell(value) {
+        const td = document.createElement("td");
+        td.textContent = value;
+        row.appendChild(td);
+        return td;
+      }
+
+      cell(admin.telegram_user_id);
+      cell(admin.role_name);
+
+      const statusCell = cell(admin.status);
+      statusCell.className = admin.status;
+
+      cell(Number(admin.wallet_balance).toFixed(2));
+      cell(admin.free_trials_remaining);
+
+      const actions = document.createElement("td");
+
+      if (admin.is_platform_owner) {
+        actions.textContent = "Protected Owner";
+      } else {
+        if (admin.status === "active") {
+          actions.appendChild(
+            createActionButton("Suspend", "warning", admin.telegram_user_id, "suspend")
+          );
+        } else {
+          actions.appendChild(
+            createActionButton("Restore", "success", admin.telegram_user_id, "restore")
+          );
+        }
+
+        if (admin.status !== "revoked") {
+          actions.appendChild(
+            createActionButton("Revoke", "danger", admin.telegram_user_id, "revoke")
+          );
+        }
+      }
+
+      row.appendChild(actions);
+      tbody.appendChild(row);
+    });
+
+  } catch (error) {
+    showMessage(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function createActionButton(label, style, telegramId, action) {
+  const button = document.createElement("button");
+  button.textContent = label;
+  button.className = style;
+
+  button.onclick = () => changeAdminStatus(telegramId, action);
+
+  return button;
+}
+
+async function changeAdminStatus(telegramId, action) {
+  const confirmed = confirm(
+    `Are you sure you want to ${action} administrator ${telegramId}?`
+  );
+
+  if (!confirmed) return;
+
+  try {
+    const result = await api("/api/admin/admins", {
+      method: "PATCH",
+      body: JSON.stringify({
+        telegram_user_id: telegramId,
+        action
+      })
+    });
+
+    showMessage(result.message);
+    await loadAdmins();
+
+  } catch (error) {
+    showMessage(error.message, true);
+  }
+}
+
+document.getElementById("addAdminForm").addEventListener(
+  "submit",
+  async event => {
+    event.preventDefault();
+
+    const telegramId = document.getElementById("newTelegramId").value;
+    const roleKey = document.getElementById("newRole").value;
+
+    try {
+      const result = await api("/api/admin/admins", {
+        method: "POST",
+        body: JSON.stringify({
+          telegram_user_id: telegramId,
+          role_key: roleKey
+        })
+      });
+
+      showMessage(result.message);
+      event.target.reset();
+      await loadAdmins();
+
+    } catch (error) {
+      showMessage(error.message, true);
+    }
+  }
+);
+
+async function logout() {
+  try {
+    await api("/api/admin/logout", {
+      method: "POST",
+      body: JSON.stringify({})
+    });
+
+    currentAdmin = null;
+    canManageAdmins = false;
+
+    document.getElementById("dashboard").style.display = "none";
+    document.getElementById("loading").style.display = "block";
+    document.getElementById("loading").textContent =
+      "You have logged out. Reopen the Mini App to log in again.";
+
+    showMessage("Logout successful.");
+
+  } catch (error) {
+    showMessage(error.message, true);
+  }
+}
+
+initialize();
+</script>
+
+</body>
+</html>

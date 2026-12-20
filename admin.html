@@ -144,12 +144,23 @@
     <div class="muted">Administrator Dashboard</div>
   </div>
 
-  <div class="top-actions">
-    <button class="secondary" id="refreshBtn" onclick="loadAdmins()">
-      Refresh
-    </button>
-    <button class="danger" onclick="logout()">Logout</button>
-  </div>
+ 
+<div class="top-actions">
+  <button
+    class="success hidden"
+    id="gameManagerBtn"
+    onclick="openGameManager()"
+  >
+    Game Manager
+  </button>
+
+  <button class="secondary" id="refreshBtn" onclick="loadAdmins()">
+    Refresh
+  </button>
+
+  <button class="danger" onclick="logout()">Logout</button>
+</div>
+
 </header>
 
 <main>

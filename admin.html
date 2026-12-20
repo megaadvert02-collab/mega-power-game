@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -26,6 +26,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 12px;
+      flex-wrap: wrap;
     }
 
     h1 { font-size: 21px; margin: 0; }
@@ -124,6 +125,7 @@
       display: flex;
       gap: 8px;
       align-items: center;
+      flex-wrap: wrap;
     }
 
     .hidden { display: none !important; }
@@ -132,6 +134,8 @@
       header { padding: 14px; }
       main { padding: 12px; }
       h1 { font-size: 17px; }
+      .top-actions { gap: 4px; }
+      .top-actions button { padding: 9px 10px; }
     }
   </style>
 </head>
@@ -144,23 +148,23 @@
     <div class="muted">Administrator Dashboard</div>
   </div>
 
- 
-<div class="top-actions">
-  <button
-    class="success hidden"
-    id="gameManagerBtn"
-    onclick="openGameManager()"
-  >
-    Game Manager
-  </button>
+  <div class="top-actions">
 
-  <button class="secondary" id="refreshBtn" onclick="loadAdmins()">
-    Refresh
-  </button>
+    <button
+      class="success hidden"
+      id="gameManagerBtn"
+      onclick="openGameManager()"
+    >
+      Game Manager
+    </button>
 
-  <button class="danger" onclick="logout()">Logout</button>
-</div>
+    <button class="secondary" id="refreshBtn" onclick="loadAdmins()">
+      Refresh
+    </button>
 
+    <button class="danger" onclick="logout()">Logout</button>
+
+  </div>
 </header>
 
 <main>
@@ -213,6 +217,7 @@
 
     <div class="card">
       <h2>Administrator Management</h2>
+
       <p class="muted">
         View administrator accounts, roles, wallet balances and access status.
       </p>
@@ -229,6 +234,7 @@
               <th>Actions</th>
             </tr>
           </thead>
+
           <tbody id="adminRows">
             <tr>
               <td colspan="6">Loading administrators...</td>
@@ -252,6 +258,11 @@ if (tg) {
 
 let currentAdmin = null;
 let canManageAdmins = false;
+
+// Open Game Manager inside the same Telegram Mini App.
+function openGameManager() {
+  window.location.href = "/game-manager.html";
+}
 
 function showMessage(message, error = false) {
   const box = document.getElementById("message");
@@ -297,6 +308,7 @@ async function initialize() {
     try {
       const result = await api("/api/admin/me");
       currentAdmin = result.administrator;
+
     } catch (error) {
       if (!tg?.initData) {
         throw new Error(
@@ -331,14 +343,20 @@ async function initialize() {
     const roles = currentAdmin.roles || [];
     const permissions = currentAdmin.permissions || [];
 
-    const isOwner = roles.some(
-      role => role.role_key === "super_admin"
-    ) &&
+    const isOwner =
+      roles.some(role => role.role_key === "super_admin") &&
       String(currentAdmin.telegram_user_id) === "8479565450";
 
     canManageAdmins = isOwner || permissions.some(
       permission => permission.permission_key === "admins.manage"
     );
+
+    const canManageGames =
+      isOwner ||
+      permissions.some(
+        permission => permission.permission_key === "games.manage"
+      ) ||
+      roles.some(role => role.role_key === "game_manager");
 
     document.getElementById("adminInfo").textContent =
       "Telegram ID: " + currentAdmin.telegram_user_id +
@@ -351,6 +369,10 @@ async function initialize() {
 
     if (canManageAdmins) {
       document.getElementById("addAdminCard").classList.remove("hidden");
+    }
+
+    if (canManageGames) {
+      document.getElementById("gameManagerBtn").classList.remove("hidden");
     }
 
     await loadAdmins();
@@ -409,17 +431,26 @@ async function loadAdmins() {
       } else {
         if (admin.status === "active") {
           actions.appendChild(
-            createActionButton("Suspend", "warning", admin.telegram_user_id, "suspend")
+            createActionButton(
+              "Suspend", "warning",
+              admin.telegram_user_id, "suspend"
+            )
           );
         } else if (admin.status === "suspended") {
           actions.appendChild(
-            createActionButton("Restore", "success", admin.telegram_user_id, "restore")
+            createActionButton(
+              "Restore", "success",
+              admin.telegram_user_id, "restore"
+            )
           );
         }
 
         if (admin.status !== "revoked") {
           actions.appendChild(
-            createActionButton("Revoke", "danger", admin.telegram_user_id, "revoke")
+            createActionButton(
+              "Revoke", "danger",
+              admin.telegram_user_id, "revoke"
+            )
           );
         }
       }
@@ -430,6 +461,7 @@ async function loadAdmins() {
 
   } catch (error) {
     showMessage(error.message, true);
+
   } finally {
     button.disabled = false;
   }
@@ -511,6 +543,8 @@ async function logout() {
     document.getElementById("loading").textContent =
       "You have logged out. Reopen the Mini App to log in again.";
 
+    document.getElementById("gameManagerBtn").classList.add("hidden");
+
     showMessage("Logout successful.");
 
   } catch (error) {
@@ -523,4 +557,3 @@ initialize();
 
 </body>
 </html>
-```

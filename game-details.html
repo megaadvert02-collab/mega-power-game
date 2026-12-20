@@ -1,1 +1,575 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MEGA POWER - Manage Game</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<style>
+:root {
+  --bg: #0b1220;
+  --panel: #121d30;
+  --panel2: #192840;
+  --text: #f4f7fb;
+  --muted: #91a2bb;
+  --accent: #25c58a;
+  --blue: #3985ff;
+  --border: #293b55;
+  --danger: #ff6262;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 18px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Arial, sans-serif;
+}
+
+.container {
+  max-width: 1000px;
+  margin: auto;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+h1 { font-size: 23px; margin: 0; }
+h2 { font-size: 18px; margin: 0 0 15px; }
+
+.subtitle {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 18px;
+  margin-bottom: 17px;
+}
+
+button {
+  border: 0;
+  border-radius: 8px;
+  padding: 11px 15px;
+  color: white;
+  background: var(--blue);
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.secondary { background: #344761; }
+
+.message {
+  display: none;
+  padding: 12px;
+  margin-bottom: 15px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.error { display: block; background: #542626; color: #ffc0c0; }
+.success { display: block; background: #164b3b; color: #a4f5d3; }
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.stat {
+  background: var(--panel2);
+  padding: 15px;
+  border-radius: 10px;
+}
+
+.stat-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stat-value {
+  font-size: 23px;
+  font-weight: bold;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  background: #344761;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.status.open, .status.verified, .status.confirmed {
+  background: #164b3b;
+  color: #8ff0c6;
+}
+
+.status.pending, .status.draft {
+  background: #4b3b18;
+  color: #ffd77c;
+}
+
+.status.reserved {
+  background: #183b65;
+  color: #a8d0ff;
+}
+
+.number-board {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.number {
+  min-height: 42px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 7px;
+  background: #164b3b;
+  color: #a4f5d3;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.number.reserved {
+  background: #183b65;
+  color: #a8d0ff;
+}
+
+.number.other {
+  background: #344761;
+  color: #d5dfed;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-bottom: 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  display: inline-block;
+  border-radius: 3px;
+}
+
+.available-dot { background: #25c58a; }
+.reserved-dot { background: #3985ff; }
+.other-dot { background: #52647d; }
+
+.table-wrap { overflow-x: auto; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 600px;
+}
+
+th, td {
+  padding: 11px 9px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+th {
+  color: var(--muted);
+  font-weight: normal;
+}
+
+.empty {
+  color: var(--muted);
+  text-align: center;
+  padding: 22px;
+}
+
+.loading {
+  color: var(--muted);
+  text-align: center;
+  padding: 30px;
+}
+
+@media(max-width:650px) {
+  body { padding: 12px; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .number-board { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+  <div>
+    <h1>MEGA POWER</h1>
+    <div class="subtitle">Game Details & Management</div>
+  </div>
+  <button class="secondary" onclick="goBack()">Back</button>
+</header>
+
+<div id="message" class="message"></div>
+
+<div id="loading" class="loading">Loading selected game...</div>
+
+<div id="content" hidden>
+
+  <section class="panel">
+    <h2 id="gameName">Game</h2>
+    <div class="meta">
+      Game ID: <span id="gameId"></span><br>
+      Status: <span id="gameStatus"></span><br>
+      Created: <span id="createdAt"></span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Game Overview</h2>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-label">Total Slots</div>
+        <div class="stat-value" id="totalSlots">0</div>
+      </div>
+
+      <div class="stat">
+        <div class="stat-label">Available</div>
+        <div class="stat-value" id="availableSlots">0</div>
+      </div>
+
+      <div class="stat">
+        <div class="stat-label">Reserved</div>
+        <div class="stat-value" id="reservedSlots">0</div>
+      </div>
+
+      <div class="stat">
+        <div class="stat-label">Entry Fee</div>
+        <div class="stat-value" id="entryFee">0 ETB</div>
+      </div>
+    </div>
+
+    <div class="meta" style="margin-top:15px">
+      Group size: <span id="groupSize"></span><br>
+      Reservation policy: <span id="reservationPolicy"></span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Number Board</h2>
+
+    <div class="legend">
+      <span><i class="dot available-dot"></i> Available</span>
+      <span><i class="dot reserved-dot"></i> Reserved</span>
+      <span><i class="dot other-dot"></i> Other status</span>
+    </div>
+
+    <div id="numberBoard" class="number-board"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Participants</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Telegram ID</th>
+            <th>Participant ID</th>
+            <th>Joined</th>
+          </tr>
+        </thead>
+        <tbody id="participantsTable"></tbody>
+      </table>
+    </div>
+    <div id="participantsEmpty" class="empty" hidden>
+      No participants have joined this game yet.
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Payment Records</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Participant</th>
+            <th>Amount</th>
+            <th>Method</th>
+            <th>Reference</th>
+            <th>Status</th>
+            <th>Date</th>
+          </tr>
+        </thead>
+        <tbody id="paymentsTable"></tbody>
+      </table>
+    </div>
+    <div id="paymentsEmpty" class="empty" hidden>
+      No payment records found for this game.
+    </div>
+  </section>
+
+</div>
+</div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+
+if (tg) {
+  tg.ready();
+  tg.expand();
+}
+
+const API = "/api/admin/game-details";
+const params = new URLSearchParams(window.location.search);
+const gameId = params.get("game_id");
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+function formatDate(value) {
+  if (!value) return "Unknown";
+
+  const date = new Date(value);
+
+  return Number.isNaN(date.getTime())
+    ? "Unknown"
+    : date.toLocaleString();
+}
+
+function showError(message) {
+  const box = document.getElementById("message");
+  box.textContent = message;
+  box.className = "message error";
+}
+
+function goBack() {
+  window.location.href = "/game-manager.html";
+}
+
+async function apiRequest(url) {
+  const response = await fetch(url, {
+    method: "GET",
+    credentials: "same-origin",
+    headers: {
+      "Accept": "application/json"
+    },
+    cache: "no-store"
+  });
+
+  const data = await response.json();
+
+  if (!response.ok || !data.success) {
+    throw new Error(data.error || "Unable to load game.");
+  }
+
+  return data;
+}
+
+function renderGame(game, slots, participants, payments) {
+  document.getElementById("gameName").textContent =
+    game.name || "Unnamed Game";
+
+  document.getElementById("gameId").textContent = game.id;
+  document.getElementById("gameStatus").innerHTML =
+    '<span class="status ' +
+    escapeHTML(String(game.status || "").toLowerCase()) +
+    '">' + escapeHTML(game.status || "Unknown") + '</span>';
+
+  document.getElementById("createdAt").textContent =
+    formatDate(game.created_at);
+
+  const reserved = slots.filter(slot =>
+    String(slot.status || "").toLowerCase() === "reserved"
+  ).length;
+
+  const available = slots.filter(slot =>
+    String(slot.status || "").toLowerCase() === "available"
+  ).length;
+
+  document.getElementById("totalSlots").textContent =
+    game.total_numbers ?? slots.length;
+
+  document.getElementById("availableSlots").textContent = available;
+  document.getElementById("reservedSlots").textContent = reserved;
+
+  document.getElementById("entryFee").textContent =
+    (game.entry_fee ?? 0) + " " + (game.currency || "ETB");
+
+  document.getElementById("groupSize").textContent =
+    game.group_size ?? "Unknown";
+
+  document.getElementById("reservationPolicy").textContent =
+    game.reservation_policy || "Unknown";
+
+  renderNumberBoard(slots);
+  renderParticipants(participants);
+  renderPayments(payments, participants);
+}
+
+function renderNumberBoard(slots) {
+  const board = document.getElementById("numberBoard");
+
+  if (!slots.length) {
+    board.innerHTML = '<div class="empty">No number slots found.</div>';
+    return;
+  }
+
+  board.innerHTML = slots.map(slot => {
+    const status = String(slot.status || "unknown").toLowerCase();
+
+    let className = "other";
+
+    if (status === "available") className = "";
+    if (status === "reserved") className = "reserved";
+
+    return `
+      <div class="number ${className}"
+           title="Number ${escapeHTML(slot.number)} - ${escapeHTML(status)}">
+        ${escapeHTML(slot.number)}
+      </div>
+    `;
+  }).join("");
+}
+
+function renderParticipants(participants) {
+  const table = document.getElementById("participantsTable");
+  const empty = document.getElementById("participantsEmpty");
+
+  if (!participants.length) {
+    table.innerHTML = "";
+    empty.hidden = false;
+    return;
+  }
+
+  empty.hidden = true;
+
+  table.innerHTML = participants.map(person => `
+    <tr>
+      <td>${escapeHTML(person.full_name || "Unknown")}</td>
+      <td>${escapeHTML(person.telegram_user_id || "Unknown")}</td>
+      <td>${escapeHTML(person.id)}</td>
+      <td>${escapeHTML(formatDate(person.created_at))}</td>
+    </tr>
+  `).join("");
+}
+
+function renderPayments(payments, participants) {
+  const table = document.getElementById("paymentsTable");
+  const empty = document.getElementById("paymentsEmpty");
+
+  if (!payments.length) {
+    table.innerHTML = "";
+    empty.hidden = false;
+    return;
+  }
+
+  empty.hidden = true;
+
+  const participantMap = new Map(
+    participants.map(person => [person.id, person.full_name || "Unknown"])
+  );
+
+  table.innerHTML = payments.map(payment => {
+    const status = String(payment.status || "unknown").toLowerCase();
+
+    return `
+      <tr>
+        <td>${escapeHTML(
+          participantMap.get(payment.participant_id) || "Unknown"
+        )}</td>
+        <td>${escapeHTML(payment.amount ?? 0)} ETB</td>
+        <td>${escapeHTML(payment.payment_method || "Unknown")}</td>
+        <td>${escapeHTML(payment.transaction_reference || "—")}</td>
+        <td>
+          <span class="status ${escapeHTML(status)}">
+            ${escapeHTML(status)}
+          </span>
+        </td>
+        <td>${escapeHTML(formatDate(payment.created_at))}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+async function initialize() {
+  if (!gameId) {
+    document.getElementById("loading").textContent =
+      "No game was selected. Return to Game Manager and click Manage Game.";
+    return;
+  }
+
+  try {
+    const result = await apiRequest(
+      API + "?game_id=" + encodeURIComponent(gameId)
+    );
+
+    renderGame(
+      result.game,
+      result.slots || [],
+      result.participants || [],
+      result.payments || []
+    );
+
+    document.getElementById("loading").hidden = true;
+    document.getElementById("content").hidden = false;
+
+  } catch (error) {
+    document.getElementById("loading").hidden = true;
+    showError(error.message);
+
+    if (error.message.toLowerCase().includes("login")) {
+      document.getElementById("message").textContent =
+        "Your admin session may have expired. Open the Admin Mini App and log in again.";
+    }
+  }
+}
+
+initialize();
+</script>
+
+</body>
+</html>
+

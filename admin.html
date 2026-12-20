@@ -172,7 +172,7 @@
   <div id="message"></div>
 
   <section id="loading" class="card">
-    Checking administrator access...
+    Checking Telegram administrator identity...
   </section>
 
   <section id="dashboard">
@@ -258,6 +258,12 @@ if (tg) {
 
 let currentAdmin = null;
 let canManageAdmins = false;
+let canManageGames = false;
+
+// Current Telegram Mini App identity data.
+function getTelegramInitData() {
+  return tg?.initData || "";
+}
 
 // Open Game Manager inside the same Telegram Mini App.
 function openGameManager() {
@@ -271,14 +277,24 @@ function showMessage(message, error = false) {
   box.style.color = error ? "#fca5a5" : "#86efac";
 }
 
+// All API requests include the current Telegram identity.
 async function api(url, options = {}) {
+  const initData = getTelegramInitData();
+
+  if (!initData) {
+    throw new Error(
+      "Telegram identity is unavailable. Open this page inside the MEGA POWER Telegram Mini App."
+    );
+  }
+
   const response = await fetch(url, {
     credentials: "same-origin",
     cache: "no-store",
     ...options,
     headers: {
+      ...options.headers,
       "Content-Type": "application/json",
-      ...options.headers
+      "X-Telegram-Init-Data": initData
     }
   });
 
@@ -289,49 +305,60 @@ async function api(url, options = {}) {
   try {
     data = JSON.parse(responseText);
   } catch {
-    throw new Error(
+    const error = new Error(
       `API error at ${url}. HTTP ${response.status}. ` +
-      `Content-Type: ${response.headers.get("content-type")}. ` +
       `Response: ${responseText.slice(0, 300)}`
     );
+    error.status = response.status;
+    throw error;
   }
 
   if (!response.ok || !data.success) {
-    throw new Error(data.error || `HTTP ${response.status}: Request failed.`);
+    const error = new Error(
+      data.error || `HTTP ${response.status}: Request failed.`
+    );
+    error.status = response.status;
+    throw error;
   }
 
   return data;
 }
 
+// Authenticate the current Telegram user before opening the dashboard.
 async function initialize() {
   try {
+    if (!getTelegramInitData()) {
+      throw new Error(
+        "Open this page using the MEGA POWER Admin Panel button inside Telegram."
+      );
+    }
+
+    let verified;
+
     try {
-      const result = await api("/api/admin/me");
-      currentAdmin = result.administrator;
+      // Existing session is accepted only after current Telegram identity
+      // has also been verified by the backend.
+      verified = await api("/api/admin/me");
 
     } catch (error) {
-      if (!tg?.initData) {
-        throw new Error(
-          "Open this page inside your MEGA POWER Telegram Mini App to log in."
-        );
+      // Only create a new session when the existing session is missing,
+      // expired or invalid.
+      if (error.status !== 401) {
+        throw error;
       }
 
-      const login = await api("/api/admin/login", {
+      await api("/api/admin/login", {
         method: "POST",
         body: JSON.stringify({
-          initData: tg.initData
+          initData: getTelegramInitData()
         })
       });
 
-      currentAdmin = {
-        telegram_user_id: login.administrator.telegram_user_id,
-        roles: login.administrator.roles,
-        permissions: []
-      };
-
-      const verified = await api("/api/admin/me");
-      currentAdmin = verified.administrator;
+      // Verify the newly created session.
+      verified = await api("/api/admin/me");
     }
+
+    currentAdmin = verified.administrator;
 
     if (!currentAdmin) {
       throw new Error("Administrator information was not returned.");
@@ -343,20 +370,15 @@ async function initialize() {
     const roles = currentAdmin.roles || [];
     const permissions = currentAdmin.permissions || [];
 
-    const isOwner =
-      roles.some(role => role.role_key === "super_admin") &&
-      String(currentAdmin.telegram_user_id) === "8479565450";
+    const isOwner = currentAdmin.is_platform_owner === true;
 
     canManageAdmins = isOwner || permissions.some(
       permission => permission.permission_key === "admins.manage"
     );
 
-    const canManageGames =
-      isOwner ||
-      permissions.some(
-        permission => permission.permission_key === "games.manage"
-      ) ||
-      roles.some(role => role.role_key === "game_manager");
+    canManageGames = isOwner || permissions.some(
+      permission => permission.permission_key === "games.manage"
+    );
 
     document.getElementById("adminInfo").textContent =
       "Telegram ID: " + currentAdmin.telegram_user_id +
@@ -375,7 +397,12 @@ async function initialize() {
       document.getElementById("gameManagerBtn").classList.remove("hidden");
     }
 
-    await loadAdmins();
+    if (canManageAdmins) {
+      await loadAdmins();
+    } else {
+      document.getElementById("adminRows").innerHTML =
+        '<tr><td colspan="6">You do not have administrator-management permission.</td></tr>';
+    }
 
   } catch (error) {
     document.getElementById("loading").textContent = error.message;
@@ -537,6 +564,7 @@ async function logout() {
 
     currentAdmin = null;
     canManageAdmins = false;
+    canManageGames = false;
 
     document.getElementById("dashboard").style.display = "none";
     document.getElementById("loading").style.display = "block";
@@ -544,6 +572,7 @@ async function logout() {
       "You have logged out. Reopen the Mini App to log in again.";
 
     document.getElementById("gameManagerBtn").classList.add("hidden");
+    document.getElementById("addAdminCard").classList.add("hidden");
 
     showMessage("Logout successful.");
 

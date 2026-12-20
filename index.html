@@ -32,7 +32,9 @@ h1{font-size:clamp(28px,5vw,44px);margin:10px 0}
 .groups{display:grid;gap:16px}
 .group-title{font-size:12px;color:#9eb0c8;margin-bottom:9px;text-transform:uppercase;letter-spacing:1px}
 .numbers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.num{border:1px solid #267c5b;background:#123c30;color:#bff5dc;border-radius:10px;min-height:48px;font-size:15px;font-weight:bold;cursor:pointer}
+.num{border:1px solid #267c5b;background:#123c30;color:#bff5dc;border-radius:10px;min-height:55px;font-size:15px;font-weight:bold;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 2px}
+.num-number{font-size:15px}
+.num-player{font-size:10px;font-weight:normal;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}
 .num:hover{filter:brightness(1.2);transform:translateY(-1px)}
 .num.selected{outline:2px solid white;background:#187b58;color:white}
 .num.reserved{background:#4b3917;border-color:#9d7725;color:#ffe5a5;cursor:not-allowed}
@@ -50,6 +52,13 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .wallet-label{font-size:12px;color:#91a2bb}
 .wallet-value{font-size:25px;font-weight:800;color:#55dca7;margin-top:6px}
 .refresh-wallet{background:transparent;border:1px solid #39516e;color:#b8c6d8;border-radius:8px;padding:7px 10px;margin-top:10px;cursor:pointer;font-size:12px}
+.name-box{background:#0c1728;border:1px solid #293b55;border-radius:14px;padding:15px;margin:0 0 20px}
+.name-box h3{font-size:14px;margin:0 0 8px}
+.name-box label{display:block;color:#a9bad0;font-size:12px;margin:10px 0 5px}
+.name-box input{width:100%;background:#101e32;border:1px solid #39516e;color:#f4f7fb;border-radius:8px;padding:11px;font-size:14px}
+.name-submit{width:100%;background:#19a66a;color:white;border:0;border-radius:9px;padding:12px;font-weight:800;margin-top:12px;cursor:pointer}
+.name-submit:disabled{opacity:.5;cursor:not-allowed}
+.name-message{font-size:12px;line-height:1.5;color:#a9bad0;margin-top:10px;overflow-wrap:anywhere}
 .deposit-box{background:#0c1728;border:1px solid #293b55;border-radius:14px;padding:15px;margin:0 0 20px}
 .deposit-box h3{font-size:14px;margin:0 0 12px}
 .deposit-box label{display:block;color:#a9bad0;font-size:12px;margin:10px 0 5px}
@@ -66,7 +75,7 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 .stat{padding:10px}
 .stat strong{font-size:19px}
 .numbers{grid-template-columns:repeat(5,minmax(0,1fr))}
-.num{min-height:44px}
+.num{min-height:48px}
 }
 </style>
 </head>
@@ -109,6 +118,15 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 <div class="wallet-label">AVAILABLE WALLET BALANCE</div>
 <div class="wallet-value" id="walletBalance">Loading...</div>
 <button class="refresh-wallet" id="refreshWallet" type="button">Refresh balance</button>
+</div>
+
+<div class="name-box">
+<h3>Your player name</h3>
+<p class="hint">Choose a short name to display under your numbers. You can change it later.</p>
+<label for="playerDisplayName">Display name (2–20 characters)</label>
+<input id="playerDisplayName" type="text" minlength="2" maxlength="20" autocomplete="nickname" placeholder="Enter your player name">
+<button class="name-submit" id="savePlayerName" type="button">Save / Update Name</button>
+<div class="name-message" id="nameMessage" aria-live="polite">Choose your name before purchasing numbers.</div>
 </div>
 
 <div class="deposit-box">
@@ -162,12 +180,16 @@ if (window.Telegram && window.Telegram.WebApp) {
 const selected = new Set();
 const price = 20;
 const numberStatus = new Map();
+const numberNames = new Map();
 
 const groups = document.getElementById('groups');
 const continueButton = document.getElementById('continue');
 const notice = document.getElementById('notice');
 const walletBalance = document.getElementById('walletBalance');
 const refreshWalletButton = document.getElementById('refreshWallet');
+const playerDisplayName = document.getElementById('playerDisplayName');
+const savePlayerNameButton = document.getElementById('savePlayerName');
+const nameMessage = document.getElementById('nameMessage');
 
 for (let n = 1; n <= 50; n++) {
   numberStatus.set(n, 'loading');
@@ -186,8 +208,18 @@ for (let g = 0; g < 5; g++) {
   for (let n = g*10+1; n <= g*10+10; n++) {
     const button = document.createElement('button');
     button.className = 'num';
-    button.textContent = n;
+    button.type = 'button';
     button.dataset.number = n;
+
+    const numberLabel = document.createElement('span');
+    numberLabel.className = 'num-number';
+    numberLabel.textContent = n;
+
+    const playerLabel = document.createElement('span');
+    playerLabel.className = 'num-player';
+
+    button.appendChild(numberLabel);
+    button.appendChild(playerLabel);
 
     button.onclick = () => {
       if (numberStatus.get(n) !== 'available') return;
@@ -208,16 +240,19 @@ function renderBoard() {
   document.querySelectorAll('.num').forEach(button => {
     const n = Number(button.dataset.number);
     const status = numberStatus.get(n);
+    const playerLabel = button.querySelector('.num-player');
+
     button.className = 'num';
+    playerLabel.textContent = numberNames.get(n) || '';
 
     if (status === 'reserved') {
       button.classList.add('reserved');
       button.disabled = true;
-      button.title = 'Reserved';
+      button.title = 'Reserved' + (numberNames.get(n) ? ' by ' + numberNames.get(n) : '');
     } else if (status === 'paid') {
       button.classList.add('paid');
       button.disabled = true;
-      button.title = 'Paid';
+      button.title = 'Paid' + (numberNames.get(n) ? ' by ' + numberNames.get(n) : '');
     } else if (status === 'available') {
       button.disabled = false;
       button.title = 'Available';
@@ -248,7 +283,10 @@ async function loadNumbers() {
       throw new Error(result.error || 'Could not load number board');
     }
 
-    for (let n = 1; n <= 50; n++) numberStatus.set(n, 'available');
+    for (let n = 1; n <= 50; n++) {
+      numberStatus.set(n, 'available');
+      numberNames.delete(n);
+    }
 
     result.numbers.forEach(row => {
       const n = Number(row.number);
@@ -259,6 +297,10 @@ async function loadNumbers() {
           numberStatus.set(n, 'paid');
         } else {
           numberStatus.set(n, 'reserved');
+        }
+
+        if (row.player_name) {
+          numberNames.set(n, String(row.player_name));
         }
       }
     });
@@ -306,6 +348,48 @@ async function loadWallet() {
     notice.textContent = 'Wallet error: ' + error.message;
   }
 }
+
+/* PLAYER DISPLAY NAME FEATURE */
+savePlayerNameButton.addEventListener('click', async () => {
+  const initData = window.Telegram?.WebApp?.initData;
+  const displayName = playerDisplayName.value.trim();
+
+  if (!initData) {
+    nameMessage.textContent = 'Please open the Mini App using your Telegram bot.';
+    return;
+  }
+
+  if (displayName.length < 2 || displayName.length > 20) {
+    nameMessage.textContent = 'Your name must contain 2–20 characters.';
+    return;
+  }
+
+  savePlayerNameButton.disabled = true;
+  savePlayerNameButton.textContent = 'Saving...';
+  nameMessage.textContent = 'Updating your player name...';
+
+  try {
+    const response = await fetch('/api/player-name', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({initData, displayName})
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || 'Could not update your name.');
+    }
+
+    nameMessage.textContent = 'Your player name has been updated.';
+    await loadNumbers();
+  } catch (error) {
+    nameMessage.textContent = error.message;
+  } finally {
+    savePlayerNameButton.disabled = false;
+    savePlayerNameButton.textContent = 'Save / Update Name';
+  }
+});
 
 /* DEPOSIT FEATURE */
 const depositMethod = document.getElementById('depositMethod');
@@ -398,9 +482,16 @@ continueButton.addEventListener('click', async () => {
 
   const telegram = window.Telegram?.WebApp;
   const initData = telegram?.initData;
+  const displayName = playerDisplayName.value.trim();
 
   if (!initData) {
     alert('Please open the Mini App using your Telegram bot.');
+    return;
+  }
+
+  if (displayName.length < 2 || displayName.length > 20) {
+    nameMessage.textContent = 'Choose a player name of 2–20 characters before purchasing.';
+    playerDisplayName.focus();
     return;
   }
 
@@ -415,7 +506,8 @@ continueButton.addEventListener('click', async () => {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
         initData,
-        numbers: numbersToReserve
+        numbers: numbersToReserve,
+        displayName
       })
     });
     const result = await response.json();
@@ -426,6 +518,7 @@ continueButton.addEventListener('click', async () => {
 
     numbersToReserve.forEach(n => {
       numberStatus.set(n, 'reserved');
+      numberNames.set(n, displayName);
       selected.delete(n);
     });
 

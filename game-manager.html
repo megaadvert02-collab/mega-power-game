@@ -1,1 +1,467 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MEGA POWER - Game Manager</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<style>
+:root {
+  --bg: #0b1220;
+  --panel: #121d30;
+  --panel2: #192840;
+  --text: #f4f7fb;
+  --muted: #91a2bb;
+  --accent: #25c58a;
+  --blue: #3985ff;
+  --danger: #ff6262;
+  --border: #293b55;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Arial, sans-serif;
+}
+
+.container {
+  max-width: 850px;
+  margin: auto;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+h1 { font-size: 23px; margin: 0; }
+h2 { font-size: 19px; margin-top: 0; }
+
+.subtitle {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+
+.field { margin-bottom: 14px; }
+
+label {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 7px;
+}
+
+input, select {
+  width: 100%;
+  padding: 13px;
+  background: var(--panel2);
+  color: white;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: none;
+  font-size: 15px;
+}
+
+input:focus, select:focus {
+  border-color: var(--blue);
+}
+
+button {
+  border: 0;
+  border-radius: 9px;
+  padding: 13px 17px;
+  color: white;
+  background: var(--blue);
+  font-weight: bold;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.primary {
+  background: var(--accent);
+  color: #061b13;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.secondary { background: #344761; }
+
+.start {
+  background: var(--accent);
+  color: #061b13;
+}
+
+.game {
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+.game-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.game-name { font-weight: bold; font-size: 16px; }
+
+.meta {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+  margin: 12px 0;
+}
+
+.status {
+  font-size: 11px;
+  padding: 6px 9px;
+  border-radius: 20px;
+  background: #344761;
+  text-transform: uppercase;
+}
+
+.status.open { background: #164b3b; color: #8ff0c6; }
+.status.draft { background: #4b3b18; color: #ffd77c; }
+
+.message {
+  display: none;
+  padding: 12px;
+  margin-bottom: 15px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.success { display: block; background: #164b3b; color: #a4f5d3; }
+.error { display: block; background: #542626; color: #ffc0c0; }
+
+.empty {
+  text-align: center;
+  padding: 25px;
+  color: var(--muted);
+}
+
+@media(max-width:550px) {
+  body { padding: 13px; }
+  .grid { grid-template-columns: 1fr; gap: 0; }
+  header { align-items: flex-start; }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+  <div>
+    <h1>MEGA POWER</h1>
+    <div class="subtitle">Game Manager Dashboard</div>
+  </div>
+  <button class="secondary" onclick="goBack()">Back</button>
+</header>
+
+<div id="message" class="message"></div>
+
+<section class="panel">
+  <h2>Create New Game</h2>
+  <p class="subtitle">Configure your game before launching it.</p>
+
+  <form id="createForm">
+
+    <div class="field">
+      <label>Game Name</label>
+      <input id="name" type="text" placeholder="Enter game name" maxlength="100" required>
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label>Total Number Slots</label>
+        <input id="total_numbers" type="number" min="5" max="1000" value="50" required>
+      </div>
+
+      <div class="field">
+        <label>Group Size</label>
+        <input id="group_size" type="number" min="1" max="1000" value="10" required>
+      </div>
+
+      <div class="field">
+        <label>Entry Fee (ETB)</label>
+        <input id="entry_fee" type="number" min="1" step="1" value="20" required>
+      </div>
+
+      <div class="field">
+        <label>Number of Qualifiers</label>
+        <input id="qualifiers" type="number" min="0" max="100" value="3" required>
+      </div>
+    </div>
+
+    <h2>Prize Configuration</h2>
+
+    <div class="grid">
+      <div class="field">
+        <label>First Prize (ETB)</label>
+        <input id="prize_1" type="number" min="0" value="500" required>
+      </div>
+
+      <div class="field">
+        <label>Second Prize (ETB)</label>
+        <input id="prize_2" type="number" min="0" value="200" required>
+      </div>
+
+      <div class="field">
+        <label>Third Prize (ETB)</label>
+        <input id="prize_3" type="number" min="0" value="100" required>
+      </div>
+    </div>
+
+    <button class="primary" id="createButton" type="submit">
+      Create Game
+    </button>
+
+  </form>
+</section>
+
+<section class="panel">
+  <div class="game-top">
+    <div>
+      <h2>Your Games</h2>
+      <div class="subtitle">Games created under your administrator account.</div>
+    </div>
+    <button class="secondary" onclick="loadGames()">Refresh</button>
+  </div>
+
+  <div id="gamesList" class="empty">Loading your games...</div>
+</section>
+
+<section class="panel">
+  <h2>Commission Information</h2>
+  <div class="meta">
+    Free trials: 1 per administrator account.<br>
+    Standard commission: 2% of the game's maximum entry value.<br>
+    Commission is applied when a draft game is started.
+  </div>
+</section>
+
+</div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+
+if (tg) {
+  tg.ready();
+  tg.expand();
+}
+
+const API = "/api/admin/games";
+
+function showMessage(message, type = "success") {
+  const box = document.getElementById("message");
+  box.textContent = message;
+  box.className = "message " + type;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function apiRequest(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+
+  const data = await response.json();
+
+  if (!response.ok || !data.success) {
+    throw new Error(data.error || "Request failed.");
+  }
+
+  return data;
+}
+
+function goBack() {
+  window.location.href = "/admin.html";
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+document.getElementById("createForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const button = document.getElementById("createButton");
+  button.disabled = true;
+  button.textContent = "Creating...";
+
+  const payload = {
+    name: document.getElementById("name").value.trim(),
+    total_numbers: Number(document.getElementById("total_numbers").value),
+    group_size: Number(document.getElementById("group_size").value),
+    entry_fee: Number(document.getElementById("entry_fee").value),
+    prize_1: Number(document.getElementById("prize_1").value),
+    prize_2: Number(document.getElementById("prize_2").value),
+    prize_3: Number(document.getElementById("prize_3").value),
+    qualifiers: Number(document.getElementById("qualifiers").value)
+  };
+
+  try {
+    const result = await apiRequest(API, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+
+    showMessage("Game created successfully. Game ID: " + result.game_id);
+    document.getElementById("createForm").reset();
+    await loadGames();
+
+  } catch (error) {
+    showMessage(error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Create Game";
+  }
+});
+
+async function startGame(gameId, button) {
+  const confirmed = confirm(
+    "Start this game now? This will use your free trial if available, otherwise the 2% commission will be charged."
+  );
+
+  if (!confirmed) return;
+
+  button.disabled = true;
+  button.textContent = "Starting...";
+
+  try {
+    await apiRequest(API, {
+      method: "PATCH",
+      body: JSON.stringify({
+        action: "start",
+        game_id: gameId
+      })
+    });
+
+    showMessage("Game started successfully.");
+    await loadGames();
+
+  } catch (error) {
+    showMessage(error.message, "error");
+    button.disabled = false;
+    button.textContent = "Start Game";
+  }
+}
+
+async function loadGames() {
+  const container = document.getElementById("gamesList");
+  container.textContent = "Loading...";
+
+  try {
+    const result = await apiRequest(API);
+    const games = result.games || [];
+
+    if (!games.length) {
+      container.innerHTML = '<div class="empty">You have not created any games yet.</div>';
+      return;
+    }
+
+    container.innerHTML = games.map(game => {
+      const status = String(game.status || "unknown").toLowerCase();
+      const canStart = status === "draft";
+
+      return `
+        <div class="game">
+          <div class="game-top">
+            <div class="game-name">${escapeHTML(game.name)}</div>
+            <span class="status ${escapeHTML(status)}">${escapeHTML(status)}</span>
+          </div>
+
+          <div class="meta">
+            Game ID: ${escapeHTML(game.id)}<br>
+            Slots: ${escapeHTML(game.total_numbers)}<br>
+            Group size: ${escapeHTML(game.group_size)}<br>
+            Entry fee: ${escapeHTML(game.entry_fee)} ETB<br>
+            Created: ${escapeHTML(game.created_at ? new Date(game.created_at).toLocaleString() : "Unknown")}
+          </div>
+
+          ${canStart
+            ? `<button class="start" data-game-id="${escapeHTML(game.id)}">Start Game</button>`
+            : ""}
+        </div>
+      `;
+    }).join("");
+
+    container.querySelectorAll("[data-game-id]").forEach(button => {
+      button.addEventListener("click", () => {
+        startGame(button.dataset.gameId, button);
+      });
+    });
+
+  } catch (error) {
+    container.textContent = error.message;
+  }
+}
+
+// Check existing admin session and permissions before loading games.
+async function initialize() {
+  try {
+    const session = await apiRequest("/api/admin/me");
+
+    if (!session.success) {
+      throw new Error("Admin login required.");
+    }
+
+    await loadGames();
+
+  } catch (error) {
+    showMessage("Admin authentication failed: " + error.message, "error");
+    document.getElementById("gamesList").textContent =
+      "Please log in through the MEGA POWER Admin Mini App.";
+  }
+}
+
+initialize();
+</script>
+
+</body>
+</html>
+

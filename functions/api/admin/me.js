@@ -1,86 +1,74 @@
 
-// MEGA POWER - Verify Current Admin Session
+// MEGA POWER - Secure Current Administrator Identity API
 
 import {
-  supabaseRequest,
-  hashAdminSessionToken,
-  getAdminSessionCookie
+  authenticateAdminRequest,
+  supabaseRequest
 } from "./_auth.js";
+
+function errorResponse(error) {
+  const message = error.message || "Unable to verify administrator.";
+
+  const status = message.startsWith("401:")
+    ? 401
+    : message.startsWith("403:")
+      ? 403
+      : 400;
+
+  return Response.json(
+    {
+      success: false,
+      error: message.replace(/^(401|403): /, "")
+    },
+    {
+      status,
+      headers: {
+        "Cache-Control": "no-store"
+      }
+    }
+  );
+}
 
 export async function onRequestGet({ request, env }) {
   try {
-    const token = getAdminSessionCookie(request);
-
-    if (!token) {
-      return Response.json(
-        { success: false, error: "Admin login required." },
-        { status: 401 }
-      );
-    }
-
-    const tokenHash = await hashAdminSessionToken(env, token);
-
-    // Find this exact active, unexpired session.
-    const sessions = await supabaseRequest(
-      env,
-      `mega_power_admin_sessions?select=id,telegram_user_id,expires_at&token_hash=eq.${tokenHash}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=1`
-    );
-
-    if (!sessions.length) {
-      return Response.json(
-        { success: false, error: "Your admin session has expired. Please log in again." },
-        { status: 401 }
-      );
-    }
-
-    const session = sessions[0];
-    const telegramUserId = session.telegram_user_id;
-
-    // Recheck current admin assignments on every request.
-    const assignments = await supabaseRequest(
-      env,
-      `mega_power_admin_assignments?select=role_id&telegram_user_id=eq.${telegramUserId}&status=eq.active`
-    );
-
-    if (!assignments.length) {
-      return Response.json(
-        { success: false, error: "Administrator access is suspended or revoked." },
-        { status: 403 }
-      );
-    }
+    const admin = await authenticateAdminRequest(request, env);
 
     const roleIds = [
-      ...new Set(assignments.map(item => item.role_id))
+      ...new Set(admin.assignments.map(item => item.role_id))
     ];
 
-    const roles = await supabaseRequest(
-      env,
-      `mega_power_admin_roles?select=id,role_key,role_name&id=in.(${roleIds.join(",")})`
-    );
+    let permissions = admin.permissions || [];
+    let roles = admin.roles || [];
 
-    const rolePermissions = await supabaseRequest(
-      env,
-      `mega_power_role_permissions?select=permission_id&role_id=in.(${roleIds.join(",")})`
-    );
-
-    const permissionIds = [
-      ...new Set(rolePermissions.map(item => item.permission_id))
+    const permissionKeys = [
+      ...new Set(permissions.map(item => item.permission_key))
     ];
 
-    let permissions = [];
+    // The Platform Owner always has full administrator management
+    // and game-management permissions.
+    if (admin.isPlatformOwner) {
+      for (const key of [
+        "admins.manage",
+        "games.manage"
+      ]) {
+        if (!permissionKeys.includes(key)) {
+          permissions.push({ permission_key: key });
+        }
+      }
 
-    if (permissionIds.length) {
-      permissions = await supabaseRequest(
-        env,
-        `mega_power_admin_permissions?select=permission_key,permission_name& id=in.(${permissionIds.join(",")})`
-          .replace("& id=", "&id=")
-      );
+      if (!roles.some(role => role.role_key === "super_admin")) {
+        roles.unshift({
+          id: null,
+          role_key: "super_admin",
+          role_name: "Super Administrator"
+        });
+      }
     }
 
     // Update session activity.
     await supabaseRequest(
       env,
-      `mega_power_admin_sessions?id=eq.${session.id}`,
+      `mega_power_admin_sessions?id=eq.${admin.sessionId}`,
       {
         method: "PATCH",
         headers: {
@@ -96,17 +84,14 @@ export async function onRequestGet({ request, env }) {
       {
         success: true,
         administrator: {
-          telegram_user_id: telegramUserId,
-          roles: roles.map(role => ({
-            role_key: role.role_key,
-            role_name: role.role_name
-          })),
-          permissions: permissions.map(permission => ({
-            permission_key: permission.permission_key,
-            permission_name: permission.permission_name
-          }))
-        },
-        expires_at: session.expires_at
+          telegram_user_id: admin.telegramUserId,
+          first_name: admin.telegramUser?.first_name || "",
+          username: admin.telegramUser?.username || null,
+          is_platform_owner: admin.isPlatformOwner,
+          roles,
+          permissions,
+          role_ids: roleIds
+        }
       },
       {
         headers: {
@@ -116,18 +101,6 @@ export async function onRequestGet({ request, env }) {
     );
 
   } catch (error) {
-    return Response.json(
-      {
-        success: false,
-        error: error.message || "Could not verify admin session."
-      },
-      {
-        status: 500,
-        headers: {
-          "Cache-Control": "no-store"
-        }
-      }
-    );
+    return errorResponse(error);
   }
 }
-

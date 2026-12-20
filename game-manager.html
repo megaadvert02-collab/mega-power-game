@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -118,6 +118,18 @@ button:disabled {
 .start {
   background: var(--accent);
   color: #061b13;
+}
+
+.manage {
+  background: var(--blue);
+  color: white;
+}
+
+.game-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
 }
 
 .game {
@@ -391,6 +403,11 @@ async function startGame(gameId, button) {
   }
 }
 
+function manageGame(gameId) {
+  window.location.href =
+    "/game-details.html?game_id=" + encodeURIComponent(gameId);
+}
+
 async function loadGames() {
   const container = document.getElementById("gamesList");
   container.textContent = "Loading...";
@@ -423,9 +440,17 @@ async function loadGames() {
             Created: ${escapeHTML(game.created_at ? new Date(game.created_at).toLocaleString() : "Unknown")}
           </div>
 
-          ${canStart
-            ? `<button class="start" data-game-id="${escapeHTML(game.id)}">Start Game</button>`
-            : ""}
+          <div class="game-actions">
+            <button
+              class="manage"
+              data-manage-game="${escapeHTML(game.id)}">
+              Manage Game
+            </button>
+
+            ${canStart
+              ? `<button class="start" data-game-id="${escapeHTML(game.id)}">Start Game</button>`
+              : ""}
+          </div>
         </div>
       `;
     }).join("");
@@ -433,6 +458,12 @@ async function loadGames() {
     container.querySelectorAll("[data-game-id]").forEach(button => {
       button.addEventListener("click", () => {
         startGame(button.dataset.gameId, button);
+      });
+    });
+
+    container.querySelectorAll("[data-manage-game]").forEach(button => {
+      button.addEventListener("click", () => {
+        manageGame(button.dataset.manageGame);
       });
     });
 
@@ -464,4 +495,4 @@ initialize();
 
 </body>
 </html>
-
+```

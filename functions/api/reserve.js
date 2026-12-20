@@ -1,4 +1,6 @@
 
+// MEGA POWER - Player-Selected Name Number Reservation API
+
 async function verifyTelegram(initData, botToken) {
   if (!botToken) {
     throw new Error("Telegram bot token is not configured");
@@ -102,11 +104,35 @@ export async function onRequestPost({ request, env }) {
     }
 
     const body = await request.json();
-    const { initData, numbers } = body;
+
+    const { initData, numbers, displayName } = body;
 
     if (!initData || !Array.isArray(numbers)) {
       return Response.json(
         { error: "Missing reservation information" },
+        { status: 400 }
+      );
+    }
+
+    // Require a name chosen by the player.
+    if (
+      typeof displayName !== "string" ||
+      displayName.trim().length < 2 ||
+      displayName.trim().length > 20
+    ) {
+      return Response.json(
+        {
+          error: "Please choose a short name between 2 and 20 characters."
+        },
+        { status: 400 }
+      );
+    }
+
+    const playerName = displayName.trim();
+
+    if (/[<>]/.test(playerName)) {
+      return Response.json(
+        { error: "Your short name contains invalid characters." },
         { status: 400 }
       );
     }
@@ -125,15 +151,12 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
+    // Verify Telegram identity.
+    // Telegram profile name is NOT used as the player's display name.
     const user = await verifyTelegram(
       initData,
       env.TELEGRAM_BOT_TOKEN
     );
-
-    const fullName = [
-      user.first_name,
-      user.last_name
-    ].filter(Boolean).join(" ");
 
     const response = await fetch(
       `${supabaseUrl}/rest/v1/rpc/reserve_numbers`,
@@ -147,7 +170,7 @@ export async function onRequestPost({ request, env }) {
         body: JSON.stringify({
           p_game_id: "cd20422e-5b57-40ab-a318-1c8738b3d76d",
           p_telegram_user_id: String(user.id),
-          p_full_name: fullName,
+          p_full_name: playerName,
           p_numbers: numbers
         })
       }
@@ -167,6 +190,7 @@ export async function onRequestPost({ request, env }) {
       const message =
         result?.message ||
         result?.details ||
+        result?.hint ||
         "Reservation failed";
 
       return Response.json(
@@ -180,6 +204,7 @@ export async function onRequestPost({ request, env }) {
       reservation_id: result,
       numbers,
       total: numbers.length * 20,
+      player_name: playerName,
       message: "Numbers purchased successfully"
     });
 

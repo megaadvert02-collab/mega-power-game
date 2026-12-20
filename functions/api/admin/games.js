@@ -1,90 +1,15 @@
 
-
-// MEGA POWER - Admin Game Management API
+// MEGA POWER - Secure Admin Game Management API
 
 import {
-  supabaseRequest,
-  hashAdminSessionToken,
-  getAdminSessionCookie
+  authenticateAdminRequest,
+  supabaseRequest
 } from "./_auth.js";
 
-async function authenticateGameAdmin(request, env) {
-  const token = getAdminSessionCookie(request);
-
-  if (!token) {
-    throw new Error("401: Admin login required.");
-  }
-
-  const tokenHash = await hashAdminSessionToken(env, token);
-
-  const sessions = await supabaseRequest(
-    env,
-    `mega_power_admin_sessions?token_hash=eq.${encodeURIComponent(tokenHash)}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=telegram_user_id&limit=1`
-  );
-
-  if (!sessions.length) {
-    throw new Error("401: Admin session expired or invalid.");
-  }
-
-  const telegramUserId = sessions[0].telegram_user_id;
-
-  const owners = await supabaseRequest(
-    env,
-    `mega_power_platform_owners?telegram_user_id=eq.${telegramUserId}&select=telegram_user_id&limit=1`
-  );
-
-  const assignments = await supabaseRequest(
-    env,
-    `mega_power_admin_assignments?telegram_user_id=eq.${telegramUserId}&status=eq.active&select=role_id`
-  );
-
-  if (!owners.length && !assignments.length) {
-    throw new Error("403: Active administrator access required.");
-  }
-
-  let canManageGames = owners.length > 0;
-
-  if (!canManageGames) {
-    const roleIds = [...new Set(assignments.map(row => row.role_id))];
-
-    for (const roleId of roleIds) {
-      const rolePermissions = await supabaseRequest(
-        env,
-        `mega_power_role_permissions?role_id=eq.${roleId}&select=permission_id`
-      );
-
-      if (!rolePermissions.length) continue;
-
-      const permissionIds = rolePermissions
-        .map(row => row.permission_id)
-        .filter(Boolean);
-
-      if (!permissionIds.length) continue;
-
-      const permissions = await supabaseRequest(
-        env,
-        `mega_power_admin_permissions?id=in.(${permissionIds.join(",")})&select=permission_key`
-      );
-
-      if (permissions.some(row => row.permission_key === "games.manage")) {
-        canManageGames = true;
-        break;
-      }
-    }
-  }
-
-  if (!canManageGames) {
-    throw new Error("403: You do not have permission to manage games.");
-  }
-
-  return telegramUserId;
-}
-
 function jsonResponse(data, status = 200) {
-  return new Response(JSON.stringify(data), {
+  return Response.json(data, {
     status,
     headers: {
-      "Content-Type": "application/json",
       "Cache-Control": "no-store"
     }
   });
@@ -95,26 +20,55 @@ function getErrorStatus(error) {
   return match ? Number(match[1]) : 400;
 }
 
-// GET: List games owned by the logged-in administrator.
+function errorResponse(error) {
+  return jsonResponse(
+    {
+      success: false,
+      error: String(error.message || "Game management failed.")
+        .replace(/^(401|403): /, "")
+    },
+    getErrorStatus(error)
+  );
+}
+
+// Authenticate the current Telegram account and check game permissions.
+async function authenticateGameAdmin(request, env) {
+  const admin = await authenticateAdminRequest(request, env);
+
+  const canManageGames =
+    admin.isPlatformOwner ||
+    admin.permissions.some(
+      permission => permission.permission_key === "games.manage"
+    );
+
+  if (!canManageGames) {
+    throw new Error("403: You do not have permission to manage games.");
+  }
+
+  return admin.telegramUserId;
+}
+
+// GET: List games owned by the authenticated administrator.
 export async function onRequestGet({ request, env }) {
   try {
     const adminId = await authenticateGameAdmin(request, env);
 
     const games = await supabaseRequest(
       env,
-      `games?admin_telegram_user_id=eq.${adminId}&select=*&order=created_at.desc`
+      `games?admin_telegram_user_id=eq.${encodeURIComponent(adminId)}&select=*&order=created_at.desc`
     );
 
-    return jsonResponse({ success: true, games });
+    return jsonResponse({
+      success: true,
+      games
+    });
+
   } catch (error) {
-    return jsonResponse(
-      { success: false, error: error.message },
-      getErrorStatus(error)
-    );
+    return errorResponse(error);
   }
 }
 
-// POST: Create a new game for the logged-in administrator.
+// POST: Create a game for the authenticated administrator.
 export async function onRequestPost({ request, env }) {
   try {
     const adminId = await authenticateGameAdmin(request, env);
@@ -124,10 +78,10 @@ export async function onRequestPost({ request, env }) {
     try {
       body = await request.json();
     } catch {
-      return jsonResponse(
-        { success: false, error: "Invalid JSON request." },
-        400
-      );
+      return jsonResponse({
+        success: false,
+        error: "Invalid JSON request."
+      }, 400);
     }
 
     const {
@@ -152,10 +106,10 @@ export async function onRequestPost({ request, env }) {
       !Number.isInteger(prize_3) ||
       !Number.isInteger(qualifiers)
     ) {
-      return jsonResponse(
-        { success: false, error: "Please provide valid game details." },
-        400
-      );
+      return jsonResponse({
+        success: false,
+        error: "Please provide valid game details."
+      }, 400);
     }
 
     const created = await supabaseRequest(
@@ -184,10 +138,7 @@ export async function onRequestPost({ request, env }) {
     }, 201);
 
   } catch (error) {
-    return jsonResponse(
-      { success: false, error: error.message },
-      getErrorStatus(error)
-    );
+    return errorResponse(error);
   }
 }
 
@@ -201,17 +152,17 @@ export async function onRequestPatch({ request, env }) {
     try {
       body = await request.json();
     } catch {
-      return jsonResponse(
-        { success: false, error: "Invalid JSON request." },
-        400
-      );
+      return jsonResponse({
+        success: false,
+        error: "Invalid JSON request."
+      }, 400);
     }
 
     if (body.action !== "start" || !body.game_id) {
-      return jsonResponse(
-        { success: false, error: "A valid game_id and start action are required." },
-        400
-      );
+      return jsonResponse({
+        success: false,
+        error: "A valid game_id and start action are required."
+      }, 400);
     }
 
     const result = await supabaseRequest(
@@ -233,9 +184,6 @@ export async function onRequestPatch({ request, env }) {
     });
 
   } catch (error) {
-    return jsonResponse(
-      { success: false, error: error.message },
-      getErrorStatus(error)
-    );
+    return errorResponse(error);
   }
 }

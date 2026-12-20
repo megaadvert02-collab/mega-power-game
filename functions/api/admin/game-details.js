@@ -1,11 +1,10 @@
 
-// MEGA POWER - Admin Game Details API
+// MEGA POWER - Secure Admin Game Details API
 // File: functions/api/admin/game-details.js
 
 import {
-  supabaseRequest,
-  hashAdminSessionToken,
-  getAdminSessionCookie
+  authenticateAdminRequest,
+  supabaseRequest
 } from "./_auth.js";
 
 function json(data, status = 200) {
@@ -18,50 +17,26 @@ function json(data, status = 200) {
   });
 }
 
-async function authenticateAdmin(request, env) {
-  const token = getAdminSessionCookie(request);
+async function authenticateGameDetailsAdmin(request, env) {
+  const admin = await authenticateAdminRequest(request, env);
 
-  if (!token) {
-    throw new Error("401: Admin login required.");
+  const canManageGames =
+    admin.isPlatformOwner === true ||
+    admin.permissions?.some(
+      permission => permission.permission_key === "games.manage"
+    );
+
+  if (!canManageGames) {
+    throw new Error("403: You do not have permission to manage games.");
   }
 
-  const tokenHash = await hashAdminSessionToken(env, token);
-
-  const sessions = await supabaseRequest(
-    env,
-    "mega_power_admin_sessions" +
-      "?token_hash=eq." + encodeURIComponent(tokenHash) +
-      "&revoked_at=is.null" +
-      "&expires_at=gt." + encodeURIComponent(new Date().toISOString()) +
-      "&select=telegram_user_id" +
-      "&limit=1"
-  );
-
-  if (!sessions || !sessions.length) {
-    throw new Error("401: Admin session expired. Please log in again.");
-  }
-
-  const telegramId = sessions[0].telegram_user_id;
-
-  const assignments = await supabaseRequest(
-    env,
-    "mega_power_admin_assignments" +
-      "?telegram_user_id=eq." + encodeURIComponent(telegramId) +
-      "&status=eq.active" +
-      "&select=id" +
-      "&limit=1"
-  );
-
-  if (!assignments || !assignments.length) {
-    throw new Error("403: Active administrator access required.");
-  }
-
-  return telegramId;
+  return admin;
 }
 
 export async function onRequestGet({ request, env }) {
   try {
-    const adminTelegramId = await authenticateAdmin(request, env);
+    const admin = await authenticateGameDetailsAdmin(request, env);
+
     const url = new URL(request.url);
     const gameId = url.searchParams.get("game_id");
 
@@ -83,16 +58,23 @@ export async function onRequestGet({ request, env }) {
       }, 400);
     }
 
-    // Only load a game owned by the logged-in administrator.
-    const games = await supabaseRequest(
-      env,
+    // Platform owner can inspect any game.
+    // Ordinary administrators can inspect only their own games.
+    let gameQuery =
       "games" +
-        "?id=eq." + encodeURIComponent(gameId) +
+      "?id=eq." + encodeURIComponent(gameId);
+
+    if (!admin.isPlatformOwner) {
+      gameQuery +=
         "&admin_telegram_user_id=eq." +
-        encodeURIComponent(adminTelegramId) +
-        "&select=id,name,total_numbers,group_size,entry_fee,currency,reservation_policy,status,created_at" +
-        "&limit=1"
-    );
+        encodeURIComponent(admin.telegramUserId);
+    }
+
+    gameQuery +=
+      "&select=id,name,total_numbers,group_size,entry_fee,currency,reservation_policy,status,created_at" +
+      "&limit=1";
+
+    const games = await supabaseRequest(env, gameQuery);
 
     if (!games || !games.length) {
       return json({
@@ -103,12 +85,14 @@ export async function onRequestGet({ request, env }) {
 
     const game = games[0];
 
-    // Load the selected game's number slots, participants and payments.
+    // Load related records only after confirming game access.
+    const encodedGameId = encodeURIComponent(gameId);
+
     const [slots, participants, payments] = await Promise.all([
       supabaseRequest(
         env,
         "number_slots" +
-          "?game_id=eq." + encodeURIComponent(gameId) +
+          "?game_id=eq." + encodedGameId +
           "&select=id,game_id,number,group_number,status,participant_id,reserved_at,created_at" +
           "&order=number.asc"
       ),
@@ -116,7 +100,7 @@ export async function onRequestGet({ request, env }) {
       supabaseRequest(
         env,
         "participants" +
-          "?game_id=eq." + encodeURIComponent(gameId) +
+          "?game_id=eq." + encodedGameId +
           "&select=id,game_id,telegram_user_id,full_name,created_at" +
           "&order=created_at.desc"
       ),
@@ -124,7 +108,7 @@ export async function onRequestGet({ request, env }) {
       supabaseRequest(
         env,
         "payments" +
-          "?game_id=eq." + encodeURIComponent(gameId) +
+          "?game_id=eq." + encodedGameId +
           "&select=id,game_id,participant_id,amount,payment_method,transaction_reference,status,confirmed_at,created_at" +
           "&order=created_at.desc"
       )

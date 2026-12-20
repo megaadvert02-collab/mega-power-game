@@ -246,7 +246,7 @@ th {
 
 <div id="message" class="message"></div>
 
-<div id="loading" class="loading">Loading selected game...</div>
+<div id="loading" class="loading">Verifying administrator and loading selected game...</div>
 
 <div id="content" hidden>
 
@@ -359,6 +359,10 @@ const API = "/api/admin/game-details";
 const params = new URLSearchParams(window.location.search);
 const gameId = params.get("game_id");
 
+function getTelegramInitData() {
+  return tg?.initData || "";
+}
+
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;",
@@ -389,23 +393,69 @@ function goBack() {
   window.location.href = "/game-manager.html";
 }
 
-async function apiRequest(url) {
+async function apiRequest(url, options = {}) {
+  const initData = getTelegramInitData();
+
+  if (!initData) {
+    throw new Error(
+      "Open this page using the MEGA POWER Admin Mini App inside Telegram."
+    );
+  }
+
+  const headers = new Headers(options.headers || {});
+
+  headers.set("Accept", "application/json");
+  headers.set("X-Telegram-Init-Data", initData);
+
   const response = await fetch(url, {
-    method: "GET",
+    ...options,
     credentials: "same-origin",
-    headers: {
-      "Accept": "application/json"
-    },
+    headers,
     cache: "no-store"
   });
 
-  const data = await response.json();
+  let data;
+
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("The server returned an invalid response.");
+  }
 
   if (!response.ok || !data.success) {
-    throw new Error(data.error || "Unable to load game.");
+    const error = new Error(data.error || "Unable to complete request.");
+    error.status = response.status;
+    throw error;
   }
 
   return data;
+}
+
+async function ensureAdminLogin() {
+  try {
+    await apiRequest("/api/admin/me");
+    return;
+  } catch (error) {
+    if (error.status !== 401) {
+      throw error;
+    }
+  }
+
+  const initData = getTelegramInitData();
+
+  const result = await apiRequest("/api/admin/login", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ initData })
+  });
+
+  if (!result.success) {
+    throw new Error("Administrator login failed.");
+  }
+
+  await apiRequest("/api/admin/me");
 }
 
 function renderGame(game, slots, participants, payments) {
@@ -413,6 +463,7 @@ function renderGame(game, slots, participants, payments) {
     game.name || "Unnamed Game";
 
   document.getElementById("gameId").textContent = game.id;
+
   document.getElementById("gameStatus").innerHTML =
     '<span class="status ' +
     escapeHTML(String(game.status || "").toLowerCase()) +
@@ -542,6 +593,8 @@ async function initialize() {
   }
 
   try {
+    await ensureAdminLogin();
+
     const result = await apiRequest(
       API + "?game_id=" + encodeURIComponent(gameId)
     );
@@ -558,12 +611,18 @@ async function initialize() {
 
   } catch (error) {
     document.getElementById("loading").hidden = true;
-    showError(error.message);
 
-    if (error.message.toLowerCase().includes("login")) {
-      document.getElementById("message").textContent =
-        "Your admin session may have expired. Open the Admin Mini App and log in again.";
+    let message = error.message;
+
+    if (error.status === 401) {
+      message = "Your admin session is not valid. Reopen the Admin Mini App and log in again.";
+    } else if (error.status === 403) {
+      message = "Your administrator account does not have permission to manage games.";
+    } else if (error.status === 404) {
+      message = "Game not found, or you do not have permission to access this game.";
     }
+
+    showError(message);
   }
 }
 
@@ -572,4 +631,3 @@ initialize();
 
 </body>
 </html>
-

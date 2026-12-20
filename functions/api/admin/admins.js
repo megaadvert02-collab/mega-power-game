@@ -1,89 +1,16 @@
 
-// MEGA POWER - Super Admin Administrator Management API
+// MEGA POWER - Secure Super Admin Administrator Management API
 
 import {
-  supabaseRequest,
-  hashAdminSessionToken,
-  getAdminSessionCookie
+  authenticateAdminRequest,
+  supabaseRequest
 } from "./_auth.js";
 
-async function authenticateAdmin(request, env) {
-  const token = getAdminSessionCookie(request);
-
-  if (!token) {
-    throw new Error("401: Admin login required.");
-  }
-
-  const tokenHash = await hashAdminSessionToken(env, token);
-
-  const sessions = await supabaseRequest(
-    env,
-    `mega_power_admin_sessions?select=id,telegram_user_id&token_hash=eq.${tokenHash}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=1`
-  );
-
-  if (!sessions.length) {
-    throw new Error("401: Invalid or expired admin session.");
-  }
-
-  const telegramUserId = sessions[0].telegram_user_id;
-
-  const assignments = await supabaseRequest(
-    env,
-    `mega_power_admin_assignments?select=role_id,status&telegram_user_id=eq.${telegramUserId}&status=eq.active`
-  );
-
-  if (!assignments.length) {
-    throw new Error("403: Administrator access is suspended or revoked.");
-  }
-
-  const roleIds = [...new Set(assignments.map(a => a.role_id))];
-
-  const roles = await supabaseRequest(
-    env,
-    `mega_power_admin_roles?select=id,role_key,role_name&id=in.(${roleIds.join(",")})`
-  );
-
-  const rolePermissions = await supabaseRequest(
-    env,
-    `mega_power_role_permissions?select=permission_id&role_id=in.(${roleIds.join(",")})`
-  );
-
-  const permissionIds = [
-    ...new Set(rolePermissions.map(p => p.permission_id))
-  ];
-
-  let permissions = [];
-
-  if (permissionIds.length) {
-    permissions = await supabaseRequest(
-      env,
-      `mega_power_admin_permissions?select=permission_key& id=in.(${permissionIds.join(",")})`
-        .replace("& id=", "&id=")
-    );
-  }
-
-  const owners = await supabaseRequest(
-    env,
-    "mega_power_platform_owners?select=telegram_user_id&singleton=eq.true&limit=1"
-  );
-
-  const platformOwnerId = owners[0]?.telegram_user_id;
-  const isPlatformOwner =
-    String(telegramUserId) === String(platformOwnerId);
-
-  const canManageAdmins =
-    isPlatformOwner ||
-    permissions.some(p => p.permission_key === "admins.manage");
-
-  if (!canManageAdmins) {
-    throw new Error("403: You do not have permission to manage administrators.");
-  }
-
-  return {
-    telegramUserId,
-    isPlatformOwner,
-    roles
-  };
+function jsonResponse(data, status = 200) {
+  return Response.json(data, {
+    status,
+    headers: { "Cache-Control": "no-store" }
+  });
 }
 
 function errorResponse(error) {
@@ -95,57 +22,120 @@ function errorResponse(error) {
       ? 403
       : 400;
 
-  return Response.json(
+  return jsonResponse({
+    success: false,
+    error: message.replace(/^(401|403): /, "")
+  }, status);
+}
+
+async function requireAdminManager(request, env) {
+  const admin = await authenticateAdminRequest(request, env);
+
+  const canManage =
+    admin.isPlatformOwner ||
+    admin.permissions.some(
+      permission => permission.permission_key === "admins.manage"
+    );
+
+  if (!canManage) {
+    throw new Error("403: You do not have permission to manage administrators.");
+  }
+
+  return admin;
+}
+
+async function getPlatformOwnerId(env) {
+  const owners = await supabaseRequest(
+    env,
+    "mega_power_platform_owners?select=telegram_user_id&singleton=eq.true&limit=1"
+  );
+
+  if (!owners.length) {
+    throw new Error("Platform Owner record was not found.");
+  }
+
+  return String(owners[0].telegram_user_id);
+}
+
+async function getTargetAssignments(env, telegramUserId) {
+  return await supabaseRequest(
+    env,
+    `mega_power_admin_assignments?select=id,role_id,status,telegram_user_id&telegram_user_id=eq.${encodeURIComponent(telegramUserId)}`
+  );
+}
+
+async function isTargetSuperAdmin(env, assignments) {
+  const roleIds = [
+    ...new Set(assignments.map(item => item.role_id))
+  ];
+
+  if (!roleIds.length) return false;
+
+  const roles = await supabaseRequest(
+    env,
+    `mega_power_admin_roles?select=id,role_key&id=in.(${roleIds.join(",")})`
+  );
+
+  return roles.some(role => role.role_key === "super_admin");
+}
+
+async function revokeTargetSessions(env, telegramUserId) {
+  await supabaseRequest(
+    env,
+    `mega_power_admin_sessions?telegram_user_id=eq.${encodeURIComponent(telegramUserId)}&revoked_at=is.null`,
     {
-      success: false,
-      error: message.replace(/^(401|403): /, "")
-    },
-    {
-      status,
-      headers: { "Cache-Control": "no-store" }
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        revoked_at: new Date().toISOString()
+      })
     }
   );
 }
 
-// GET: View all administrators.
+// GET: View all registered administrators.
 export async function onRequestGet({ request, env }) {
   try {
-    const currentAdmin = await authenticateAdmin(request, env);
+    const currentAdmin = await requireAdminManager(request, env);
 
-    const assignments = await supabaseRequest(
-      env,
-      "mega_power_admin_assignments?select=id,telegram_user_id,role_id,status,assigned_by_telegram_user_id,created_at,updated_at&order=created_at.desc"
-    );
+    const [
+      assignments,
+      roles,
+      owners,
+      wallets
+    ] = await Promise.all([
+      supabaseRequest(
+        env,
+        "mega_power_admin_assignments?select=id,telegram_user_id,role_id,status,assigned_by_telegram_user_id,created_at,updated_at&order=created_at.desc"
+      ),
+      supabaseRequest(
+        env,
+        "mega_power_admin_roles?select=id,role_key,role_name"
+      ),
+      supabaseRequest(
+        env,
+        "mega_power_platform_owners?select=telegram_user_id&singleton=eq.true&limit=1"
+      ),
+      supabaseRequest(
+        env,
+        "mega_power_admin_wallets?select=telegram_user_id,balance,free_trials_remaining"
+      )
+    ]);
 
-    const roles = await supabaseRequest(
-      env,
-      "mega_power_admin_roles?select=id,role_key,role_name"
-    );
+    const ownerId = String(owners[0]?.telegram_user_id || "");
 
-    const owners = await supabaseRequest(
-      env,
-      "mega_power_platform_owners?select=telegram_user_id&singleton=eq.true&limit=1"
-    );
-
-    const wallets = await supabaseRequest(
-      env,
-      "mega_power_admin_wallets?select=telegram_user_id,balance,free_trials_remaining"
-    );
-
-    const result = assignments.map(assignment => {
+    const administrators = assignments.map(assignment => {
       const role = roles.find(
         item => item.id === assignment.role_id
       );
 
       const wallet = wallets.find(
-        item =>
-          String(item.telegram_user_id) ===
+        item => String(item.telegram_user_id) ===
           String(assignment.telegram_user_id)
       );
 
       const isOwner =
-        String(assignment.telegram_user_id) ===
-        String(owners[0]?.telegram_user_id);
+        String(assignment.telegram_user_id) === ownerId;
 
       return {
         assignment_id: assignment.id,
@@ -162,85 +152,99 @@ export async function onRequestGet({ request, env }) {
       };
     });
 
-    return Response.json(
-      {
-        success: true,
-        current_admin: {
-          telegram_user_id: currentAdmin.telegramUserId,
-          is_platform_owner: currentAdmin.isPlatformOwner
-        },
-        administrators: result
+    // Include the Platform Owner even if there is no assignment row.
+    if (ownerId && !administrators.some(
+      item => String(item.telegram_user_id) === ownerId
+    )) {
+      const wallet = wallets.find(
+        item => String(item.telegram_user_id) === ownerId
+      );
+
+      administrators.unshift({
+        assignment_id: null,
+        telegram_user_id: ownerId,
+        role_key: "super_admin",
+        role_name: "Super Administrator",
+        status: "active",
+        is_platform_owner: true,
+        wallet_balance: wallet?.balance ?? 0,
+        free_trials_remaining: wallet?.free_trials_remaining ?? 0,
+        assigned_by: null,
+        created_at: null,
+        updated_at: null
+      });
+    }
+
+    return jsonResponse({
+      success: true,
+      current_admin: {
+        telegram_user_id: currentAdmin.telegramUserId,
+        is_platform_owner: currentAdmin.isPlatformOwner
       },
-      {
-        headers: { "Cache-Control": "no-store" }
-      }
-    );
+      administrators
+    });
 
   } catch (error) {
     return errorResponse(error);
   }
 }
 
-// POST: Add an administrator.
+// POST: Add or reactivate an administrator.
 export async function onRequestPost({ request, env }) {
   try {
-    const currentAdmin = await authenticateAdmin(request, env);
+    const currentAdmin = await requireAdminManager(request, env);
     const body = await request.json();
 
     const telegramUserId = Number(body.telegram_user_id);
     const roleKey = String(body.role_key || "").trim();
 
     if (!Number.isSafeInteger(telegramUserId) || telegramUserId <= 0) {
-      return Response.json(
-        { success: false, error: "A valid Telegram user ID is required." },
-        { status: 400 }
-      );
+      return jsonResponse({
+        success: false,
+        error: "A valid Telegram user ID is required."
+      }, 400);
     }
 
     if (!roleKey) {
-      return Response.json(
-        { success: false, error: "Administrator role is required." },
-        { status: 400 }
-      );
+      return jsonResponse({
+        success: false,
+        error: "Administrator role is required."
+      }, 400);
     }
 
-    const owners = await supabaseRequest(
-      env,
-      "mega_power_platform_owners?select=telegram_user_id&singleton=eq.true&limit=1"
-    );
+    const ownerId = await getPlatformOwnerId(env);
 
-    const ownerId = owners[0]?.telegram_user_id;
-
-    if (String(telegramUserId) === String(ownerId)) {
-      return Response.json(
-        { success: false, error: "The Platform Owner is already registered." },
-        { status: 409 }
-      );
+    if (String(telegramUserId) === ownerId) {
+      return jsonResponse({
+        success: false,
+        error: "The Platform Owner is already registered."
+      }, 409);
     }
 
-    // Only the Platform Owner can appoint another Super Admin.
-    if (roleKey === "super_admin" && !currentAdmin.isPlatformOwner) {
-      return Response.json(
-        { success: false, error: "Only the Platform Owner can assign the Super Admin role." },
-        { status: 403 }
-      );
+    if (
+      roleKey === "super_admin" &&
+      !currentAdmin.isPlatformOwner
+    ) {
+      return jsonResponse({
+        success: false,
+        error: "Only the Platform Owner can assign the Super Admin role."
+      }, 403);
     }
 
-    const roles = await supabaseRequest(
+    const matchingRoles = await supabaseRequest(
       env,
       `mega_power_admin_roles?select=id,role_key,role_name&role_key=eq.${encodeURIComponent(roleKey)}&limit=1`
     );
 
-    if (!roles.length) {
-      return Response.json(
-        { success: false, error: "The requested administrator role does not exist." },
-        { status: 404 }
-      );
+    if (!matchingRoles.length) {
+      return jsonResponse({
+        success: false,
+        error: "The requested administrator role does not exist."
+      }, 404);
     }
 
-    const role = roles[0];
+    const role = matchingRoles[0];
 
-    // Create or reactivate this administrator's role assignment.
     await supabaseRequest(
       env,
       "mega_power_admin_assignments?on_conflict=telegram_user_id,role_id",
@@ -259,8 +263,8 @@ export async function onRequestPost({ request, env }) {
       }
     );
 
-    // Initialize a wallet for the new administrator.
-    // Existing wallet balances and trial counts are preserved.
+    // Initialize wallet only if one does not already exist.
+    // Existing balance and free trial count are preserved.
     await supabaseRequest(
       env,
       "mega_power_admin_wallets?on_conflict=telegram_user_id",
@@ -277,126 +281,94 @@ export async function onRequestPost({ request, env }) {
       }
     );
 
-    return Response.json(
-      {
-        success: true,
-        message: "Administrator added successfully.",
-        administrator: {
-          telegram_user_id: telegramUserId,
-          role_key: role.role_key,
-          role_name: role.role_name,
-          status: "active"
-        }
-      },
-      {
-        status: 201,
-        headers: { "Cache-Control": "no-store" }
+    return jsonResponse({
+      success: true,
+      message: "Administrator added successfully.",
+      administrator: {
+        telegram_user_id: telegramUserId,
+        role_key: role.role_key,
+        role_name: role.role_name,
+        status: "active"
       }
-    );
+    }, 201);
 
   } catch (error) {
     return errorResponse(error);
   }
 }
 
-// PATCH: Suspend, restore, or revoke an administrator.
+// PATCH: Suspend, restore, or revoke administrator access.
 export async function onRequestPatch({ request, env }) {
   try {
-    const currentAdmin = await authenticateAdmin(request, env);
+    const currentAdmin = await requireAdminManager(request, env);
     const body = await request.json();
 
     const targetId = Number(body.telegram_user_id);
     const action = String(body.action || "").trim();
 
     if (!Number.isSafeInteger(targetId) || targetId <= 0) {
-      return Response.json(
-        { success: false, error: "A valid administrator Telegram ID is required." },
-        { status: 400 }
-      );
+      return jsonResponse({
+        success: false,
+        error: "A valid administrator Telegram ID is required."
+      }, 400);
     }
 
     if (!["suspend", "restore", "revoke"].includes(action)) {
-      return Response.json(
-        { success: false, error: "Action must be suspend, restore, or revoke." },
-        { status: 400 }
-      );
+      return jsonResponse({
+        success: false,
+        error: "Action must be suspend, restore, or revoke."
+      }, 400);
     }
 
-    const owners = await supabaseRequest(
-      env,
-      "mega_power_platform_owners?select=telegram_user_id&singleton=eq.true&limit=1"
-    );
+    const ownerId = await getPlatformOwnerId(env);
 
-    const ownerId = owners[0]?.telegram_user_id;
-
-    // Nobody, including another Super Admin, can modify the Platform Owner.
-    if (String(targetId) === String(ownerId)) {
-      return Response.json(
-        { success: false, error: "The Platform Owner account is protected." },
-        { status: 403 }
-      );
+    if (String(targetId) === ownerId) {
+      return jsonResponse({
+        success: false,
+        error: "The Platform Owner account is protected."
+      }, 403);
     }
 
-    const targetAssignments = await supabaseRequest(
-      env,
-      `mega_power_admin_assignments?select=id,role_id,status&telegram_user_id=eq.${targetId}`
-    );
+    const assignments = await getTargetAssignments(env, targetId);
 
-    if (!targetAssignments.length) {
-      return Response.json(
-        { success: false, error: "Administrator not found." },
-        { status: 404 }
-      );
+    if (!assignments.length) {
+      return jsonResponse({
+        success: false,
+        error: "Administrator not found."
+      }, 404);
     }
 
-    const targetRoleIds = [
-      ...new Set(targetAssignments.map(a => a.role_id))
-    ];
+    const targetIsSuperAdmin =
+      await isTargetSuperAdmin(env, assignments);
 
-    const targetRoles = await supabaseRequest(
-      env,
-      `mega_power_admin_roles?select=id,role_key& id=in.(${targetRoleIds.join(",")})`
-        .replace("& id=", "&id=")
-    );
-
-    const targetIsSuperAdmin = targetRoles.some(
-      role => role.role_key === "super_admin"
-    );
-
-    // Only the Platform Owner can change another Super Admin's access.
-    if (targetIsSuperAdmin && !currentAdmin.isPlatformOwner) {
-      return Response.json(
-        { success: false, error: "Only the Platform Owner can change another Super Admin's access." },
-        { status: 403 }
-      );
+    if (
+      targetIsSuperAdmin &&
+      !currentAdmin.isPlatformOwner
+    ) {
+      return jsonResponse({
+        success: false,
+        error: "Only the Platform Owner can change another Super Admin's access."
+      }, 403);
     }
 
-    let oldStatuses;
-    let newStatus;
+    const statusFilter = action === "suspend"
+      ? "eq.active"
+      : action === "restore"
+        ? "in.(suspended,revoked)"
+        : "in.(active,suspended)";
 
-    if (action === "suspend") {
-      oldStatuses = "active";
-      newStatus = "suspended";
-    } else if (action === "restore") {
-      oldStatuses = "suspended,revoked";
-      newStatus = "active";
-    } else {
-      oldStatuses = "active,suspended";
-      newStatus = "revoked";
-    }
-
-    const statusFilter = oldStatuses.includes(",")
-      ? `in.(${oldStatuses})`
-      : `eq.${oldStatuses}`;
+    const newStatus = action === "suspend"
+      ? "suspended"
+      : action === "restore"
+        ? "active"
+        : "revoked";
 
     await supabaseRequest(
       env,
       `mega_power_admin_assignments?telegram_user_id=eq.${targetId}&status=${statusFilter}`,
       {
         method: "PATCH",
-        headers: {
-          Prefer: "return=minimal"
-        },
+        headers: { Prefer: "return=minimal" },
         body: JSON.stringify({
           status: newStatus,
           updated_at: new Date().toISOString()
@@ -404,37 +376,92 @@ export async function onRequestPatch({ request, env }) {
       }
     );
 
-    // Revoke every existing browser session for immediate access removal.
     if (action === "suspend" || action === "revoke") {
-      await supabaseRequest(
-        env,
-        `mega_power_admin_sessions?telegram_user_id=eq.${targetId}&revoked_at=is.null`,
-        {
-          method: "PATCH",
-          headers: {
-            Prefer: "return=minimal"
-          },
-          body: JSON.stringify({
-            revoked_at: new Date().toISOString()
-          })
-        }
-      );
+      await revokeTargetSessions(env, targetId);
     }
 
-    return Response.json(
-      {
-        success: true,
-        message: `Administrator access ${action === "restore" ? "restored" : action === "suspend" ? "suspended" : "revoked"} successfully.`,
-        telegram_user_id: targetId,
-        status: newStatus
-      },
-      {
-        headers: { "Cache-Control": "no-store" }
-      }
-    );
+    return jsonResponse({
+      success: true,
+      message: `Administrator access ${action === "restore" ? "restored" : action === "suspend" ? "suspended" : "revoked"} successfully.`,
+      telegram_user_id: targetId,
+      status: newStatus
+    });
 
   } catch (error) {
     return errorResponse(error);
   }
 }
 
+// DELETE: Permanently remove an administrator's registration.
+// Wallets, transactions, games, and financial history are not directly deleted.
+export async function onRequestDelete({ request, env }) {
+  try {
+    const currentAdmin = await requireAdminManager(request, env);
+
+    const body = await request.json();
+    const targetId = Number(body.telegram_user_id);
+
+    if (!Number.isSafeInteger(targetId) || targetId <= 0) {
+      return jsonResponse({
+        success: false,
+        error: "A valid administrator Telegram ID is required."
+      }, 400);
+    }
+
+    const ownerId = await getPlatformOwnerId(env);
+
+    if (String(targetId) === ownerId) {
+      return jsonResponse({
+        success: false,
+        error: "The Platform Owner account cannot be deleted."
+      }, 403);
+    }
+
+    const assignments = await getTargetAssignments(env, targetId);
+
+    if (!assignments.length) {
+      return jsonResponse({
+        success: false,
+        error: "Administrator registration not found."
+      }, 404);
+    }
+
+    const targetIsSuperAdmin =
+      await isTargetSuperAdmin(env, assignments);
+
+    if (
+      targetIsSuperAdmin &&
+      !currentAdmin.isPlatformOwner
+    ) {
+      return jsonResponse({
+        success: false,
+        error: "Only the Platform Owner can delete another Super Admin."
+      }, 403);
+    }
+
+    // Revoke access before removing registration.
+    await revokeTargetSessions(env, targetId);
+
+    // Delete only administrator role-assignment rows.
+    // Do not delete wallets, games, payments, or transaction records.
+    await supabaseRequest(
+      env,
+      `mega_power_admin_assignments?telegram_user_id=eq.${targetId}`,
+      {
+        method: "DELETE",
+        headers: {
+          Prefer: "return=minimal"
+        }
+      }
+    );
+
+    return jsonResponse({
+      success: true,
+      message: "Administrator registration removed. Financial and game records were not directly deleted.",
+      telegram_user_id: targetId
+    });
+
+  } catch (error) {
+    return errorResponse(error);
+  }
+}

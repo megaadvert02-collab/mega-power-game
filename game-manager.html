@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -174,6 +174,7 @@ button:disabled {
   border-radius: 8px;
   font-size: 13px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .success { display: block; background: #164b3b; color: #a4f5d3; }
@@ -184,6 +185,8 @@ button:disabled {
   padding: 25px;
   color: var(--muted);
 }
+
+.hidden { display: none !important; }
 
 @media(max-width:550px) {
   body { padding: 13px; }
@@ -206,7 +209,7 @@ button:disabled {
 
 <div id="message" class="message"></div>
 
-<section class="panel">
+<section class="panel hidden" id="createPanel">
   <h2>Create New Game</h2>
   <p class="subtitle">Configure your game before launching it.</p>
 
@@ -265,13 +268,13 @@ button:disabled {
   </form>
 </section>
 
-<section class="panel">
+<section class="panel hidden" id="gamesPanel">
   <div class="game-top">
     <div>
       <h2>Your Games</h2>
       <div class="subtitle">Games created under your administrator account.</div>
     </div>
-    <button class="secondary" onclick="loadGames()">Refresh</button>
+    <button class="secondary" id="refreshGamesButton" onclick="loadGames()">Refresh</button>
   </div>
 
   <div id="gamesList" class="empty">Loading your games...</div>
@@ -298,27 +301,62 @@ if (tg) {
 
 const API = "/api/admin/games";
 
+let currentAdmin = null;
+let canManageGames = false;
+
+function getTelegramInitData() {
+  return tg?.initData || "";
+}
+
 function showMessage(message, type = "success") {
   const box = document.getElementById("message");
   box.textContent = message;
   box.className = "message " + type;
+
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+// Every protected API request includes the current Telegram identity.
 async function apiRequest(url, options = {}) {
+  const initData = getTelegramInitData();
+
+  if (!initData) {
+    throw new Error(
+      "Telegram identity is unavailable. Open this page inside the MEGA POWER Telegram Mini App."
+    );
+  }
+
   const response = await fetch(url, {
     ...options,
     credentials: "same-origin",
+    cache: "no-store",
     headers: {
+      ...options.headers,
       "Content-Type": "application/json",
-      ...(options.headers || {})
+      "X-Telegram-Init-Data": initData
     }
   });
 
-  const data = await response.json();
+  const responseText = await response.text();
+
+  let data;
+
+  try {
+    data = JSON.parse(responseText);
+  } catch {
+    const error = new Error(
+      `API error. HTTP ${response.status}. Response: ${responseText.slice(0, 300)}`
+    );
+    error.status = response.status;
+    throw error;
+  }
 
   if (!response.ok || !data.success) {
-    throw new Error(data.error || "Request failed.");
+    const error = new Error(
+      data.error || `HTTP ${response.status}: Request failed.`
+    );
+    error.status = response.status;
+    throw error;
   }
 
   return data;
@@ -338,8 +376,77 @@ function escapeHTML(value) {
   })[char]);
 }
 
+// Verify Telegram identity and the administrator's game permissions.
+async function initialize() {
+  try {
+    if (!getTelegramInitData()) {
+      throw new Error(
+        "Open Game Manager using the MEGA POWER Admin Panel inside Telegram."
+      );
+    }
+
+    let session;
+
+    try {
+      session = await apiRequest("/api/admin/me");
+
+    } catch (error) {
+      if (error.status !== 401) {
+        throw error;
+      }
+
+      // Create a session for the currently verified Telegram user.
+      await apiRequest("/api/admin/login", {
+        method: "POST",
+        body: JSON.stringify({
+          initData: getTelegramInitData()
+        })
+      });
+
+      session = await apiRequest("/api/admin/me");
+    }
+
+    currentAdmin = session.administrator;
+
+    if (!currentAdmin) {
+      throw new Error("Administrator information was not returned.");
+    }
+
+    const permissions = currentAdmin.permissions || [];
+
+    canManageGames =
+      currentAdmin.is_platform_owner === true ||
+      permissions.some(
+        permission => permission.permission_key === "games.manage"
+      );
+
+    if (!canManageGames) {
+      throw new Error(
+        "Your administrator account does not have permission to manage games."
+      );
+    }
+
+    document.getElementById("createPanel").classList.remove("hidden");
+    document.getElementById("gamesPanel").classList.remove("hidden");
+
+    await loadGames();
+
+  } catch (error) {
+    showMessage("Game Manager access failed: " + error.message, "error");
+
+    document.getElementById("gamesList").textContent =
+      "Game Manager could not be loaded. Please open it through your authorized Telegram account.";
+  }
+}
+
+// Create a game.
 document.getElementById("createForm").addEventListener("submit", async event => {
   event.preventDefault();
+
+  if (!canManageGames) {
+    showMessage("You do not have permission to create games.", "error");
+    return;
+  }
 
   const button = document.getElementById("createButton");
   button.disabled = true;
@@ -363,18 +470,27 @@ document.getElementById("createForm").addEventListener("submit", async event => 
     });
 
     showMessage("Game created successfully. Game ID: " + result.game_id);
+
     document.getElementById("createForm").reset();
+
     await loadGames();
 
   } catch (error) {
     showMessage(error.message, "error");
+
   } finally {
     button.disabled = false;
     button.textContent = "Create Game";
   }
 });
 
+// Start a game and apply the server-side trial or commission rules.
 async function startGame(gameId, button) {
+  if (!canManageGames) {
+    showMessage("You do not have permission to start games.", "error");
+    return;
+  }
+
   const confirmed = confirm(
     "Start this game now? This will use your free trial if available, otherwise the 2% commission will be charged."
   );
@@ -394,30 +510,43 @@ async function startGame(gameId, button) {
     });
 
     showMessage("Game started successfully.");
+
     await loadGames();
 
   } catch (error) {
     showMessage(error.message, "error");
+
     button.disabled = false;
     button.textContent = "Start Game";
   }
 }
 
+// Open the selected game's management page.
 function manageGame(gameId) {
   window.location.href =
     "/game-details.html?game_id=" + encodeURIComponent(gameId);
 }
 
+// Load only games returned by the authenticated backend.
 async function loadGames() {
+  if (!canManageGames) return;
+
   const container = document.getElementById("gamesList");
-  container.textContent = "Loading...";
+  const refreshButton = document.getElementById("refreshGamesButton");
+
+  container.textContent = "Loading your games...";
+
+  if (refreshButton) {
+    refreshButton.disabled = true;
+  }
 
   try {
     const result = await apiRequest(API);
     const games = result.games || [];
 
     if (!games.length) {
-      container.innerHTML = '<div class="empty">You have not created any games yet.</div>';
+      container.innerHTML =
+        '<div class="empty">You have not created any games yet.</div>';
       return;
     }
 
@@ -469,24 +598,11 @@ async function loadGames() {
 
   } catch (error) {
     container.textContent = error.message;
-  }
-}
 
-// Check existing admin session and permissions before loading games.
-async function initialize() {
-  try {
-    const session = await apiRequest("/api/admin/me");
-
-    if (!session.success) {
-      throw new Error("Admin login required.");
+  } finally {
+    if (refreshButton) {
+      refreshButton.disabled = false;
     }
-
-    await loadGames();
-
-  } catch (error) {
-    showMessage("Admin authentication failed: " + error.message, "error");
-    document.getElementById("gamesList").textContent =
-      "Please log in through the MEGA POWER Admin Mini App.";
   }
 }
 
@@ -495,4 +611,3 @@ initialize();
 
 </body>
 </html>
-```

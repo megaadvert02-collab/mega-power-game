@@ -15,7 +15,7 @@ export async function onRequestPost({ request, env }) {
 
     const user = await verifyTelegram(
       body.initData,
-      env.TELEGRAM_BOT_TOKEN
+      env.MEGA_POWER_ADMIN_BOT_TOKEN
     );
 
     // Check whether this Telegram account has an active admin role.

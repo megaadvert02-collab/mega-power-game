@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -115,6 +115,7 @@
       margin-bottom: 15px;
       display: none;
       background: #1e293b;
+      overflow-wrap: anywhere;
     }
 
     #dashboard { display: none; }
@@ -279,24 +280,9 @@ async function api(url, options = {}) {
 
   return data;
 }
-  let data;
-
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error("The server returned an invalid response.");
-  }
-
-  if (!response.ok || !data.success) {
-    throw new Error(data.error || "Request failed.");
-  }
-
-  return data;
-}
 
 async function initialize() {
   try {
-    // First try the existing persistent browser session.
     try {
       const result = await api("/api/admin/me");
       currentAdmin = result.administrator;
@@ -307,7 +293,6 @@ async function initialize() {
         );
       }
 
-      // If no valid session exists, authenticate through Telegram.
       const login = await api("/api/admin/login", {
         method: "POST",
         body: JSON.stringify({
@@ -321,9 +306,12 @@ async function initialize() {
         permissions: []
       };
 
-      // Load the authoritative permissions from the session endpoint.
       const verified = await api("/api/admin/me");
       currentAdmin = verified.administrator;
+    }
+
+    if (!currentAdmin) {
+      throw new Error("Administrator information was not returned.");
     }
 
     document.getElementById("loading").style.display = "none";
@@ -389,7 +377,7 @@ async function loadAdmins() {
 
       function cell(value) {
         const td = document.createElement("td");
-        td.textContent = value;
+        td.textContent = value ?? "";
         row.appendChild(td);
         return td;
       }
@@ -400,8 +388,8 @@ async function loadAdmins() {
       const statusCell = cell(admin.status);
       statusCell.className = admin.status;
 
-      cell(Number(admin.wallet_balance).toFixed(2));
-      cell(admin.free_trials_remaining);
+      cell(Number(admin.wallet_balance || 0).toFixed(2));
+      cell(admin.free_trials_remaining ?? 0);
 
       const actions = document.createElement("td");
 
@@ -412,7 +400,7 @@ async function loadAdmins() {
           actions.appendChild(
             createActionButton("Suspend", "warning", admin.telegram_user_id, "suspend")
           );
-        } else {
+        } else if (admin.status === "suspended") {
           actions.appendChild(
             createActionButton("Restore", "success", admin.telegram_user_id, "restore")
           );
@@ -524,3 +512,4 @@ initialize();
 
 </body>
 </html>
+```

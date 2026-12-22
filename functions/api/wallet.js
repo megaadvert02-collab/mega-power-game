@@ -1,26 +1,27 @@
 
-// MEGA POWER - Player Shared Wallet Balance API
+// MEGA POWER - Dynamic Player Display Name Update API
+// Uses the dedicated MEGA POWER Telegram bot token.
 
 async function verifyTelegram(initData, botToken) {
   if (!botToken) {
-    throw new Error("Telegram bot token is not configured");
+    throw new Error("MEGA_POWER_ADMIN_BOT_TOKEN is not configured.");
   }
 
   const params = new URLSearchParams(initData);
-  const hash = params.get("hash");
+  const receivedHash = params.get("hash");
 
-  if (!hash || !/^[a-f0-9]{64}$/i.test(hash)) {
-    throw new Error("Invalid Telegram verification hash");
+  if (!receivedHash || !/^[a-f0-9]{64}$/i.test(receivedHash)) {
+    throw new Error("Invalid Telegram authentication data.");
   }
-
-  params.delete("hash");
 
   const authDate = Number(params.get("auth_date"));
   const now = Math.floor(Date.now() / 1000);
 
   if (!authDate || now - authDate > 86400 || authDate > now + 60) {
-    throw new Error("Telegram session expired. Reopen the app.");
+    throw new Error("Telegram session expired. Reopen the Mini App.");
   }
+
+  params.delete("hash");
 
   const dataCheckString = [...params.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
@@ -43,7 +44,7 @@ async function verifyTelegram(initData, botToken) {
     encoder.encode(botToken)
   );
 
-  const validationKey = await crypto.subtle.importKey(
+  const verificationKey = await crypto.subtle.importKey(
     "raw",
     secret,
     { name: "HMAC", hash: "SHA-256" },
@@ -53,12 +54,12 @@ async function verifyTelegram(initData, botToken) {
 
   const signature = await crypto.subtle.sign(
     "HMAC",
-    validationKey,
+    verificationKey,
     encoder.encode(dataCheckString)
   );
 
   const calculatedHash = [...new Uint8Array(signature)]
-    .map(b => b.toString(16).padStart(2, "0"))
+    .map(byte => byte.toString(16).padStart(2, "0"))
     .join("");
 
   let difference = 0;
@@ -66,11 +67,11 @@ async function verifyTelegram(initData, botToken) {
   for (let i = 0; i < 64; i++) {
     difference |=
       calculatedHash.charCodeAt(i) ^
-      hash.toLowerCase().charCodeAt(i);
+      receivedHash.toLowerCase().charCodeAt(i);
   }
 
   if (difference !== 0) {
-    throw new Error("Telegram verification failed");
+    throw new Error("Telegram authentication failed.");
   }
 
   let user;
@@ -78,11 +79,11 @@ async function verifyTelegram(initData, botToken) {
   try {
     user = JSON.parse(params.get("user") || "null");
   } catch {
-    throw new Error("Invalid Telegram user data");
+    throw new Error("Invalid Telegram user data.");
   }
 
   if (!Number.isSafeInteger(user?.id) || user.id <= 0) {
-    throw new Error("Telegram user not found");
+    throw new Error("Telegram user not found.");
   }
 
   return user;
@@ -90,99 +91,113 @@ async function verifyTelegram(initData, botToken) {
 
 export async function onRequestPost({ request, env }) {
   try {
-    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
-      throw new Error("Supabase configuration is missing");
-    }
+    const body = await request.json();
+    const { initData, displayName } = body;
+    const gameId = body.game_id || body.gameId;
 
-    if (!env.TELEGRAM_BOT_TOKEN) {
-      throw new Error("Telegram bot token is not configured");
-    }
-
-    let body;
-
-    try {
-      body = await request.json();
-    } catch {
+    if (!initData || typeof initData !== "string" || !gameId) {
       return Response.json(
-        { success: false, error: "Invalid request body" },
+        {
+          success: false,
+          error: "Telegram authentication and game ID are required."
+        },
         { status: 400 }
       );
     }
 
-    const initData = body?.initData;
-
-    if (typeof initData !== "string" || !initData.trim()) {
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(gameId)
+    ) {
       return Response.json(
-        { success: false, error: "Telegram authentication is required" },
-        { status: 401 }
+        { success: false, error: "Invalid game ID." },
+        { status: 400 }
       );
+    }
+
+    if (typeof displayName !== "string") {
+      return Response.json(
+        { success: false, error: "Enter a valid display name." },
+        { status: 400 }
+      );
+    }
+
+    const playerName = displayName.trim();
+
+    if (
+      playerName.length < 2 ||
+      playerName.length > 20 ||
+      /[<>]/.test(playerName)
+    ) {
+      return Response.json(
+        {
+          success: false,
+          error: "Name must contain 2–20 valid characters."
+        },
+        { status: 400 }
+      );
+    }
+
+    const supabaseUrl = env.SUPABASE_URL;
+    const supabaseKey = env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!supabaseUrl || !supabaseKey || !env.MEGA_POWER_ADMIN_BOT_TOKEN) {
+      throw new Error("Server configuration is missing.");
     }
 
     const user = await verifyTelegram(
       initData,
-      env.TELEGRAM_BOT_TOKEN
+      env.MEGA_POWER_ADMIN_BOT_TOKEN
     );
 
-    const key = env.SUPABASE_SERVICE_ROLE_KEY;
-
     const response = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/wallets?select=balance,currency&telegram_user_id=eq.${user.id}&currency=eq.ETB`,
+      `${supabaseUrl}/rest/v1/participants?game_id=eq.${gameId}&telegram_user_id=eq.${user.id}`,
       {
-        method: "GET",
+        method: "PATCH",
         headers: {
-          apikey: key,
-          Authorization: `Bearer ${key}`,
-          Accept: "application/json"
-        }
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+          "Content-Type": "application/json",
+          Prefer: "return=representation"
+        },
+        body: JSON.stringify({
+          full_name: playerName
+        })
       }
     );
 
-    const responseText = await response.text();
-
-    let data;
-
-    try {
-      data = responseText ? JSON.parse(responseText) : [];
-    } catch {
-      throw new Error("Supabase returned invalid JSON");
-    }
+    const result = await response.json();
 
     if (!response.ok) {
       throw new Error(
-        data?.message ||
-        data?.error ||
-        "Could not retrieve wallet balance"
+        result?.message ||
+        result?.details ||
+        "Could not update your name."
       );
     }
 
-    const balance = data.length
-      ? Number(data[0].balance)
-      : 0;
-
-    if (!Number.isSafeInteger(balance) || balance < 0) {
-      throw new Error("Invalid wallet balance returned by database");
+    if (!Array.isArray(result) || result.length === 0) {
+      return Response.json(
+        {
+          success: false,
+          error: "You must participate in this game before editing your name."
+        },
+        { status: 404 }
+      );
     }
 
-    return Response.json(
-      {
-        success: true,
-        balance,
-        currency: "ETB"
-      },
-      {
-        headers: {
-          "Cache-Control": "no-store"
-        }
-      }
-    );
+    return Response.json({
+      success: true,
+      message: "Your display name has been updated.",
+      displayName: playerName
+    });
 
   } catch (error) {
     return Response.json(
       {
         success: false,
-        error: error.message || "Server error"
+        error: error.message || "Unable to update display name."
       },
-      { status: 400 }
+      { status: 500 }
     );
   }
 }

@@ -331,7 +331,6 @@ if (tg) {
 
 const API = "/api/admin/games";
 
-// MEGA_POWER: Telegram Mini App customer link configuration.
 const TELEGRAM_BOT_USERNAME = "SammySecretadminbot";
 const TELEGRAM_MINI_APP_SHORT_NAME = "Megapower";
 
@@ -349,7 +348,7 @@ function showMessage(message, type = "success") {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-// Every protected API request includes the current Telegram identity.
+// MEGA_POWER: Authenticated API request with error-code preservation.
 async function apiRequest(url, options = {}) {
   const initData = getTelegramInitData();
 
@@ -388,7 +387,10 @@ async function apiRequest(url, options = {}) {
     const error = new Error(
       data.error || `HTTP ${response.status}: Request failed.`
     );
+
     error.status = response.status;
+    error.code = data.error_code || data.code || "";
+
     throw error;
   }
 
@@ -409,8 +411,7 @@ function escapeHTML(value) {
   })[char]);
 }
 
-// MEGA_POWER: Generate a Telegram Mini App deep link for a specific game.
-// Telegram passes game_<UUID> to index.html as start_param.
+// MEGA_POWER: Telegram Mini App customer deep link for a specific game.
 function customerGameUrl(gameId) {
   if (!gameId) {
     throw new Error("Game ID is missing. Cannot create customer link.");
@@ -504,7 +505,34 @@ function shareCustomerGame(gameId) {
   }
 }
 
-// Verify Telegram identity and administrator permissions.
+// MEGA_POWER: Create or refresh the authenticated administrator session.
+async function establishAdminSession() {
+  try {
+    return await apiRequest("/api/admin/me");
+
+  } catch (error) {
+    const sessionMismatch =
+      error.status === 403 &&
+      error.message.toLowerCase().includes(
+        "telegram account does not match this admin session"
+      );
+
+    if (error.status !== 401 && !sessionMismatch) {
+      throw error;
+    }
+
+    await apiRequest("/api/admin/login", {
+      method: "POST",
+      body: JSON.stringify({
+        initData: getTelegramInitData()
+      })
+    });
+
+    return await apiRequest("/api/admin/me");
+  }
+}
+
+// MEGA_POWER: Verify identity and game-management permission.
 async function initialize() {
   try {
     if (!getTelegramInitData()) {
@@ -513,25 +541,7 @@ async function initialize() {
       );
     }
 
-    let session;
-
-    try {
-      session = await apiRequest("/api/admin/me");
-
-    } catch (error) {
-      if (error.status !== 401) {
-        throw error;
-      }
-
-      await apiRequest("/api/admin/login", {
-        method: "POST",
-        body: JSON.stringify({
-          initData: getTelegramInitData()
-        })
-      });
-
-      session = await apiRequest("/api/admin/me");
-    }
+    const session = await establishAdminSession();
 
     currentAdmin = session.administrator;
 
@@ -566,7 +576,7 @@ async function initialize() {
   }
 }
 
-// MEGA_POWER: Create a game.
+// MEGA_POWER: Validate and create a game.
 document.getElementById("createForm").addEventListener("submit", async event => {
   event.preventDefault();
 
@@ -589,6 +599,56 @@ document.getElementById("createForm").addEventListener("submit", async event => 
     prize_3: Number(document.getElementById("prize_3").value),
     qualifiers: Number(document.getElementById("qualifiers").value)
   };
+
+  if (!payload.name) {
+    showMessage("Please enter a game name.", "error");
+    button.disabled = false;
+    button.textContent = "Create Game";
+    return;
+  }
+
+  if (
+    !Number.isInteger(payload.total_numbers) ||
+    payload.total_numbers < 5 ||
+    payload.total_numbers > 1000
+  ) {
+    showMessage("Total number slots must be between 5 and 1000.", "error");
+    button.disabled = false;
+    button.textContent = "Create Game";
+    return;
+  }
+
+  if (
+    !Number.isInteger(payload.group_size) ||
+    payload.group_size < 1 ||
+    payload.group_size > payload.total_numbers
+  ) {
+    showMessage("Group size must be between 1 and the total number slots.", "error");
+    button.disabled = false;
+    button.textContent = "Create Game";
+    return;
+  }
+
+  if (
+    !Number.isInteger(payload.entry_fee) ||
+    payload.entry_fee < 1
+  ) {
+    showMessage("Entry fee must be a positive whole number.", "error");
+    button.disabled = false;
+    button.textContent = "Create Game";
+    return;
+  }
+
+  if (
+    !Number.isInteger(payload.qualifiers) ||
+    payload.qualifiers < 0 ||
+    payload.qualifiers > 100
+  ) {
+    showMessage("Please enter a valid number of qualifiers.", "error");
+    button.disabled = false;
+    button.textContent = "Create Game";
+    return;
+  }
 
   try {
     const result = await apiRequest(API, {

@@ -5,7 +5,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MEGA POWER | Admin Dashboard</title>
-
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
   <style>
@@ -50,14 +49,6 @@
     }
 
     .muted { color: #94a3b8; font-size: 13px; }
-
-    .status {
-      display: inline-block;
-      padding: 5px 9px;
-      border-radius: 6px;
-      font-size: 12px;
-      background: #334155;
-    }
 
     .active { color: #4ade80; }
     .suspended { color: #fbbf24; }
@@ -131,7 +122,7 @@
 
     .hidden { display: none !important; }
 
-    .device-secret {
+    .device-secret, .device-url {
       background: #0b1020;
       border: 1px solid #334155;
       border-radius: 8px;
@@ -142,16 +133,7 @@
       user-select: text;
     }
 
-    .device-url {
-      background: #0b1020;
-      border: 1px solid #334155;
-      border-radius: 8px;
-      padding: 12px;
-      overflow-wrap: anywhere;
-      font-size: 12px;
-      line-height: 1.6;
-      user-select: text;
-    }
+    .device-url { font-size: 12px; }
 
     .notice {
       background: #172554;
@@ -161,12 +143,6 @@
       margin: 12px 0;
       font-size: 13px;
       line-height: 1.5;
-    }
-
-    .device-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
     }
 
     @media (max-width: 600px) {
@@ -188,17 +164,11 @@
   </div>
 
   <div class="top-actions">
-    <button
-      class="success hidden"
-      id="gameManagerBtn"
-      onclick="openGameManager()"
-    >
-      Game Manager
-    </button>
+    <button class="success hidden" id="gameManagerBtn"
+      onclick="openGameManager()">Game Manager</button>
 
-    <button class="secondary" id="refreshBtn" onclick="refreshDashboard()">
-      Refresh
-    </button>
+    <button class="secondary" id="refreshBtn"
+      onclick="refreshDashboard()">Refresh</button>
 
     <button class="danger" onclick="logout()">Logout</button>
   </div>
@@ -233,14 +203,8 @@
       <form id="registerDeviceForm">
         <label for="deviceLabel">Phone / Device Name</label>
 
-        <input
-          type="text"
-          id="deviceLabel"
-          maxlength="60"
-          minlength="2"
-          placeholder="Example: My Telebirr Phone"
-          required
-        >
+        <input type="text" id="deviceLabel" maxlength="60"
+          minlength="2" placeholder="Example: My Telebirr Phone" required>
 
         <button type="submit" id="registerDeviceBtn">
           Register Payment Phone
@@ -283,13 +247,8 @@
 
       <div class="top-actions">
         <h3 style="margin-right:auto;">Your Registered Phones</h3>
-        <button
-          class="secondary"
-          id="refreshDevicesBtn"
-          onclick="loadPaymentDevices()"
-        >
-          Refresh Devices
-        </button>
+        <button class="secondary" id="refreshDevicesBtn"
+          onclick="loadPaymentDevices()">Refresh Devices</button>
       </div>
 
       <div class="table-wrap">
@@ -303,11 +262,8 @@
               <th>Action</th>
             </tr>
           </thead>
-
           <tbody id="deviceRows">
-            <tr>
-              <td colspan="5">Loading registered devices...</td>
-            </tr>
+            <tr><td colspan="5">Loading registered devices...</td></tr>
           </tbody>
         </table>
       </div>
@@ -318,24 +274,95 @@
       </p>
     </section>
 
+    <!-- MEGA POWER PAYMENT RECEIVING ACCOUNTS -->
+    <section class="card" id="paymentAccountsCard">
+
+      <h2>Payment Receiving Accounts</h2>
+
+      <p class="muted">
+        Add the Telebirr and CBE accounts where players should send
+        their deposits. Only your active accounts should be displayed
+        to players in your games.
+      </p>
+
+      <form id="paymentAccountForm">
+
+        <input type="hidden" id="paymentAccountId">
+
+        <label for="paymentMethod">Payment Method</label>
+        <select id="paymentMethod" required>
+          <option value="Telebirr">Telebirr</option>
+          <option value="CBE">CBE</option>
+        </select>
+
+        <label for="accountHolderName">Account Holder Name</label>
+        <input type="text" id="accountHolderName"
+          maxlength="120" placeholder="Account holder name" required>
+
+        <label for="accountIdentifier">Account Number / Phone Number</label>
+        <input type="text" id="accountIdentifier"
+          maxlength="100"
+          placeholder="Account number or Telebirr phone number" required>
+
+        <label for="accountLabel">Account Label (Optional)</label>
+        <input type="text" id="accountLabel"
+          maxlength="80" placeholder="Example: Main Telebirr Account">
+
+        <button type="submit" id="savePaymentAccountBtn">
+          Save Receiving Account
+        </button>
+
+        <button type="button" class="secondary hidden"
+          id="cancelPaymentAccountEditBtn"
+          onclick="cancelPaymentAccountEdit()">
+          Cancel Edit
+        </button>
+
+      </form>
+
+      <hr style="border-color:#27334d;margin:20px 0;">
+
+      <div class="top-actions">
+        <h3 style="margin-right:auto;">Your Receiving Accounts</h3>
+        <button type="button" class="secondary"
+          id="refreshPaymentAccountsBtn"
+          onclick="loadPaymentAccounts()">Refresh Accounts</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Account Holder</th>
+              <th>Account Number</th>
+              <th>Label</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="paymentAccountRows">
+            <tr><td colspan="6">Loading receiving accounts...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="muted">
+        Deactivating an account hides it from players. It does not delete
+        the account or historical payment records.
+      </p>
+    </section>
+
     <!-- ADMIN CREATION -->
     <section id="addAdminCard" class="card hidden">
       <h2>Add Administrator</h2>
 
       <form id="addAdminForm">
         <label>Administrator Telegram User ID</label>
-
-        <input
-          type="number"
-          id="newTelegramId"
-          min="1"
-          step="1"
-          placeholder="Enter Telegram user ID"
-          required
-        >
+        <input type="number" id="newTelegramId" min="1"
+          step="1" placeholder="Enter Telegram user ID" required>
 
         <label>Administrator Role</label>
-
         <select id="newRole" required>
           <option value="administrator">Administrator</option>
           <option value="game_manager">Game Manager</option>
@@ -373,18 +400,14 @@
               <th>Actions</th>
             </tr>
           </thead>
-
           <tbody id="adminRows">
-            <tr>
-              <td colspan="6">Loading administrators...</td>
-            </tr>
+            <tr><td colspan="6">Loading administrators...</td></tr>
           </tbody>
         </table>
       </div>
     </div>
 
   </section>
-
 </main>
 
 <script>
@@ -399,16 +422,14 @@ let currentAdmin = null;
 let canManageAdmins = false;
 let canManageGames = false;
 
-// These values exist only in memory for the one-time registration display.
 let newlyCreatedDeviceSecret = "";
 let newlyCreatedDeviceUrl = "";
+let paymentAccounts = [];
 
-// Telegram Mini App identity.
 function getTelegramInitData() {
   return tg?.initData || "";
 }
 
-// Open Game Manager inside Telegram.
 function openGameManager() {
   window.location.href = "/game-manager.html";
 }
@@ -424,7 +445,6 @@ function hideMessage() {
   document.getElementById("message").style.display = "none";
 }
 
-// Authenticated API request.
 async function api(url, options = {}) {
   const initData = getTelegramInitData();
 
@@ -446,15 +466,13 @@ async function api(url, options = {}) {
   });
 
   const responseText = await response.text();
-
   let data;
 
   try {
     data = JSON.parse(responseText);
   } catch {
     const error = new Error(
-      `API error at ${url}. HTTP ${response.status}. ` +
-      `Response: ${responseText.slice(0, 300)}`
+      `API error at ${url}. HTTP ${response.status}. Response: ${responseText.slice(0, 300)}`
     );
     error.status = response.status;
     throw error;
@@ -471,7 +489,7 @@ async function api(url, options = {}) {
   return data;
 }
 
-// Authentication and dashboard initialization.
+// Initialize authenticated dashboard.
 async function initialize() {
   try {
     if (!getTelegramInitData()) {
@@ -493,15 +511,11 @@ async function initialize() {
 
       const sessionInvalid = error.status === 401;
 
-      if (!sessionInvalid && !sessionMismatch) {
-        throw error;
-      }
+      if (!sessionInvalid && !sessionMismatch) throw error;
 
       await api("/api/admin/login", {
         method: "POST",
-        body: JSON.stringify({
-          initData: getTelegramInitData()
-        })
+        body: JSON.stringify({ initData: getTelegramInitData() })
       });
 
       verified = await api("/api/admin/me");
@@ -542,15 +556,15 @@ async function initialize() {
       await loadAdmins();
     } else {
       document.getElementById("adminRows").innerHTML =
-        '<tr><td colspan="6">You do not have administrator-management permission.</td></tr>';
+        "<tr><td colspan='6'>You do not have administrator-management permission.</td></tr>";
     }
 
     if (canManageGames) {
       document.getElementById("gameManagerBtn").classList.remove("hidden");
     }
 
-    // Every authenticated administrator manages their own payment devices.
     await loadPaymentDevices();
+    await loadPaymentAccounts();
 
   } catch (error) {
     document.getElementById("loading").textContent = error.message;
@@ -558,23 +572,20 @@ async function initialize() {
   }
 }
 
-// Format timestamps for display.
 function formatDate(value) {
   if (!value) return "Never";
-
   const date = new Date(value);
-
   if (Number.isNaN(date.getTime())) return "Unknown";
-
   return date.toLocaleString();
 }
 
-// Load only this administrator's registered devices.
+// PAYMENT DEVICES
+
 async function loadPaymentDevices() {
   const button = document.getElementById("refreshDevicesBtn");
-  button.disabled = true;
-
   const tbody = document.getElementById("deviceRows");
+
+  button.disabled = true;
   tbody.innerHTML = "<tr><td colspan='5'>Loading devices...</td></tr>";
 
   try {
@@ -628,7 +639,7 @@ async function loadPaymentDevices() {
     });
 
   } catch (error) {
-    tbody.innerHTML = "";
+    tbody.replaceChildren();
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.colSpan = 5;
@@ -640,7 +651,6 @@ async function loadPaymentDevices() {
   }
 }
 
-// Register a new payment phone.
 document.getElementById("registerDeviceForm").addEventListener(
   "submit",
   async event => {
@@ -651,10 +661,7 @@ document.getElementById("registerDeviceForm").addEventListener(
     const deviceLabel = document.getElementById("deviceLabel").value.trim();
 
     if (deviceLabel.length < 2 || deviceLabel.length > 60) {
-      showMessage(
-        "Device name must be between 2 and 60 characters.",
-        true
-      );
+      showMessage("Device name must be between 2 and 60 characters.", true);
       return;
     }
 
@@ -664,20 +671,17 @@ document.getElementById("registerDeviceForm").addEventListener(
     try {
       const result = await api("/api/admin/payment-devices", {
         method: "POST",
-        body: JSON.stringify({
-          action: "register",
-          deviceLabel
-        })
+        body: JSON.stringify({ action: "register", deviceLabel })
       });
 
       if (!result.deviceSecret || !result.device?.id) {
-        throw new Error("Device was registered but its secret was not returned. Refresh the device list before trying again.");
+        throw new Error(
+          "Device was registered but its secret was not returned. Refresh the device list before trying again."
+        );
       }
 
       newlyCreatedDeviceSecret = result.deviceSecret;
 
-      // Keep the existing MacroDroid query parameter name "secret".
-      // The SMS parameter is left empty for the MacroDroid SMS variable.
       newlyCreatedDeviceUrl =
         window.location.origin +
         "/api/telegram-webhook?secret=" +
@@ -691,13 +695,9 @@ document.getElementById("registerDeviceForm").addEventListener(
         newlyCreatedDeviceUrl;
 
       document.getElementById("newDeviceSecretCard").classList.remove("hidden");
-
       document.getElementById("deviceLabel").value = "";
 
-      showMessage(
-        "Payment phone registered. Copy and save its secret now."
-      );
-
+      showMessage("Payment phone registered. Copy and save its secret now.");
       await loadPaymentDevices();
 
     } catch (error) {
@@ -709,7 +709,6 @@ document.getElementById("registerDeviceForm").addEventListener(
   }
 );
 
-// Copy the newly generated secret.
 async function copyDeviceSecret() {
   if (!newlyCreatedDeviceSecret) {
     showMessage("No new device secret is available.", true);
@@ -720,14 +719,10 @@ async function copyDeviceSecret() {
     await navigator.clipboard.writeText(newlyCreatedDeviceSecret);
     showMessage("Device secret copied.");
   } catch {
-    showMessage(
-      "Clipboard access failed. Select and copy the displayed secret manually.",
-      true
-    );
+    showMessage("Clipboard access failed. Copy the displayed secret manually.", true);
   }
 }
 
-// Copy the MacroDroid webhook URL.
 async function copyDeviceUrl() {
   if (!newlyCreatedDeviceUrl) {
     showMessage("No device webhook URL is available.", true);
@@ -738,29 +733,21 @@ async function copyDeviceUrl() {
     await navigator.clipboard.writeText(newlyCreatedDeviceUrl);
     showMessage("Webhook URL copied.");
   } catch {
-    showMessage(
-      "Clipboard access failed. Select and copy the displayed URL manually.",
-      true
-    );
+    showMessage("Clipboard access failed. Copy the displayed URL manually.", true);
   }
 }
 
-// Hide the one-time secret from the page.
 function hideNewDeviceSecret() {
   newlyCreatedDeviceSecret = "";
   newlyCreatedDeviceUrl = "";
 
   document.getElementById("newDeviceSecret").textContent = "";
   document.getElementById("newDeviceUrl").textContent = "";
-
   document.getElementById("newDeviceSecretCard").classList.add("hidden");
 
-  showMessage(
-    "The one-time secret display has been closed. It cannot be retrieved again."
-  );
+  showMessage("The one-time secret display has been closed. It cannot be retrieved again.");
 }
 
-// Revoke a registered phone.
 async function revokePaymentDevice(device) {
   const confirmed = confirm(
     `Revoke "${device.device_label}"?\n\nThis phone will no longer be able to submit payment SMS messages.`
@@ -771,21 +758,212 @@ async function revokePaymentDevice(device) {
   try {
     const result = await api("/api/admin/payment-devices", {
       method: "POST",
-      body: JSON.stringify({
-        action: "revoke",
-        deviceId: device.id
-      })
+      body: JSON.stringify({ action: "revoke", deviceId: device.id })
     });
 
     showMessage(result.message || "Device revoked.");
     await loadPaymentDevices();
-
   } catch (error) {
     showMessage(error.message, true);
   }
 }
 
-// Load administrator records.
+// PAYMENT RECEIVING ACCOUNTS
+
+async function loadPaymentAccounts() {
+  const button = document.getElementById("refreshPaymentAccountsBtn");
+  const tbody = document.getElementById("paymentAccountRows");
+
+  button.disabled = true;
+  tbody.innerHTML = "<tr><td colspan='6'>Loading receiving accounts...</td></tr>";
+
+  try {
+    const result = await api("/api/admin/payment-accounts");
+
+    paymentAccounts = Array.isArray(result.accounts)
+      ? result.accounts
+      : [];
+
+    tbody.replaceChildren();
+
+    if (!paymentAccounts.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 6;
+      cell.textContent = "You have not added any receiving accounts.";
+      row.appendChild(cell);
+      tbody.appendChild(row);
+      return;
+    }
+
+    paymentAccounts.forEach(account => {
+      const row = document.createElement("tr");
+
+      function addCell(value) {
+        const cell = document.createElement("td");
+        cell.textContent = value ?? "";
+        row.appendChild(cell);
+        return cell;
+      }
+
+      addCell(account.payment_method);
+      addCell(account.account_holder_name);
+      addCell(account.account_identifier);
+      addCell(account.account_label || "—");
+
+      const statusCell = addCell(
+        account.is_active ? "Active" : "Inactive"
+      );
+      statusCell.className = account.is_active ? "active" : "revoked";
+
+      const actionsCell = addCell("");
+
+      const editButton = document.createElement("button");
+      editButton.textContent = "Edit";
+      editButton.className = "secondary";
+      editButton.onclick = () => editPaymentAccount(account);
+      actionsCell.appendChild(editButton);
+
+      const toggleButton = document.createElement("button");
+      toggleButton.textContent = account.is_active ? "Deactivate" : "Activate";
+      toggleButton.className = account.is_active ? "warning" : "success";
+      toggleButton.onclick = () => togglePaymentAccount(account);
+      actionsCell.appendChild(toggleButton);
+
+      tbody.appendChild(row);
+    });
+
+  } catch (error) {
+    tbody.replaceChildren();
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 6;
+    cell.textContent = error.message;
+    row.appendChild(cell);
+    tbody.appendChild(row);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// Save a new receiving account or update an existing one.
+document.getElementById("paymentAccountForm").addEventListener(
+  "submit",
+  async event => {
+    event.preventDefault();
+    hideMessage();
+
+    const button = document.getElementById("savePaymentAccountBtn");
+    const accountId = document.getElementById("paymentAccountId").value;
+
+    const paymentMethod = document.getElementById("paymentMethod").value;
+    const accountHolderName = document.getElementById("accountHolderName").value.trim();
+    const accountIdentifier = document.getElementById("accountIdentifier").value.trim();
+    const accountLabel = document.getElementById("accountLabel").value.trim();
+
+    if (!accountHolderName || !accountIdentifier) {
+      showMessage("Please enter the account holder name and account number.", true);
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = accountId ? "Updating..." : "Saving...";
+
+    try {
+      const payload = {
+        action: accountId ? "update" : "add",
+        payment_method: paymentMethod,
+        account_holder_name: accountHolderName,
+        account_identifier: accountIdentifier,
+        account_label: accountLabel || null
+      };
+
+      if (accountId) payload.account_id = accountId;
+
+      const result = await api("/api/admin/payment-accounts", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+
+      showMessage(
+        result.message ||
+        (accountId ? "Receiving account updated." : "Receiving account added.")
+      );
+
+      cancelPaymentAccountEdit();
+      await loadPaymentAccounts();
+
+    } catch (error) {
+      showMessage(error.message, true);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Save Receiving Account";
+    }
+  }
+);
+
+function editPaymentAccount(account) {
+  document.getElementById("paymentAccountId").value = account.id;
+  document.getElementById("paymentMethod").value = account.payment_method;
+  document.getElementById("accountHolderName").value = account.account_holder_name;
+  document.getElementById("accountIdentifier").value = account.account_identifier;
+  document.getElementById("accountLabel").value = account.account_label || "";
+
+  document.getElementById("savePaymentAccountBtn").textContent =
+    "Update Receiving Account";
+
+  document.getElementById("cancelPaymentAccountEditBtn")
+    .classList.remove("hidden");
+
+  document.getElementById("paymentAccountsCard").scrollIntoView({
+    behavior: "smooth",
+    block: "start"
+  });
+}
+
+function cancelPaymentAccountEdit() {
+  document.getElementById("paymentAccountForm").reset();
+  document.getElementById("paymentAccountId").value = "";
+
+  document.getElementById("savePaymentAccountBtn").textContent =
+    "Save Receiving Account";
+
+  document.getElementById("cancelPaymentAccountEditBtn")
+    .classList.add("hidden");
+}
+
+async function togglePaymentAccount(account) {
+  const nextStatus = !account.is_active;
+
+  const confirmed = confirm(
+    `Are you sure you want to ${nextStatus ? "activate" : "deactivate"} this ${account.payment_method} account?`
+  );
+
+  if (!confirmed) return;
+
+  try {
+    const result = await api("/api/admin/payment-accounts", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "toggle",
+        account_id: account.id,
+        is_active: nextStatus
+      })
+    });
+
+    showMessage(
+      result.message ||
+      `Receiving account ${nextStatus ? "activated" : "deactivated"}.`
+    );
+
+    await loadPaymentAccounts();
+  } catch (error) {
+    showMessage(error.message, true);
+  }
+}
+
+// ADMINISTRATOR MANAGEMENT
+
 async function loadAdmins() {
   if (!canManageAdmins) return;
 
@@ -794,8 +972,8 @@ async function loadAdmins() {
 
   try {
     const result = await api("/api/admin/admins");
-
     const tbody = document.getElementById("adminRows");
+
     tbody.replaceChildren();
 
     if (!result.administrators.length) {
@@ -834,32 +1012,17 @@ async function loadAdmins() {
       } else {
         if (admin.status === "active") {
           actions.appendChild(
-            createActionButton(
-              "Suspend",
-              "warning",
-              admin.telegram_user_id,
-              "suspend"
-            )
+            createActionButton("Suspend", "warning", admin.telegram_user_id, "suspend")
           );
         } else if (admin.status === "suspended") {
           actions.appendChild(
-            createActionButton(
-              "Restore",
-              "success",
-              admin.telegram_user_id,
-              "restore"
-            )
+            createActionButton("Restore", "success", admin.telegram_user_id, "restore")
           );
         }
 
         if (admin.status !== "revoked") {
           actions.appendChild(
-            createActionButton(
-              "Revoke",
-              "danger",
-              admin.telegram_user_id,
-              "revoke"
-            )
+            createActionButton("Revoke", "danger", admin.telegram_user_id, "revoke")
           );
         }
       }
@@ -870,13 +1033,11 @@ async function loadAdmins() {
 
   } catch (error) {
     showMessage(error.message, true);
-
   } finally {
     button.disabled = false;
   }
 }
 
-// Administrator action buttons.
 function createActionButton(label, style, telegramId, action) {
   const button = document.createElement("button");
   button.textContent = label;
@@ -885,7 +1046,6 @@ function createActionButton(label, style, telegramId, action) {
   return button;
 }
 
-// Suspend, restore or revoke an administrator.
 async function changeAdminStatus(telegramId, action) {
   const confirmed = confirm(
     `Are you sure you want to ${action} administrator ${telegramId}?`
@@ -904,13 +1064,11 @@ async function changeAdminStatus(telegramId, action) {
 
     showMessage(result.message);
     await loadAdmins();
-
   } catch (error) {
     showMessage(error.message, true);
   }
 }
 
-// Add a new administrator.
 document.getElementById("addAdminForm").addEventListener(
   "submit",
   async event => {
@@ -931,24 +1089,27 @@ document.getElementById("addAdminForm").addEventListener(
       showMessage(result.message);
       event.target.reset();
       await loadAdmins();
-
     } catch (error) {
       showMessage(error.message, true);
     }
   }
 );
 
-// Refresh the dashboard.
+// REFRESH DASHBOARD
+
 async function refreshDashboard() {
   hideMessage();
+
   await loadPaymentDevices();
+  await loadPaymentAccounts();
 
   if (canManageAdmins) {
     await loadAdmins();
   }
 }
 
-// Logout.
+// LOGOUT
+
 async function logout() {
   try {
     await api("/api/admin/logout", {
@@ -962,6 +1123,7 @@ async function logout() {
 
     newlyCreatedDeviceSecret = "";
     newlyCreatedDeviceUrl = "";
+    paymentAccounts = [];
 
     document.getElementById("dashboard").style.display = "none";
     document.getElementById("loading").style.display = "block";
@@ -973,13 +1135,12 @@ async function logout() {
     document.getElementById("newDeviceSecretCard").classList.add("hidden");
 
     showMessage("Logout successful.");
-
   } catch (error) {
     showMessage(error.message, true);
   }
 }
 
-// Start Admin Panel.
+// START ADMIN PANEL
 initialize();
 </script>
 

@@ -31,6 +31,7 @@
 
     h1 { font-size: 21px; margin: 0; }
     h2 { font-size: 18px; }
+    h3 { font-size: 15px; }
 
     .brand { color: #38bdf8; font-weight: bold; }
 
@@ -130,6 +131,44 @@
 
     .hidden { display: none !important; }
 
+    .device-secret {
+      background: #0b1020;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 12px;
+      overflow-wrap: anywhere;
+      font-family: monospace;
+      line-height: 1.6;
+      user-select: text;
+    }
+
+    .device-url {
+      background: #0b1020;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 12px;
+      overflow-wrap: anywhere;
+      font-size: 12px;
+      line-height: 1.6;
+      user-select: text;
+    }
+
+    .notice {
+      background: #172554;
+      border: 1px solid #1e40af;
+      padding: 12px;
+      border-radius: 8px;
+      margin: 12px 0;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .device-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
     @media (max-width: 600px) {
       header { padding: 14px; }
       main { padding: 12px; }
@@ -149,7 +188,6 @@
   </div>
 
   <div class="top-actions">
-
     <button
       class="success hidden"
       id="gameManagerBtn"
@@ -158,12 +196,11 @@
       Game Manager
     </button>
 
-    <button class="secondary" id="refreshBtn" onclick="loadAdmins()">
+    <button class="secondary" id="refreshBtn" onclick="refreshDashboard()">
       Refresh
     </button>
 
     <button class="danger" onclick="logout()">Logout</button>
-
   </div>
 </header>
 
@@ -183,11 +220,111 @@
       <div id="ownerLabel" class="brand"></div>
     </div>
 
+    <!-- MEGA POWER PAYMENT DEVICE MANAGEMENT -->
+    <section class="card" id="paymentDevicesCard">
+
+      <h2>Payment Devices</h2>
+
+      <p class="muted">
+        Register the phone that receives your payment SMS notifications.
+        Each registered phone has its own private authentication secret.
+      </p>
+
+      <form id="registerDeviceForm">
+        <label for="deviceLabel">Phone / Device Name</label>
+
+        <input
+          type="text"
+          id="deviceLabel"
+          maxlength="60"
+          minlength="2"
+          placeholder="Example: My Telebirr Phone"
+          required
+        >
+
+        <button type="submit" id="registerDeviceBtn">
+          Register Payment Phone
+        </button>
+      </form>
+
+      <div id="newDeviceSecretCard" class="hidden">
+        <div class="notice">
+          <strong>Important:</strong> This device secret is shown only once.
+          Copy and save it in MacroDroid before closing this page.
+          If you lose it, revoke this device and register a new one.
+        </div>
+
+        <h3>New Device Secret</h3>
+        <div id="newDeviceSecret" class="device-secret"></div>
+
+        <button class="success" onclick="copyDeviceSecret()">
+          Copy Device Secret
+        </button>
+
+        <h3>MacroDroid Webhook URL</h3>
+        <div id="newDeviceUrl" class="device-url"></div>
+
+        <button class="success" onclick="copyDeviceUrl()">
+          Copy Webhook URL
+        </button>
+
+        <p class="muted">
+          In MacroDroid, use this URL for the HTTP GET request.
+          Map the received SMS text to the <strong>sms</strong> query
+          parameter. Keep the generated secret unchanged.
+        </p>
+
+        <button class="secondary" onclick="hideNewDeviceSecret()">
+          I Have Saved the Secret
+        </button>
+      </div>
+
+      <hr style="border-color:#27334d;margin:20px 0;">
+
+      <div class="top-actions">
+        <h3 style="margin-right:auto;">Your Registered Phones</h3>
+        <button
+          class="secondary"
+          id="refreshDevicesBtn"
+          onclick="loadPaymentDevices()"
+        >
+          Refresh Devices
+        </button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Device Name</th>
+              <th>Status</th>
+              <th>Registered</th>
+              <th>Last Seen</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+
+          <tbody id="deviceRows">
+            <tr>
+              <td colspan="5">Loading registered devices...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="muted">
+        Revoking a device immediately prevents that phone's secret from
+        authenticating future webhook requests.
+      </p>
+    </section>
+
+    <!-- ADMIN CREATION -->
     <section id="addAdminCard" class="card hidden">
       <h2>Add Administrator</h2>
 
       <form id="addAdminForm">
         <label>Administrator Telegram User ID</label>
+
         <input
           type="number"
           id="newTelegramId"
@@ -198,6 +335,7 @@
         >
 
         <label>Administrator Role</label>
+
         <select id="newRole" required>
           <option value="administrator">Administrator</option>
           <option value="game_manager">Game Manager</option>
@@ -215,6 +353,7 @@
       </p>
     </section>
 
+    <!-- ADMIN MANAGEMENT -->
     <div class="card">
       <h2>Administrator Management</h2>
 
@@ -260,12 +399,16 @@ let currentAdmin = null;
 let canManageAdmins = false;
 let canManageGames = false;
 
-// Current Telegram Mini App identity data.
+// These values exist only in memory for the one-time registration display.
+let newlyCreatedDeviceSecret = "";
+let newlyCreatedDeviceUrl = "";
+
+// Telegram Mini App identity.
 function getTelegramInitData() {
   return tg?.initData || "";
 }
 
-// Open Game Manager inside the same Telegram Mini App.
+// Open Game Manager inside Telegram.
 function openGameManager() {
   window.location.href = "/game-manager.html";
 }
@@ -277,7 +420,11 @@ function showMessage(message, error = false) {
   box.style.color = error ? "#fca5a5" : "#86efac";
 }
 
-// All API requests include the current Telegram identity.
+function hideMessage() {
+  document.getElementById("message").style.display = "none";
+}
+
+// Authenticated API request.
 async function api(url, options = {}) {
   const initData = getTelegramInitData();
 
@@ -324,7 +471,7 @@ async function api(url, options = {}) {
   return data;
 }
 
-// MEGA POWER - Admin Panel Authentication and Session Recovery.
+// Authentication and dashboard initialization.
 async function initialize() {
   try {
     if (!getTelegramInitData()) {
@@ -336,9 +483,7 @@ async function initialize() {
     let verified;
 
     try {
-      // Check the existing session first.
       verified = await api("/api/admin/me");
-
     } catch (error) {
       const sessionMismatch =
         error.status === 403 &&
@@ -348,13 +493,10 @@ async function initialize() {
 
       const sessionInvalid = error.status === 401;
 
-      // Recover only from an invalid, expired or mismatched session.
-      // Other 403 errors, including suspended access, remain blocked.
       if (!sessionInvalid && !sessionMismatch) {
         throw error;
       }
 
-      // Create a new session using the currently verified Telegram identity.
       await api("/api/admin/login", {
         method: "POST",
         body: JSON.stringify({
@@ -362,7 +504,6 @@ async function initialize() {
         })
       });
 
-      // Verify the newly created session.
       verified = await api("/api/admin/me");
     }
 
@@ -398,21 +539,248 @@ async function initialize() {
 
     if (canManageAdmins) {
       document.getElementById("addAdminCard").classList.remove("hidden");
-    }
-
-    if (canManageGames) {
-      document.getElementById("gameManagerBtn").classList.remove("hidden");
-    }
-
-    if (canManageAdmins) {
       await loadAdmins();
     } else {
       document.getElementById("adminRows").innerHTML =
         '<tr><td colspan="6">You do not have administrator-management permission.</td></tr>';
     }
 
+    if (canManageGames) {
+      document.getElementById("gameManagerBtn").classList.remove("hidden");
+    }
+
+    // Every authenticated administrator manages their own payment devices.
+    await loadPaymentDevices();
+
   } catch (error) {
     document.getElementById("loading").textContent = error.message;
+    showMessage(error.message, true);
+  }
+}
+
+// Format timestamps for display.
+function formatDate(value) {
+  if (!value) return "Never";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "Unknown";
+
+  return date.toLocaleString();
+}
+
+// Load only this administrator's registered devices.
+async function loadPaymentDevices() {
+  const button = document.getElementById("refreshDevicesBtn");
+  button.disabled = true;
+
+  const tbody = document.getElementById("deviceRows");
+  tbody.innerHTML = "<tr><td colspan='5'>Loading devices...</td></tr>";
+
+  try {
+    const result = await api("/api/admin/payment-devices");
+
+    tbody.replaceChildren();
+
+    if (!Array.isArray(result.devices) || !result.devices.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 5;
+      cell.textContent = "No payment phones registered yet.";
+      row.appendChild(cell);
+      tbody.appendChild(row);
+      return;
+    }
+
+    result.devices.forEach(device => {
+      const row = document.createElement("tr");
+
+      function addCell(value) {
+        const cell = document.createElement("td");
+        cell.textContent = value ?? "";
+        row.appendChild(cell);
+        return cell;
+      }
+
+      addCell(device.device_label);
+
+      const statusCell = addCell(
+        device.is_active ? "Active" : "Revoked"
+      );
+      statusCell.className = device.is_active ? "active" : "revoked";
+
+      addCell(formatDate(device.created_at));
+      addCell(formatDate(device.last_seen_at));
+
+      const actions = addCell("");
+
+      if (device.is_active) {
+        const revokeButton = document.createElement("button");
+        revokeButton.textContent = "Revoke";
+        revokeButton.className = "danger";
+        revokeButton.onclick = () => revokePaymentDevice(device);
+        actions.appendChild(revokeButton);
+      } else {
+        actions.textContent = "No action";
+      }
+
+      tbody.appendChild(row);
+    });
+
+  } catch (error) {
+    tbody.innerHTML = "";
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 5;
+    cell.textContent = error.message;
+    row.appendChild(cell);
+    tbody.appendChild(row);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// Register a new payment phone.
+document.getElementById("registerDeviceForm").addEventListener(
+  "submit",
+  async event => {
+    event.preventDefault();
+    hideMessage();
+
+    const button = document.getElementById("registerDeviceBtn");
+    const deviceLabel = document.getElementById("deviceLabel").value.trim();
+
+    if (deviceLabel.length < 2 || deviceLabel.length > 60) {
+      showMessage(
+        "Device name must be between 2 and 60 characters.",
+        true
+      );
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Registering...";
+
+    try {
+      const result = await api("/api/admin/payment-devices", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "register",
+          deviceLabel
+        })
+      });
+
+      if (!result.deviceSecret || !result.device?.id) {
+        throw new Error("Device was registered but its secret was not returned. Refresh the device list before trying again.");
+      }
+
+      newlyCreatedDeviceSecret = result.deviceSecret;
+
+      // Keep the existing MacroDroid query parameter name "secret".
+      // The SMS parameter is left empty for the MacroDroid SMS variable.
+      newlyCreatedDeviceUrl =
+        window.location.origin +
+        "/api/telegram-webhook?secret=" +
+        encodeURIComponent(newlyCreatedDeviceSecret) +
+        "&sms=";
+
+      document.getElementById("newDeviceSecret").textContent =
+        newlyCreatedDeviceSecret;
+
+      document.getElementById("newDeviceUrl").textContent =
+        newlyCreatedDeviceUrl;
+
+      document.getElementById("newDeviceSecretCard").classList.remove("hidden");
+
+      document.getElementById("deviceLabel").value = "";
+
+      showMessage(
+        "Payment phone registered. Copy and save its secret now."
+      );
+
+      await loadPaymentDevices();
+
+    } catch (error) {
+      showMessage(error.message, true);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Register Payment Phone";
+    }
+  }
+);
+
+// Copy the newly generated secret.
+async function copyDeviceSecret() {
+  if (!newlyCreatedDeviceSecret) {
+    showMessage("No new device secret is available.", true);
+    return;
+  }
+
+  try {
+    await navigator.clipboard.writeText(newlyCreatedDeviceSecret);
+    showMessage("Device secret copied.");
+  } catch {
+    showMessage(
+      "Clipboard access failed. Select and copy the displayed secret manually.",
+      true
+    );
+  }
+}
+
+// Copy the MacroDroid webhook URL.
+async function copyDeviceUrl() {
+  if (!newlyCreatedDeviceUrl) {
+    showMessage("No device webhook URL is available.", true);
+    return;
+  }
+
+  try {
+    await navigator.clipboard.writeText(newlyCreatedDeviceUrl);
+    showMessage("Webhook URL copied.");
+  } catch {
+    showMessage(
+      "Clipboard access failed. Select and copy the displayed URL manually.",
+      true
+    );
+  }
+}
+
+// Hide the one-time secret from the page.
+function hideNewDeviceSecret() {
+  newlyCreatedDeviceSecret = "";
+  newlyCreatedDeviceUrl = "";
+
+  document.getElementById("newDeviceSecret").textContent = "";
+  document.getElementById("newDeviceUrl").textContent = "";
+
+  document.getElementById("newDeviceSecretCard").classList.add("hidden");
+
+  showMessage(
+    "The one-time secret display has been closed. It cannot be retrieved again."
+  );
+}
+
+// Revoke a registered phone.
+async function revokePaymentDevice(device) {
+  const confirmed = confirm(
+    `Revoke "${device.device_label}"?\n\nThis phone will no longer be able to submit payment SMS messages.`
+  );
+
+  if (!confirmed) return;
+
+  try {
+    const result = await api("/api/admin/payment-devices", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "revoke",
+        deviceId: device.id
+      })
+    });
+
+    showMessage(result.message || "Device revoked.");
+    await loadPaymentDevices();
+
+  } catch (error) {
     showMessage(error.message, true);
   }
 }
@@ -508,14 +876,12 @@ async function loadAdmins() {
   }
 }
 
-// Create administrator action buttons.
+// Administrator action buttons.
 function createActionButton(label, style, telegramId, action) {
   const button = document.createElement("button");
   button.textContent = label;
   button.className = style;
-
   button.onclick = () => changeAdminStatus(telegramId, action);
-
   return button;
 }
 
@@ -572,6 +938,16 @@ document.getElementById("addAdminForm").addEventListener(
   }
 );
 
+// Refresh the dashboard.
+async function refreshDashboard() {
+  hideMessage();
+  await loadPaymentDevices();
+
+  if (canManageAdmins) {
+    await loadAdmins();
+  }
+}
+
 // Logout.
 async function logout() {
   try {
@@ -584,6 +960,9 @@ async function logout() {
     canManageAdmins = false;
     canManageGames = false;
 
+    newlyCreatedDeviceSecret = "";
+    newlyCreatedDeviceUrl = "";
+
     document.getElementById("dashboard").style.display = "none";
     document.getElementById("loading").style.display = "block";
     document.getElementById("loading").textContent =
@@ -591,6 +970,7 @@ async function logout() {
 
     document.getElementById("gameManagerBtn").classList.add("hidden");
     document.getElementById("addAdminCard").classList.add("hidden");
+    document.getElementById("newDeviceSecretCard").classList.add("hidden");
 
     showMessage("Logout successful.");
 

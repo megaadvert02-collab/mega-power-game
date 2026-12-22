@@ -1,18 +1,22 @@
 
-// MEGA POWER - Player Display Name Update API
+// MEGA POWER - Dynamic Player Display Name Update API
 
 async function verifyTelegram(initData, botToken) {
+  if (!botToken) {
+    throw new Error("Telegram bot token is not configured.");
+  }
+
   const params = new URLSearchParams(initData);
   const receivedHash = params.get("hash");
-  const authDate = Number(params.get("auth_date"));
 
-  if (!receivedHash || !authDate) {
+  if (!receivedHash || !/^[a-f0-9]{64}$/i.test(receivedHash)) {
     throw new Error("Invalid Telegram authentication data.");
   }
 
+  const authDate = Number(params.get("auth_date"));
   const now = Math.floor(Date.now() / 1000);
 
-  if (now - authDate > 86400 || authDate > now + 60) {
+  if (!authDate || now - authDate > 86400 || authDate > now + 60) {
     throw new Error("Telegram session expired. Reopen the Mini App.");
   }
 
@@ -57,13 +61,27 @@ async function verifyTelegram(initData, botToken) {
     .map(byte => byte.toString(16).padStart(2, "0"))
     .join("");
 
-  if (calculatedHash !== receivedHash) {
+  let difference = 0;
+
+  for (let i = 0; i < 64; i++) {
+    difference |=
+      calculatedHash.charCodeAt(i) ^
+      receivedHash.toLowerCase().charCodeAt(i);
+  }
+
+  if (difference !== 0) {
     throw new Error("Telegram authentication failed.");
   }
 
-  const user = JSON.parse(params.get("user") || "{}");
+  let user;
 
-  if (!user.id) {
+  try {
+    user = JSON.parse(params.get("user") || "null");
+  } catch {
+    throw new Error("Invalid Telegram user data.");
+  }
+
+  if (!Number.isSafeInteger(user?.id)) {
     throw new Error("Telegram user not found.");
   }
 
@@ -74,10 +92,23 @@ export async function onRequestPost({ request, env }) {
   try {
     const body = await request.json();
     const { initData, displayName } = body;
+    const gameId = body.game_id || body.gameId;
 
-    if (!initData || typeof initData !== "string") {
+    if (!initData || typeof initData !== "string" || !gameId) {
       return Response.json(
-        { success: false, error: "Telegram authentication is required." },
+        {
+          success: false,
+          error: "Telegram authentication and game ID are required."
+        },
+        { status: 400 }
+      );
+    }
+
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(gameId)
+    ) {
+      return Response.json(
+        { success: false, error: "Invalid game ID." },
         { status: 400 }
       );
     }
@@ -91,38 +122,31 @@ export async function onRequestPost({ request, env }) {
 
     const playerName = displayName.trim();
 
-    if (playerName.length < 2 || playerName.length > 20) {
+    if (
+      playerName.length < 2 ||
+      playerName.length > 20 ||
+      /[<>]/.test(playerName)
+    ) {
       return Response.json(
-        { success: false, error: "Name must contain 2–20 characters." },
+        {
+          success: false,
+          error: "Name must contain 2–20 valid characters."
+        },
         { status: 400 }
       );
     }
 
-    if (/[<>]/.test(playerName)) {
-      return Response.json(
-        { success: false, error: "Invalid characters in display name." },
-        { status: 400 }
-      );
-    }
+    const supabaseUrl = env.SUPABASE_URL;
+    const supabaseKey = env.SUPABASE_SERVICE_ROLE_KEY;
 
-    if (!env.TELEGRAM_BOT_TOKEN) {
-      throw new Error("Telegram bot configuration is missing.");
+    if (!supabaseUrl || !supabaseKey || !env.TELEGRAM_BOT_TOKEN) {
+      throw new Error("Server configuration is missing.");
     }
 
     const user = await verifyTelegram(
       initData,
       env.TELEGRAM_BOT_TOKEN
     );
-
-    const supabaseUrl = env.SUPABASE_URL;
-    const supabaseKey =
-      env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_KEY;
-
-    if (!supabaseUrl || !supabaseKey) {
-      throw new Error("Database configuration is missing.");
-    }
-
-    const gameId = "cd20422e-5b57-40ab-a318-1c8738b3d76d";
 
     const response = await fetch(
       `${supabaseUrl}/rest/v1/participants?game_id=eq.${gameId}&telegram_user_id=eq.${user.id}`,
@@ -144,7 +168,9 @@ export async function onRequestPost({ request, env }) {
 
     if (!response.ok) {
       throw new Error(
-        result.message || result.details || "Could not update your name."
+        result?.message ||
+        result?.details ||
+        "Could not update your name."
       );
     }
 
@@ -170,7 +196,7 @@ export async function onRequestPost({ request, env }) {
         success: false,
         error: error.message || "Unable to update display name."
       },
-      { status: 400 }
+      { status: 500 }
     );
   }
 }

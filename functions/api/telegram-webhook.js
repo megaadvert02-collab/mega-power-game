@@ -1,131 +1,179 @@
-
 export async function onRequestGet({ request, env }) {
   let sms = "";
 
   try {
-    // 1. Authenticate the SMS webhook
+    // 1. Read the individual device credential.
+    // "secret" is accepted as an alias so the MacroDroid parameter
+    // name can remain unchanged, but its value must now be unique
+    // to this registered device.
     const url = new URL(request.url);
-    const secret = url.searchParams.get("secret") || "";
+    const deviceSecret =
+      url.searchParams.get("device_secret") ||
+      url.searchParams.get("secret") ||
+      "";
 
-    if (
-      !secret ||
-      !env.SMS_WEBHOOK_SECRET ||
-      secret.trim() !== env.SMS_WEBHOOK_SECRET.trim()
-    ) {
-      return json({ success: false, error: "Unauthorized" }, 401);
-    }
-
-    // 2. Read incoming SMS
     sms = (url.searchParams.get("sms") || "").trim();
 
-    const diagnostics = {
-      smsReceived: sms,
-      contentLength: sms.length,
-      contentType: "URL query parameter",
-      paymentMethod: null,
-      amountFound: false,
-      referenceFound: false
-    };
+    if (!deviceSecret.trim()) {
+      return json({ success: false, error: "Device authentication required" }, 401);
+    }
 
     if (!sms) {
-      return json({
-        success: false,
-        error: "SMS message is missing",
-        diagnostics
-      }, 400);
+      return json({ success: false, error: "SMS message is missing" }, 400);
     }
 
-    // 3. Detect incoming Telebirr or CBE payment
-    let paymentMethod = null;
-    let amountMatch = null;
-    let reference = null;
-
-    const incomingTelebirr =
-      /You have received ETB/i.test(sms) &&
-      /Your transaction number is/i.test(sms);
-
-    const incomingCBE =
-      /You have received ETB/i.test(sms) &&
-      /https:\/\/mbreciept\.cbe\.com\.et\/v2-/i.test(sms);
-
-    if (incomingTelebirr) {
-      paymentMethod = "Telebirr";
-
-      amountMatch = sms.match(
-        /You have received ETB\s*([\d,]+(?:\.\d{1,2})?)/i
-      );
-
-      const referenceMatch = sms.match(
-        /Your transaction number is\s*([A-Z0-9]+)/i
-      );
-
-      reference = referenceMatch ? referenceMatch[1].trim() : null;
-
-    } else if (incomingCBE) {
-      paymentMethod = "CBE";
-
-      amountMatch = sms.match(
-        /You have received ETB\s*([\d,]+(?:\.\d{1,2})?)/i
-      );
-
-      // Extract the CBE receipt URL, not the feedback URL
-      const receiptMatch = sms.match(
-        /https:\/\/mbreciept\.cbe\.com\.et\/v2-[^\s<>"']+/i
-      );
-
-      reference = receiptMatch
-        ? receiptMatch[0].replace(/[),.;!?]+$/, "").trim()
-        : null;
-    }
-
-    diagnostics.paymentMethod = paymentMethod;
-    diagnostics.amountFound = !!amountMatch;
-    diagnostics.referenceFound = !!reference;
-    diagnostics.extractedAmount = amountMatch ? amountMatch[1] : null;
-    diagnostics.extractedReference = reference;
-
-    if (!paymentMethod) {
-      return json({
-        success: false,
-        error: "Not a recognized incoming Telebirr or CBE payment",
-        diagnostics
-      }, 400);
-    }
-
-    if (!amountMatch || !reference) {
-      return json({
-        success: false,
-        error: "Could not extract payment amount or transaction reference",
-        diagnostics
-      }, 400);
-    }
-
-    // 4. Validate amount (database stores whole ETB amounts)
-    const amount = Number(amountMatch[1].replace(/,/g, ""));
-
-    if (!Number.isSafeInteger(amount) || amount <= 0) {
-      return json({
-        success: false,
-        error: "Invalid amount. Expected a positive whole ETB amount.",
-        diagnostics
-      }, 400);
-    }
-
-    // 5. Connect to Supabase
-    const supabaseKey =
-      env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_KEY;
+    // 2. Validate server configuration.
+    const supabaseKey = env.SUPABASE_SERVICE_ROLE_KEY;
 
     if (!env.SUPABASE_URL || !supabaseKey) {
       return json({
         success: false,
-        error: "Supabase configuration is missing",
-        diagnostics
+        error: "Supabase configuration is missing"
       }, 500);
     }
 
-    // 6. Save SMS and automatically match if a pending deposit exists
-    const response = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/rpc/receive_payment_sms`,
+    // 3. Hash the device secret using SHA-256.
+    // Only the hash is stored in mega_power_admin_payment_devices.
+    const secretBytes = new TextEncoder().encode(deviceSecret.trim());
+    const secretHashBuffer = await crypto.subtle.digest(
+      "SHA-256",
+      secretBytes
+    );
+
+    const deviceSecretHash = Array.from(
+      new Uint8Array(secretHashBuffer)
+    )
+      .map(byte => byte.toString(16).padStart(2, "0"))
+      .join("");
+
+    // 4. Find the active registered device.
+    const deviceQuery = new URLSearchParams({
+      select: "id,telegram_user_id",
+      device_secret_hash: `eq.${deviceSecretHash}`,
+      is_active: "eq.true",
+      limit: "2"
+    });
+
+    const deviceResponse = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/mega_power_admin_payment_devices?${deviceQuery}`,
+      {
+        method: "GET",
+        headers: {
+          "apikey": supabaseKey,
+          "Authorization": `Bearer ${supabaseKey}`,
+          "Accept": "application/json"
+        }
+      }
+    );
+
+    const deviceText = await deviceResponse.text();
+
+    if (!deviceResponse.ok) {
+      return json({
+        success: false,
+        error: "Could not authenticate the registered payment device",
+        stage: "Device lookup"
+      }, 500);
+    }
+
+    let devices;
+
+    try {
+      devices = JSON.parse(deviceText);
+    } catch {
+      throw new Error("Invalid response during device authentication");
+    }
+
+    if (!Array.isArray(devices) || devices.length !== 1) {
+      return json({
+        success: false,
+        error: "Device is not registered, is inactive, or has an invalid credential"
+      }, 401);
+    }
+
+    const device = devices[0];
+
+    // 5. Recognize confirmed incoming Telebirr payments only.
+    // CBE verification remains separate and paused.
+    const incomingTelebirr =
+      /You have received ETB/i.test(sms) &&
+      /Your transaction number is/i.test(sms);
+
+    const cbeMessage =
+      /mbreciept\.cbe\.com\.et/i.test(sms) ||
+      /\bCBE\b/i.test(sms);
+
+    if (cbeMessage) {
+      return json({
+        success: false,
+        ignored: true,
+        paymentMethod: "CBE",
+        error: "CBE automatic SMS verification is currently paused"
+      }, 202);
+    }
+
+    // These phrases identify outgoing transfers, not incoming credits.
+    const outgoingTransfer =
+      /successfully transferred/i.test(sms) ||
+      /\bwas debited\b/i.test(sms) ||
+      /\bhas been debited\b/i.test(sms) ||
+      /\bdebited with ETB\b/i.test(sms) ||
+      /\btransferred ETB\b/i.test(sms);
+
+    if (outgoingTransfer) {
+      return json({
+        success: false,
+        ignored: true,
+        error: "Outgoing payment SMS cannot credit a player wallet"
+      }, 202);
+    }
+
+    if (!incomingTelebirr) {
+      return json({
+        success: false,
+        ignored: true,
+        error: "SMS is not a recognized incoming payment format"
+      }, 202);
+    }
+
+    const amountMatch = sms.match(
+      /You have received ETB\s*([\d,]+(?:\.\d{1,2})?)/i
+    );
+
+    const referenceMatch = sms.match(
+      /Your transaction number is\s*([A-Z0-9]+)/i
+    );
+
+    const reference = referenceMatch
+      ? referenceMatch[1].trim()
+      : null;
+
+    if (!amountMatch || !reference) {
+      return json({
+        success: false,
+        error: "Could not extract the incoming payment amount or transaction reference",
+        diagnostics: {
+          amountFound: Boolean(amountMatch),
+          referenceFound: Boolean(referenceMatch)
+        }
+      }, 400);
+    }
+
+    const amountValue = Number(amountMatch[1].replace(/,/g, ""));
+
+    // The current database payment functions use whole ETB amounts.
+    if (!Number.isSafeInteger(amountValue) || amountValue <= 0) {
+      return json({
+        success: false,
+        error: "Invalid amount. Expected a positive whole ETB amount."
+      }, 400);
+    }
+
+    // 6. Send the SMS to the admin-specific database function.
+    // The SQL function checks device ownership, admin assignment,
+    // receiving account, and matching deposit details.
+    const rpcResponse = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/rpc/mega_power_receive_admin_payment_sms`,
       {
         method: "POST",
         headers: {
@@ -134,53 +182,73 @@ export async function onRequestGet({ request, env }) {
           "Authorization": `Bearer ${supabaseKey}`
         },
         body: JSON.stringify({
-          p_payment_method: paymentMethod,
+          p_device_id: device.id,
+          p_admin_telegram_user_id: device.telegram_user_id,
+          p_payment_method: "Telebirr",
           p_transaction_reference: reference,
-          p_amount: amount,
+          p_amount: amountValue,
           p_sms_message: sms
         })
       }
     );
 
-    const resultText = await response.text();
+    const rpcText = await rpcResponse.text();
 
-    let result;
+    let rpcResult;
 
     try {
-      result = JSON.parse(resultText);
+      rpcResult = rpcText ? JSON.parse(rpcText) : null;
     } catch {
-      throw new Error(
-        "Supabase returned an invalid response: " + resultText
-      );
+      throw new Error("Supabase returned an invalid payment-processing response");
     }
 
-    if (!response.ok) {
+    if (!rpcResponse.ok) {
       return json({
         success: false,
-        error: result.message || resultText,
-        stage: "Supabase payment SMS processing",
-        transactionReference: reference,
-        diagnostics
+        error:
+          rpcResult?.message ||
+          rpcResult?.error ||
+          "Admin-specific payment SMS processing failed",
+        stage: "Admin payment SMS processing",
+        transactionReference: reference
       }, 500);
     }
 
-    // 7. Return matching result
+    // 7. Update the device's last-seen timestamp.
+    // This is informational and does not affect payment matching.
+    try {
+      await fetch(
+        `${env.SUPABASE_URL}/rest/v1/mega_power_admin_payment_devices?id=eq.${encodeURIComponent(device.id)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": supabaseKey,
+            "Authorization": `Bearer ${supabaseKey}`,
+            "Prefer": "return=minimal"
+          },
+          body: JSON.stringify({
+            last_seen_at: new Date().toISOString()
+          })
+        }
+      );
+    } catch {
+      // A last-seen update failure must not undo payment processing.
+    }
+
     return json({
-      ...result,
-      paymentMethod,
+      success: true,
+      paymentMethod: "Telebirr",
       transactionReference: reference,
-      diagnostics
+      amount: amountValue,
+      processingResult: rpcResult
     });
 
   } catch (error) {
     return json({
       success: false,
       error: String(error),
-      stage: "Webhook processing",
-      diagnostics: {
-        smsReceived: sms,
-        contentLength: sms.length
-      }
+      stage: "Webhook processing"
     }, 500);
   }
 }

@@ -1,6 +1,13 @@
 
+// MEGA POWER - Admin-Specific Player Deposit API
+// Routes deposits to the receiving account of the game's owner.
+// Supports SMS matching for Telebirr, Dashen and Abyssinia.
+// CBE deposits remain pending for separate receipt verification.
+
 async function verifyTelegram(initData, botToken) {
-  if (!botToken) throw new Error("Telegram bot token is not configured");
+  if (!botToken) {
+    throw new Error("Telegram bot token is not configured");
+  }
 
   const params = new URLSearchParams(initData);
   const hash = params.get("hash");
@@ -60,7 +67,8 @@ async function verifyTelegram(initData, botToken) {
   let difference = 0;
 
   for (let i = 0; i < 64; i++) {
-    difference |= calculatedHash.charCodeAt(i) ^
+    difference |=
+      calculatedHash.charCodeAt(i) ^
       hash.toLowerCase().charCodeAt(i);
   }
 
@@ -83,11 +91,55 @@ async function verifyTelegram(initData, botToken) {
   return user;
 }
 
+function jsonResponse(data, status = 200) {
+  return Response.json(data, {
+    status,
+    headers: {
+      "Cache-Control": "no-store"
+    }
+  });
+}
+
+async function supabaseFetch(env, path, options = {}) {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+
+  const response = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/${path}`,
+    {
+      ...options,
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+        ...options.headers
+      }
+    }
+  );
+
+  const responseText = await response.text();
+
+  if (!response.ok) {
+    throw new Error(
+      `Supabase request failed (${response.status}): ${responseText}`
+    );
+  }
+
+  if (!responseText) return null;
+
+  try {
+    return JSON.parse(responseText);
+  } catch {
+    return responseText;
+  }
+}
+
 export async function onRequestPost({ request, env }) {
   try {
-    const key = env.SUPABASE_SERVICE_ROLE_KEY;
-
-    if (!env.SUPABASE_URL || !key || !env.TELEGRAM_BOT_TOKEN) {
+    if (
+      !env.SUPABASE_URL ||
+      !env.SUPABASE_SERVICE_ROLE_KEY ||
+      !env.TELEGRAM_BOT_TOKEN
+    ) {
       throw new Error("Server configuration is missing");
     }
 
@@ -95,41 +147,74 @@ export async function onRequestPost({ request, env }) {
 
     const initData = body?.initData;
     const amount = Number(body?.amount);
-    const paymentMethod = body?.paymentMethod;
+    const paymentMethod = String(body?.paymentMethod || "").trim();
 
-    const transactionReference =
-      String(body?.transactionReference || "").trim();
+    const transactionReference = String(
+      body?.transactionReference || ""
+    ).trim();
+
+    const url = new URL(request.url);
+
+    const gameId = String(
+      body?.gameId ||
+      body?.game_id ||
+      url.searchParams.get("game_id") ||
+      ""
+    ).trim();
 
     if (!initData) {
-      return Response.json(
-        { success: false, error: "Telegram authentication is required" },
-        { status: 401 }
-      );
+      return jsonResponse({
+        success: false,
+        error: "Telegram authentication is required"
+      }, 401);
     }
 
-    if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) {
-      return Response.json(
-        { success: false, error: "Enter a valid deposit amount" },
-        { status: 400 }
-      );
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+        .test(gameId)
+    ) {
+      return jsonResponse({
+        success: false,
+        error: "A valid game ID is required."
+      }, 400);
     }
 
-    if (!["Telebirr", "CBE"].includes(paymentMethod)) {
-      return Response.json(
-        { success: false, error: "Choose Telebirr or CBE" },
-        { status: 400 }
-      );
+    if (
+      !Number.isSafeInteger(amount) ||
+      amount < 1 ||
+      amount > 1000000
+    ) {
+      return jsonResponse({
+        success: false,
+        error: "Enter a valid deposit amount."
+      }, 400);
+    }
+
+    const supportedMethods = [
+      "Telebirr",
+      "CBE",
+      "Dashen",
+      "Abyssinia"
+    ];
+
+    if (!supportedMethods.includes(paymentMethod)) {
+      return jsonResponse({
+        success: false,
+        error: "Choose a supported payment method."
+      }, 400);
     }
 
     if (
       transactionReference.length < 4 ||
       transactionReference.length > 120
     ) {
-      return Response.json(
-        { success: false, error: "Enter a valid transaction reference" },
-        { status: 400 }
-      );
+      return jsonResponse({
+        success: false,
+        error: "Enter a valid transaction reference."
+      }, 400);
     }
+
+    // STEP 1: Verify Telegram player identity.
 
     const user = await verifyTelegram(
       initData,
@@ -138,27 +223,65 @@ export async function onRequestPost({ request, env }) {
 
     const telegramUserId = user.id;
 
-    const fullName = [
-      user.first_name,
-      user.last_name
-    ].filter(Boolean).join(" ") || user.username || "Telegram User";
+    // STEP 2: Retrieve the selected game.
+    // Never trust an admin ID supplied by the player.
 
-    const gameId = "cd20422e-5b57-40ab-a318-1c8738b3d76d";
+    const games = await supabaseFetch(
+      env,
+      `games?id=eq.${encodeURIComponent(gameId)}&select=id,admin_telegram_user_id,status&limit=1`
+    );
 
-    const headers = {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-      Prefer: "resolution=ignore-duplicates,return=minimal"
-    };
+    const game = games?.[0];
 
-    // STEP 1: Create wallet if it does not exist
+    if (!game) {
+      return jsonResponse({
+        success: false,
+        error: "Game not found."
+      }, 404);
+    }
 
-    const walletResponse = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/wallets?on_conflict=telegram_user_id`,
+    if (!game.admin_telegram_user_id) {
+      return jsonResponse({
+        success: false,
+        error: "This game has no assigned administrator yet."
+      }, 409);
+    }
+
+    if (game.status !== "open") {
+      return jsonResponse({
+        success: false,
+        error: "This game is not accepting deposits."
+      }, 409);
+    }
+
+    const adminTelegramUserId = game.admin_telegram_user_id;
+
+    // STEP 3: Find the receiving account belonging to this game's admin.
+
+    const accounts = await supabaseFetch(
+      env,
+      `mega_power_admin_payment_accounts?telegram_user_id=eq.${encodeURIComponent(adminTelegramUserId)}&payment_method=eq.${encodeURIComponent(paymentMethod)}&is_active=eq.true&select=id,account_holder_name,account_identifier,account_label&limit=1`
+    );
+
+    const paymentAccount = accounts?.[0];
+
+    if (!paymentAccount) {
+      return jsonResponse({
+        success: false,
+        error: `This game's administrator has not configured an active ${paymentMethod} account.`
+      }, 409);
+    }
+
+    // STEP 4: Create the player's shared wallet if necessary.
+
+    await supabaseFetch(
+      env,
+      "wallets?on_conflict=telegram_user_id",
       {
         method: "POST",
-        headers,
+        headers: {
+          Prefer: "resolution=ignore-duplicates,return=minimal"
+        },
         body: JSON.stringify({
           telegram_user_id: telegramUserId,
           currency: "ETB"
@@ -166,43 +289,21 @@ export async function onRequestPost({ request, env }) {
       }
     );
 
-    if (!walletResponse.ok) {
-      const error = await walletResponse.text();
-      throw new Error("Wallet creation failed: " + error);
-    }
+    // STEP 5: Save the deposit with its game, admin and account links.
 
-    // STEP 2: Create participant if not already registered
-
-    const participantResponse = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/participants?on_conflict=game_id,telegram_user_id`,
-      {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          game_id: gameId,
-          telegram_user_id: telegramUserId,
-          full_name: fullName
-        })
-      }
-    );
-
-    if (!participantResponse.ok) {
-      const error = await participantResponse.text();
-      throw new Error("Participant creation failed: " + error);
-    }
-
-    // STEP 3: Save pending deposit
-
-    const depositResponse = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/deposits`,
+    const deposits = await supabaseFetch(
+      env,
+      "deposits",
       {
         method: "POST",
         headers: {
-          ...headers,
           Prefer: "return=representation"
         },
         body: JSON.stringify({
           telegram_user_id: telegramUserId,
+          game_id: gameId,
+          admin_telegram_user_id: adminTelegramUserId,
+          payment_account_id: paymentAccount.id,
           amount,
           payment_method: paymentMethod,
           transaction_reference: transactionReference,
@@ -211,87 +312,87 @@ export async function onRequestPost({ request, env }) {
       }
     );
 
-    if (!depositResponse.ok) {
-      const error = await depositResponse.text();
-
-      if (
-        depositResponse.status === 409 ||
-        /duplicate|unique/i.test(error)
-      ) {
-        return Response.json(
-          {
-            success: false,
-            error: "This transaction reference has already been submitted."
-          },
-          { status: 409 }
-        );
-      }
-
-      throw new Error("Could not save deposit: " + error);
-    }
-
-    const deposits = await depositResponse.json();
     const deposit = deposits?.[0];
 
     if (!deposit?.id) {
-      throw new Error("Deposit saved but its ID could not be retrieved.");
+      throw new Error(
+        "Deposit was saved but its ID could not be retrieved."
+      );
     }
 
-    // STEP 4: Match deposit with saved SMS
+    // STEP 6: Match against an SMS already received.
+    // CBE remains excluded until its separate receipt verification
+    // process is enabled.
 
-    const matchResponse = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/rpc/match_deposit_with_saved_payment`,
-      {
-        method: "POST",
-        headers: {
-          apikey: key,
-          Authorization: `Bearer ${key}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          p_deposit_id: deposit.id
-        })
+    let matching = null;
+    let matchingSuccess = false;
+
+    if (["Telebirr", "Dashen", "Abyssinia"].includes(paymentMethod)) {
+      try {
+        matching = await supabaseFetch(
+          env,
+          "rpc/mega_power_match_admin_payment_deposit",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              p_deposit_id: deposit.id
+            })
+          }
+        );
+
+        matchingSuccess =
+          matching?.matched === true ||
+          matching?.status === "verified";
+
+      } catch (error) {
+        console.error(
+          "Admin-specific deposit matching failed:",
+          error.message
+        );
       }
-    );
-
-    if (!matchResponse.ok) {
-      const error = await matchResponse.text();
-
-      console.error("Deposit matching failed:", error);
-
-      return Response.json({
-        success: true,
-        depositId: deposit.id,
-        status: "pending",
-        walletCreationSuccess: true,
-        participantCreationSuccess: true,
-        matchingSuccess: false,
-        message: "Deposit saved. Waiting for payment verification."
-      });
     }
 
-    const matchResult = await matchResponse.json();
+    // STEP 7: Return the result and only this admin's selected
+    // receiving account details.
 
-    return Response.json({
+    return jsonResponse({
       success: true,
       depositId: deposit.id,
-      status: matchResult?.status || "pending",
+      gameId,
+      paymentMethod,
+      status: matchingSuccess ? "verified" : "pending",
       walletCreationSuccess: true,
-      participantCreationSuccess: true,
-      matchingSuccess: matchResult?.matched === true,
-      matching: matchResult,
-      message: matchResult?.message || "Deposit submitted successfully."
+      matchingSuccess,
+      matching,
+      paymentAccount: {
+        accountHolderName: paymentAccount.account_holder_name,
+        accountIdentifier: paymentAccount.account_identifier,
+        accountLabel: paymentAccount.account_label
+      },
+      message: matchingSuccess
+        ? "Payment verified and wallet credited."
+        : paymentMethod === "CBE"
+          ? "Deposit saved. CBE receipt verification is handled separately."
+          : "Deposit saved. Waiting for payment verification."
     });
 
   } catch (error) {
-    console.error("Deposit error:", error);
+    console.error("MEGA POWER deposit error:", error);
 
-    return Response.json(
-      {
+    const message = String(error.message || "");
+
+    if (
+      /duplicate key|unique constraint|already exists/i.test(message)
+    ) {
+      return jsonResponse({
         success: false,
-        error: error.message || "Server error"
-      },
-      { status: 400 }
-    );
+        error: "This transaction reference has already been submitted."
+      }, 409);
+    }
+
+    return jsonResponse({
+      success: false,
+      error: message || "Server error"
+    }, 400);
   }
 }

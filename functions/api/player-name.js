@@ -1,9 +1,10 @@
 
 // MEGA POWER - Dynamic Player Display Name Update API
+// Uses the dedicated MEGA POWER Telegram bot token.
 
 async function verifyTelegram(initData, botToken) {
   if (!botToken) {
-    throw new Error("Telegram bot token is not configured.");
+    throw new Error("MEGA_POWER_ADMIN_BOT_TOKEN is not configured.");
   }
 
   const params = new URLSearchParams(initData);
@@ -81,7 +82,7 @@ async function verifyTelegram(initData, botToken) {
     throw new Error("Invalid Telegram user data.");
   }
 
-  if (!Number.isSafeInteger(user?.id)) {
+  if (!Number.isSafeInteger(user?.id) || user.id <= 0) {
     throw new Error("Telegram user not found.");
   }
 
@@ -139,13 +140,13 @@ export async function onRequestPost({ request, env }) {
     const supabaseUrl = env.SUPABASE_URL;
     const supabaseKey = env.SUPABASE_SERVICE_ROLE_KEY;
 
-    if (!supabaseUrl || !supabaseKey || !env.TELEGRAM_BOT_TOKEN) {
+    if (!supabaseUrl || !supabaseKey || !env.MEGA_POWER_ADMIN_BOT_TOKEN) {
       throw new Error("Server configuration is missing.");
     }
 
     const user = await verifyTelegram(
       initData,
-      env.TELEGRAM_BOT_TOKEN
+      env.MEGA_POWER_ADMIN_BOT_TOKEN
     );
 
     const response = await fetch(

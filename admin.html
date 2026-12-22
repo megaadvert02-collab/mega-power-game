@@ -324,7 +324,7 @@ async function api(url, options = {}) {
   return data;
 }
 
-// Authenticate the current Telegram user before opening the dashboard.
+// MEGA POWER - Admin Panel Authentication and Session Recovery.
 async function initialize() {
   try {
     if (!getTelegramInitData()) {
@@ -336,17 +336,25 @@ async function initialize() {
     let verified;
 
     try {
-      // Existing session is accepted only after current Telegram identity
-      // has also been verified by the backend.
+      // Check the existing session first.
       verified = await api("/api/admin/me");
 
     } catch (error) {
-      // Only create a new session when the existing session is missing,
-      // expired or invalid.
-      if (error.status !== 401) {
+      const sessionMismatch =
+        error.status === 403 &&
+        error.message.includes(
+          "Telegram account does not match this admin session"
+        );
+
+      const sessionInvalid = error.status === 401;
+
+      // Recover only from an invalid, expired or mismatched session.
+      // Other 403 errors, including suspended access, remain blocked.
+      if (!sessionInvalid && !sessionMismatch) {
         throw error;
       }
 
+      // Create a new session using the currently verified Telegram identity.
       await api("/api/admin/login", {
         method: "POST",
         body: JSON.stringify({
@@ -369,7 +377,6 @@ async function initialize() {
 
     const roles = currentAdmin.roles || [];
     const permissions = currentAdmin.permissions || [];
-
     const isOwner = currentAdmin.is_platform_owner === true;
 
     canManageAdmins = isOwner || permissions.some(
@@ -410,6 +417,7 @@ async function initialize() {
   }
 }
 
+// Load administrator records.
 async function loadAdmins() {
   if (!canManageAdmins) return;
 
@@ -459,15 +467,19 @@ async function loadAdmins() {
         if (admin.status === "active") {
           actions.appendChild(
             createActionButton(
-              "Suspend", "warning",
-              admin.telegram_user_id, "suspend"
+              "Suspend",
+              "warning",
+              admin.telegram_user_id,
+              "suspend"
             )
           );
         } else if (admin.status === "suspended") {
           actions.appendChild(
             createActionButton(
-              "Restore", "success",
-              admin.telegram_user_id, "restore"
+              "Restore",
+              "success",
+              admin.telegram_user_id,
+              "restore"
             )
           );
         }
@@ -475,8 +487,10 @@ async function loadAdmins() {
         if (admin.status !== "revoked") {
           actions.appendChild(
             createActionButton(
-              "Revoke", "danger",
-              admin.telegram_user_id, "revoke"
+              "Revoke",
+              "danger",
+              admin.telegram_user_id,
+              "revoke"
             )
           );
         }
@@ -494,6 +508,7 @@ async function loadAdmins() {
   }
 }
 
+// Create administrator action buttons.
 function createActionButton(label, style, telegramId, action) {
   const button = document.createElement("button");
   button.textContent = label;
@@ -504,6 +519,7 @@ function createActionButton(label, style, telegramId, action) {
   return button;
 }
 
+// Suspend, restore or revoke an administrator.
 async function changeAdminStatus(telegramId, action) {
   const confirmed = confirm(
     `Are you sure you want to ${action} administrator ${telegramId}?`
@@ -528,6 +544,7 @@ async function changeAdminStatus(telegramId, action) {
   }
 }
 
+// Add a new administrator.
 document.getElementById("addAdminForm").addEventListener(
   "submit",
   async event => {
@@ -555,6 +572,7 @@ document.getElementById("addAdminForm").addEventListener(
   }
 );
 
+// Logout.
 async function logout() {
   try {
     await api("/api/admin/logout", {
@@ -581,6 +599,7 @@ async function logout() {
   }
 }
 
+// Start Admin Panel.
 initialize();
 </script>
 

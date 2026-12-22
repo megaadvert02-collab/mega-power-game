@@ -1,78 +1,100 @@
+megaadvert02-collab
+mega-power-game
+Repository navigation
+Code
+Issues
+Pull requests
+Agents
+Actions
+Projects
+Wiki
+Security and quality
+Insights
+Settings
+mega-power-game/functions/api/admin
+/
+game-details.js
+in
+main
 
-// MEGA POWER - Secure Admin Game Details API
-// File: functions/api/admin/game-details.js
+Edit
 
-import {
-  authenticateAdminRequest,
-  supabaseRequest
-} from "./_auth.js";
+Preview
+Indent mode
 
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "Content-Type": "application/json",
-      "Cache-Control": "no-store"
-    }
-  });
-}
+Spaces
+Indent size
 
-async function authenticateGameDetailsAdmin(request, env) {
-  const admin = await authenticateAdminRequest(request, env);
+2
+Line wrap mode
 
-  const canManageGames =
-    admin.isPlatformOwner === true ||
-    admin.permissions?.some(
-      permission => permission.permission_key === "games.manage"
-    );
+No wrap
+Editing game-details.js file contents
+76
+77
+78
+79
+80
+81
+82
+83
+84
+85
+86
+87
+88
+89
+90
+91
+92
+93
+94
+95
+96
+97
+98
+99
+100
+101
+102
+103
+104
+105
+106
+107
+108
+109
+110
+111
+112
+113
+114
+115
+116
+117
+118
+119
+120
+121
+122
+123
+124
+125
+126
+127
+128
+129
+130
+131
+132
+133
+134
+135
+136
+137
+138
+139
 
-  if (!canManageGames) {
-    throw new Error("403: You do not have permission to manage games.");
-  }
-
-  return admin;
-}
-
-export async function onRequestGet({ request, env }) {
-  try {
-    const admin = await authenticateGameDetailsAdmin(request, env);
-
-    const url = new URL(request.url);
-    const gameId = url.searchParams.get("game_id");
-
-    if (!gameId) {
-      return json({
-        success: false,
-        error: "Missing game_id."
-      }, 400);
-    }
-
-    // Validate UUID format.
-    const uuidPattern =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-    if (!uuidPattern.test(gameId)) {
-      return json({
-        success: false,
-        error: "Invalid game ID."
-      }, 400);
-    }
-
-    // Platform owner can inspect any game.
-    // Ordinary administrators can inspect only their own games.
-    let gameQuery =
-      "games" +
-      "?id=eq." + encodeURIComponent(gameId);
-
-    if (!admin.isPlatformOwner) {
-      gameQuery +=
-        "&admin_telegram_user_id=eq." +
-        encodeURIComponent(admin.telegramUserId);
-    }
-
-    gameQuery +=
-      "&select=id,name,total_numbers,group_size,entry_fee,currency,reservation_policy,status,created_at" +
-      "&limit=1";
 
     const games = await supabaseRequest(env, gameQuery);
 
@@ -136,3 +158,5 @@ export async function onRequestGet({ request, env }) {
     }, status);
   }
 }
+
+Use Control + Shift + m to toggle the tab key moving focus. Alternatively, use esc then tab to move to the next interactive element on the page.

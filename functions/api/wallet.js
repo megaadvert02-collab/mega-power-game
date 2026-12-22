@@ -1,6 +1,10 @@
 
+// MEGA POWER - Player Shared Wallet Balance API
+
 async function verifyTelegram(initData, botToken) {
-  if (!botToken) throw new Error("Telegram bot token is not configured");
+  if (!botToken) {
+    throw new Error("Telegram bot token is not configured");
+  }
 
   const params = new URLSearchParams(initData);
   const hash = params.get("hash");
@@ -60,7 +64,8 @@ async function verifyTelegram(initData, botToken) {
   let difference = 0;
 
   for (let i = 0; i < 64; i++) {
-    difference |= calculatedHash.charCodeAt(i) ^
+    difference |=
+      calculatedHash.charCodeAt(i) ^
       hash.toLowerCase().charCodeAt(i);
   }
 
@@ -76,7 +81,7 @@ async function verifyTelegram(initData, botToken) {
     throw new Error("Invalid Telegram user data");
   }
 
-  if (!Number.isSafeInteger(user?.id)) {
+  if (!Number.isSafeInteger(user?.id) || user.id <= 0) {
     throw new Error("Telegram user not found");
   }
 
@@ -85,16 +90,28 @@ async function verifyTelegram(initData, botToken) {
 
 export async function onRequestPost({ request, env }) {
   try {
-    const key = env.SUPABASE_SERVICE_ROLE_KEY;
-
-    if (!env.SUPABASE_URL || !key) {
+    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
       throw new Error("Supabase configuration is missing");
     }
 
-    const body = await request.json();
-    const { initData } = body;
+    if (!env.TELEGRAM_BOT_TOKEN) {
+      throw new Error("Telegram bot token is not configured");
+    }
 
-    if (!initData) {
+    let body;
+
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json(
+        { success: false, error: "Invalid request body" },
+        { status: 400 }
+      );
+    }
+
+    const initData = body?.initData;
+
+    if (typeof initData !== "string" || !initData.trim()) {
       return Response.json(
         { success: false, error: "Telegram authentication is required" },
         { status: 401 }
@@ -106,12 +123,16 @@ export async function onRequestPost({ request, env }) {
       env.TELEGRAM_BOT_TOKEN
     );
 
+    const key = env.SUPABASE_SERVICE_ROLE_KEY;
+
     const response = await fetch(
       `${env.SUPABASE_URL}/rest/v1/wallets?select=balance,currency&telegram_user_id=eq.${user.id}&currency=eq.ETB`,
       {
+        method: "GET",
         headers: {
           apikey: key,
-          Authorization: `Bearer ${key}`
+          Authorization: `Bearer ${key}`,
+          Accept: "application/json"
         }
       }
     );
@@ -128,24 +149,40 @@ export async function onRequestPost({ request, env }) {
 
     if (!response.ok) {
       throw new Error(
-        data?.message || data?.error || "Could not retrieve wallet balance"
+        data?.message ||
+        data?.error ||
+        "Could not retrieve wallet balance"
       );
     }
 
-    return Response.json({
-      success: true,
-      balance: data.length ? Number(data[0].balance) : 0,
-      currency: "ETB"
-    }, {
-      headers: {
-        "Cache-Control": "no-store"
+    const balance = data.length
+      ? Number(data[0].balance)
+      : 0;
+
+    if (!Number.isSafeInteger(balance) || balance < 0) {
+      throw new Error("Invalid wallet balance returned by database");
+    }
+
+    return Response.json(
+      {
+        success: true,
+        balance,
+        currency: "ETB"
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store"
+        }
       }
-    });
+    );
 
   } catch (error) {
-    return Response.json({
-      success: false,
-      error: error.message || "Server error"
-    }, { status: 400 });
+    return Response.json(
+      {
+        success: false,
+        error: error.message || "Server error"
+      },
+      { status: 400 }
+    );
   }
 }

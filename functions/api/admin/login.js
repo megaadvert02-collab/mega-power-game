@@ -1,5 +1,6 @@
 
 // MEGA POWER - Secure Telegram Administrator Login
+// Distinguishes normal customers from suspended/revoked administrators.
 
 import {
   verifyTelegram,
@@ -23,7 +24,7 @@ export async function onRequestPost({ request, env }) {
   try {
     const body = await request.json();
 
-    // Always verify the Telegram identity supplied by the Mini App.
+    // Verify the Telegram Mini App identity.
     const user = await verifyTelegram(
       body.initData,
       env.MEGA_POWER_ADMIN_BOT_TOKEN
@@ -31,7 +32,7 @@ export async function onRequestPost({ request, env }) {
 
     const telegramUserId = String(user.id);
 
-    // Check Platform Owner independently of administrator assignments.
+    // Check Platform Owner independently.
     const owners = await supabaseRequest(
       env,
       "mega_power_platform_owners?select=telegram_user_id&singleton=eq.true&limit=1"
@@ -41,13 +42,34 @@ export async function onRequestPost({ request, env }) {
       owners.length > 0 &&
       String(owners[0].telegram_user_id) === telegramUserId;
 
-    // Load active administrator assignments.
-    const assignments = await supabaseRequest(
+    // Load ALL assignments so inactive administrators can be identified.
+    const allAssignments = await supabaseRequest(
       env,
-      `mega_power_admin_assignments?select=role_id,status&telegram_user_id=eq.${telegramUserId}&status=eq.active`
+      `mega_power_admin_assignments?select=role_id,status&telegram_user_id=eq.${telegramUserId}`
     );
 
-    if (!isPlatformOwner && !assignments.length) {
+    const activeAssignments = allAssignments.filter(
+      item => item.status === "active"
+    );
+
+    // An assigned administrator without any active assignment
+    // must not be treated as an ordinary customer.
+    if (
+      !isPlatformOwner &&
+      allAssignments.length > 0 &&
+      activeAssignments.length === 0
+    ) {
+      return jsonResponse(
+        {
+          success: false,
+          error: "Administrator access is suspended or revoked."
+        },
+        403
+      );
+    }
+
+    // A user with no administrator assignment is a normal customer.
+    if (!isPlatformOwner && activeAssignments.length === 0) {
       return jsonResponse(
         {
           success: false,
@@ -58,7 +80,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     const roleIds = [
-      ...new Set(assignments.map(item => item.role_id))
+      ...new Set(activeAssignments.map(item => item.role_id))
     ];
 
     let roles = [];
@@ -70,8 +92,11 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
-    // Give the Platform Owner a clear identity even without an assignment.
-    if (isPlatformOwner && !roles.some(role => role.role_key === "super_admin")) {
+    // Give the Platform Owner a clear identity.
+    if (
+      isPlatformOwner &&
+      !roles.some(role => role.role_key === "super_admin")
+    ) {
       roles.unshift({
         id: null,
         role_key: "super_admin",
@@ -79,7 +104,7 @@ export async function onRequestPost({ request, env }) {
       });
     }
 
-    // Create a new secure session for this verified Telegram account.
+    // Create a secure administrator session.
     const { token, tokenHash } = await createAdminSessionToken(env);
 
     const expiresAt = new Date(

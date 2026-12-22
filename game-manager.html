@@ -125,17 +125,9 @@ button:disabled {
   color: white;
 }
 
-.copy-link {
-  background: #7257d9;
-}
-
-.open-game {
-  background: #167c68;
-}
-
-.share-game {
-  background: #2188d8;
-}
+.copy-link { background: #7257d9; }
+.open-game { background: #167c68; }
+.share-game { background: #2188d8; }
 
 .game-actions {
   display: flex;
@@ -329,6 +321,7 @@ button:disabled {
 </div>
 
 <script>
+// MEGA_POWER: Telegram Mini App initialization.
 const tg = window.Telegram?.WebApp;
 
 if (tg) {
@@ -337,6 +330,10 @@ if (tg) {
 }
 
 const API = "/api/admin/games";
+
+// MEGA_POWER: Telegram Mini App customer link configuration.
+const TELEGRAM_BOT_USERNAME = "SammySecretadminbot";
+const TELEGRAM_MINI_APP_SHORT_NAME = "Megapower";
 
 let currentAdmin = null;
 let canManageGames = false;
@@ -349,7 +346,6 @@ function showMessage(message, type = "success") {
   const box = document.getElementById("message");
   box.textContent = message;
   box.className = "message " + type;
-
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -413,17 +409,33 @@ function escapeHTML(value) {
   })[char]);
 }
 
-// Build the customer-facing game URL.
+// MEGA_POWER: Generate a Telegram Mini App deep link for a specific game.
+// Telegram passes game_<UUID> to index.html as start_param.
 function customerGameUrl(gameId) {
-  return `${window.location.origin}/?game_id=${encodeURIComponent(gameId)}`;
+  if (!gameId) {
+    throw new Error("Game ID is missing. Cannot create customer link.");
+  }
+
+  const startParam = "game_" + String(gameId);
+
+  return (
+    "https://t.me/" +
+    TELEGRAM_BOT_USERNAME +
+    "/" +
+    TELEGRAM_MINI_APP_SHORT_NAME +
+    "?startapp=" +
+    encodeURIComponent(startParam)
+  );
 }
 
-// Copy a customer's game link.
+// MEGA_POWER: Copy the Telegram customer game link.
 async function copyCustomerLink(gameId) {
-  const url = customerGameUrl(gameId);
+  let url;
 
   try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
+    url = customerGameUrl(gameId);
+
+    if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(url);
     } else {
       const temporaryInput = document.createElement("textarea");
@@ -441,43 +453,58 @@ async function copyCustomerLink(gameId) {
       }
     }
 
-    showMessage("Customer game link copied successfully: " + url);
+    showMessage("Telegram customer game link copied successfully: " + url);
+
   } catch (error) {
     showMessage(
-      "Automatic copying failed. Copy this customer link manually: " + url,
+      "Could not copy automatically. Customer link: " +
+      (url || "") +
+      " Error: " + error.message,
       "error"
     );
   }
 }
 
-// Open the customer game in the current Mini App.
+// MEGA_POWER: Open the customer game through its Telegram Mini App link.
 function openCustomerGame(gameId) {
-  const url = customerGameUrl(gameId);
+  try {
+    const url = customerGameUrl(gameId);
 
-  // Same-window navigation keeps the customer game inside
-  // the current Telegram Mini App session.
-  window.location.href = url;
-}
+    if (tg && typeof tg.openTelegramLink === "function") {
+      tg.openTelegramLink(url);
+    } else {
+      window.location.href = url;
+    }
 
-// Open Telegram's share dialog with the customer game link.
-function shareCustomerGame(gameId) {
-  const url = customerGameUrl(gameId);
-  const message = "Join my MEGA POWER game!";
-
-  const shareUrl =
-    "https://t.me/share/url?url=" +
-    encodeURIComponent(url) +
-    "&text=" +
-    encodeURIComponent(message);
-
-  if (tg && typeof tg.openTelegramLink === "function") {
-    tg.openTelegramLink(shareUrl);
-  } else {
-    window.open(shareUrl, "_blank", "noopener");
+  } catch (error) {
+    showMessage(error.message, "error");
   }
 }
 
-// Verify Telegram identity and the administrator's game permissions.
+// MEGA_POWER: Share the Telegram customer game link.
+function shareCustomerGame(gameId) {
+  try {
+    const url = customerGameUrl(gameId);
+    const message = "Join my MEGA POWER game!";
+
+    const shareUrl =
+      "https://t.me/share/url?url=" +
+      encodeURIComponent(url) +
+      "&text=" +
+      encodeURIComponent(message);
+
+    if (tg && typeof tg.openTelegramLink === "function") {
+      tg.openTelegramLink(shareUrl);
+    } else {
+      window.open(shareUrl, "_blank", "noopener");
+    }
+
+  } catch (error) {
+    showMessage(error.message, "error");
+  }
+}
+
+// Verify Telegram identity and administrator permissions.
 async function initialize() {
   try {
     if (!getTelegramInitData()) {
@@ -496,7 +523,6 @@ async function initialize() {
         throw error;
       }
 
-      // Create a session for the currently verified Telegram user.
       await apiRequest("/api/admin/login", {
         method: "POST",
         body: JSON.stringify({
@@ -540,7 +566,7 @@ async function initialize() {
   }
 }
 
-// Create a game.
+// MEGA_POWER: Create a game.
 document.getElementById("createForm").addEventListener("submit", async event => {
   event.preventDefault();
 
@@ -585,7 +611,7 @@ document.getElementById("createForm").addEventListener("submit", async event => 
   }
 });
 
-// Start a game and apply the server-side trial or commission rules.
+// MEGA_POWER: Start a game using server-side trial or commission rules.
 async function startGame(gameId, button) {
   if (!canManageGames) {
     showMessage("You do not have permission to start games.", "error");
@@ -622,13 +648,13 @@ async function startGame(gameId, button) {
   }
 }
 
-// Open the selected game's management page.
+// MEGA_POWER: Open the selected game's management page.
 function manageGame(gameId) {
   window.location.href =
     "/game-details.html?game_id=" + encodeURIComponent(gameId);
 }
 
-// Load only games returned by the authenticated backend.
+// MEGA_POWER: Load games returned by the authenticated backend.
 async function loadGames() {
   if (!canManageGames) return;
 
@@ -673,7 +699,7 @@ async function loadGames() {
           </div>
 
           <div class="customer-link-box">
-            <div class="customer-link-title">CUSTOMER GAME LINK</div>
+            <div class="customer-link-title">TELEGRAM CUSTOMER GAME LINK</div>
             <span class="customer-link">${escapeHTML(customerUrl)}</span>
           </div>
 
@@ -710,35 +736,30 @@ async function loadGames() {
       `;
     }).join("");
 
-    // Existing Start Game action.
     container.querySelectorAll("[data-game-id]").forEach(button => {
       button.addEventListener("click", () => {
         startGame(button.dataset.gameId, button);
       });
     });
 
-    // Existing Manage Game action.
     container.querySelectorAll("[data-manage-game]").forEach(button => {
       button.addEventListener("click", () => {
         manageGame(button.dataset.manageGame);
       });
     });
 
-    // New Copy Customer Link action.
     container.querySelectorAll("[data-copy-game-link]").forEach(button => {
       button.addEventListener("click", () => {
         copyCustomerLink(button.dataset.copyGameLink);
       });
     });
 
-    // New Open Customer Game action.
     container.querySelectorAll("[data-open-customer-game]").forEach(button => {
       button.addEventListener("click", () => {
         openCustomerGame(button.dataset.openCustomerGame);
       });
     });
 
-    // New Share on Telegram action.
     container.querySelectorAll("[data-share-customer-game]").forEach(button => {
       button.addEventListener("click", () => {
         shareCustomerGame(button.dataset.shareCustomerGame);

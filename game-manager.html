@@ -125,6 +125,18 @@ button:disabled {
   color: white;
 }
 
+.copy-link {
+  background: #7257d9;
+}
+
+.open-game {
+  background: #167c68;
+}
+
+.share-game {
+  background: #2188d8;
+}
+
 .game-actions {
   display: flex;
   gap: 10px;
@@ -167,6 +179,30 @@ button:disabled {
 .status.open { background: #164b3b; color: #8ff0c6; }
 .status.draft { background: #4b3b18; color: #ffd77c; }
 
+.customer-link-box {
+  margin-top: 14px;
+  padding: 12px;
+  background: #101a2b;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.customer-link-title {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 7px;
+}
+
+.customer-link {
+  display: block;
+  color: #8fc1ff;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  user-select: text;
+}
+
 .message {
   display: none;
   padding: 12px;
@@ -192,6 +228,7 @@ button:disabled {
   body { padding: 13px; }
   .grid { grid-template-columns: 1fr; gap: 0; }
   header { align-items: flex-start; }
+  .game-actions button { flex: 1 1 140px; }
 }
 </style>
 </head>
@@ -376,6 +413,70 @@ function escapeHTML(value) {
   })[char]);
 }
 
+// Build the customer-facing game URL.
+function customerGameUrl(gameId) {
+  return `${window.location.origin}/?game_id=${encodeURIComponent(gameId)}`;
+}
+
+// Copy a customer's game link.
+async function copyCustomerLink(gameId) {
+  const url = customerGameUrl(gameId);
+
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(url);
+    } else {
+      const temporaryInput = document.createElement("textarea");
+      temporaryInput.value = url;
+      temporaryInput.style.position = "fixed";
+      temporaryInput.style.opacity = "0";
+      document.body.appendChild(temporaryInput);
+      temporaryInput.select();
+
+      const copied = document.execCommand("copy");
+      temporaryInput.remove();
+
+      if (!copied) {
+        throw new Error("Clipboard copy was not available.");
+      }
+    }
+
+    showMessage("Customer game link copied successfully: " + url);
+  } catch (error) {
+    showMessage(
+      "Automatic copying failed. Copy this customer link manually: " + url,
+      "error"
+    );
+  }
+}
+
+// Open the customer game in the current Mini App.
+function openCustomerGame(gameId) {
+  const url = customerGameUrl(gameId);
+
+  // Same-window navigation keeps the customer game inside
+  // the current Telegram Mini App session.
+  window.location.href = url;
+}
+
+// Open Telegram's share dialog with the customer game link.
+function shareCustomerGame(gameId) {
+  const url = customerGameUrl(gameId);
+  const message = "Join my MEGA POWER game!";
+
+  const shareUrl =
+    "https://t.me/share/url?url=" +
+    encodeURIComponent(url) +
+    "&text=" +
+    encodeURIComponent(message);
+
+  if (tg && typeof tg.openTelegramLink === "function") {
+    tg.openTelegramLink(shareUrl);
+  } else {
+    window.open(shareUrl, "_blank", "noopener");
+  }
+}
+
 // Verify Telegram identity and the administrator's game permissions.
 async function initialize() {
   try {
@@ -553,6 +654,8 @@ async function loadGames() {
     container.innerHTML = games.map(game => {
       const status = String(game.status || "unknown").toLowerCase();
       const canStart = status === "draft";
+      const gameId = escapeHTML(game.id);
+      const customerUrl = customerGameUrl(game.id);
 
       return `
         <div class="game">
@@ -562,37 +665,83 @@ async function loadGames() {
           </div>
 
           <div class="meta">
-            Game ID: ${escapeHTML(game.id)}<br>
+            Game ID: ${gameId}<br>
             Slots: ${escapeHTML(game.total_numbers)}<br>
             Group size: ${escapeHTML(game.group_size)}<br>
             Entry fee: ${escapeHTML(game.entry_fee)} ETB<br>
             Created: ${escapeHTML(game.created_at ? new Date(game.created_at).toLocaleString() : "Unknown")}
           </div>
 
+          <div class="customer-link-box">
+            <div class="customer-link-title">CUSTOMER GAME LINK</div>
+            <span class="customer-link">${escapeHTML(customerUrl)}</span>
+          </div>
+
           <div class="game-actions">
             <button
               class="manage"
-              data-manage-game="${escapeHTML(game.id)}">
+              data-manage-game="${gameId}">
               Manage Game
             </button>
 
+            <button
+              class="copy-link"
+              data-copy-game-link="${gameId}">
+              Copy Customer Link
+            </button>
+
+            <button
+              class="open-game"
+              data-open-customer-game="${gameId}">
+              Open Customer Game
+            </button>
+
+            <button
+              class="share-game"
+              data-share-customer-game="${gameId}">
+              Share on Telegram
+            </button>
+
             ${canStart
-              ? `<button class="start" data-game-id="${escapeHTML(game.id)}">Start Game</button>`
+              ? `<button class="start" data-game-id="${gameId}">Start Game</button>`
               : ""}
           </div>
         </div>
       `;
     }).join("");
 
+    // Existing Start Game action.
     container.querySelectorAll("[data-game-id]").forEach(button => {
       button.addEventListener("click", () => {
         startGame(button.dataset.gameId, button);
       });
     });
 
+    // Existing Manage Game action.
     container.querySelectorAll("[data-manage-game]").forEach(button => {
       button.addEventListener("click", () => {
         manageGame(button.dataset.manageGame);
+      });
+    });
+
+    // New Copy Customer Link action.
+    container.querySelectorAll("[data-copy-game-link]").forEach(button => {
+      button.addEventListener("click", () => {
+        copyCustomerLink(button.dataset.copyGameLink);
+      });
+    });
+
+    // New Open Customer Game action.
+    container.querySelectorAll("[data-open-customer-game]").forEach(button => {
+      button.addEventListener("click", () => {
+        openCustomerGame(button.dataset.openCustomerGame);
+      });
+    });
+
+    // New Share on Telegram action.
+    container.querySelectorAll("[data-share-customer-game]").forEach(button => {
+      button.addEventListener("click", () => {
+        shareCustomerGame(button.dataset.shareCustomerGame);
       });
     });
 

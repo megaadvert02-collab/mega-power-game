@@ -1,11 +1,28 @@
 
-// MEGA POWER - Dynamic Game Numbers, Settings and Admin Payment Accounts
+// MEGA POWER - Secure Game Numbers, Settings and Admin Payment Accounts API
 
 function jsonError(message, status = 400) {
   return Response.json(
     { success: false, error: message },
-    { status, headers: { "Cache-Control": "no-store" } }
+    {
+      status,
+      headers: { "Cache-Control": "no-store" }
+    }
   );
+}
+
+async function readSupabaseResponse(response, fallbackMessage) {
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(
+      data?.message ||
+      data?.details ||
+      fallbackMessage
+    );
+  }
+
+  return data;
 }
 
 export async function onRequestGet({ request, env }) {
@@ -33,19 +50,22 @@ export async function onRequestGet({ request, env }) {
       Authorization: `Bearer ${serviceKey}`
     };
 
-    // 1. Load the selected game and its settings.
+    // 1. Load the selected game and its administrator identity.
+    const gameParams = new URLSearchParams({
+      select: "id,name,total_numbers,group_size,entry_fee,status,admin_telegram_user_id",
+      id: `eq.${gameId}`,
+      limit: "1"
+    });
+
     const gameResponse = await fetch(
-      `${supabaseUrl}/rest/v1/games?select=id,name,total_numbers,group_size,entry_fee,status,admin_telegram_user_id&id=eq.${gameId}&limit=1`,
+      `${supabaseUrl}/rest/v1/games?${gameParams}`,
       { headers }
     );
 
-    const games = await gameResponse.json();
-
-    if (!gameResponse.ok) {
-      throw new Error(
-        games?.message || "Could not load game details."
-      );
-    }
+    const games = await readSupabaseResponse(
+      gameResponse,
+      "Could not load game details."
+    );
 
     if (!Array.isArray(games) || games.length === 0) {
       return jsonError("Game not found.", 404);
@@ -54,20 +74,27 @@ export async function onRequestGet({ request, env }) {
     const game = games[0];
 
     // 2. Load this game's number slots.
+    const slotParams = new URLSearchParams({
+      select: "number,status,participant_id",
+      game_id: `eq.${game.id}`,
+      order: "number.asc"
+    });
+
     const slotsResponse = await fetch(
-      `${supabaseUrl}/rest/v1/number_slots?select=number,status,participant_id&game_id=eq.${gameId}&order=number.asc`,
+      `${supabaseUrl}/rest/v1/number_slots?${slotParams}`,
       { headers }
     );
 
-    const slots = await slotsResponse.json();
+    const slots = await readSupabaseResponse(
+      slotsResponse,
+      "Could not load number statuses."
+    );
 
-    if (!slotsResponse.ok) {
-      throw new Error(
-        slots?.message || "Could not load number statuses."
-      );
+    if (!Array.isArray(slots)) {
+      throw new Error("Invalid number-slot response.");
     }
 
-    // 3. Load the player-selected names linked to those slots.
+    // 3. Load player-selected names linked to these slots.
     const participantIds = [
       ...new Set(
         slots
@@ -79,19 +106,23 @@ export async function onRequestGet({ request, env }) {
     let participants = [];
 
     if (participantIds.length > 0) {
-      const ids = participantIds.join(",");
+      const participantParams = new URLSearchParams({
+        select: "id,full_name",
+        id: `in.(${participantIds.join(",")})`
+      });
 
       const participantsResponse = await fetch(
-        `${supabaseUrl}/rest/v1/participants?select=id,full_name&id=in.(${ids})`,
+        `${supabaseUrl}/rest/v1/participants?${participantParams}`,
         { headers }
       );
 
-      participants = await participantsResponse.json();
+      participants = await readSupabaseResponse(
+        participantsResponse,
+        "Could not load player names."
+      );
 
-      if (!participantsResponse.ok) {
-        throw new Error(
-          participants?.message || "Could not load player names."
-        );
+      if (!Array.isArray(participants)) {
+        throw new Error("Invalid participant response.");
       }
     }
 
@@ -109,25 +140,39 @@ export async function onRequestGet({ request, env }) {
         : ""
     }));
 
-    // 4. Load only this game's admin's active payment accounts.
+    // 4. Load only active receiving accounts belonging to this game's admin.
     let paymentAccounts = [];
 
-    if (game.admin_telegram_user_id) {
+    const adminTelegramId = game.admin_telegram_user_id;
+
+    if (
+      adminTelegramId !== null &&
+      adminTelegramId !== undefined &&
+      String(adminTelegramId).trim() !== ""
+    ) {
+      const accountParams = new URLSearchParams({
+        select: "payment_method,account_holder_name,account_identifier,account_label",
+        telegram_user_id: `eq.${String(adminTelegramId)}`,
+        is_active: "eq.true",
+        order: "payment_method.asc"
+      });
+
       const accountsResponse = await fetch(
-        `${supabaseUrl}/rest/v1/mega_power_admin_payment_accounts?select=payment_method,account_holder_name,account_identifier,account_label&telegram_user_id=eq.${game.admin_telegram_user_id}&is_active=eq.true&order=payment_method.asc`,
+        `${supabaseUrl}/rest/v1/mega_power_admin_payment_accounts?${accountParams}`,
         { headers }
       );
 
-      paymentAccounts = await accountsResponse.json();
+      paymentAccounts = await readSupabaseResponse(
+        accountsResponse,
+        "Could not load game payment accounts."
+      );
 
-      if (!accountsResponse.ok) {
-        throw new Error(
-          paymentAccounts?.message ||
-          "Could not load game payment accounts."
-        );
+      if (!Array.isArray(paymentAccounts)) {
+        throw new Error("Invalid payment-account response.");
       }
     }
 
+    // 5. Return the game, number board and its admin's active accounts.
     return Response.json(
       {
         success: true,

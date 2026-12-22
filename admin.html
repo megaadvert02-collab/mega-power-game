@@ -49,7 +49,6 @@
     }
 
     .muted { color: #94a3b8; font-size: 13px; }
-
     .active { color: #4ade80; }
     .suspended { color: #fbbf24; }
     .revoked { color: #f87171; }
@@ -179,7 +178,7 @@
   <div id="message"></div>
 
   <section id="loading" class="card">
-    Checking Telegram administrator identity...
+    Checking Telegram identity...
   </section>
 
   <section id="dashboard">
@@ -192,7 +191,6 @@
 
     <!-- MEGA POWER PAYMENT DEVICE MANAGEMENT -->
     <section class="card" id="paymentDevicesCard">
-
       <h2>Payment Devices</h2>
 
       <p class="muted">
@@ -202,7 +200,6 @@
 
       <form id="registerDeviceForm">
         <label for="deviceLabel">Phone / Device Name</label>
-
         <input type="text" id="deviceLabel" maxlength="60"
           minlength="2" placeholder="Example: My Telebirr Phone" required>
 
@@ -276,7 +273,6 @@
 
     <!-- MEGA POWER PAYMENT RECEIVING ACCOUNTS -->
     <section class="card" id="paymentAccountsCard">
-
       <h2>Payment Receiving Accounts</h2>
 
       <p class="muted">
@@ -286,7 +282,6 @@
       </p>
 
       <form id="paymentAccountForm">
-
         <input type="hidden" id="paymentAccountId">
 
         <label for="paymentMethod">Payment Method</label>
@@ -317,7 +312,6 @@
           onclick="cancelPaymentAccountEdit()">
           Cancel Edit
         </button>
-
       </form>
 
       <hr style="border-color:#27334d;margin:20px 0;">
@@ -426,13 +420,58 @@ let newlyCreatedDeviceSecret = "";
 let newlyCreatedDeviceUrl = "";
 let paymentAccounts = [];
 
+// -----------------------------------------------------
+// MEGA POWER ENTRY ROUTING
+// -----------------------------------------------------
+
 function getTelegramInitData() {
   return tg?.initData || "";
+}
+
+function getRequestedGameId() {
+  const startParam = tg?.initDataUnsafe?.start_param || "";
+  const urlParams = new URLSearchParams(window.location.search);
+
+  let gameId = urlParams.get("game_id") || "";
+
+  if (!gameId && startParam.startsWith("game_")) {
+    gameId = startParam.substring(5);
+  }
+
+  if (
+    gameId &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(gameId)
+  ) {
+    return "";
+  }
+
+  return gameId;
+}
+
+function openCustomerGame() {
+  const gameId = getRequestedGameId();
+
+  const destination = gameId
+    ? "/index.html?game_id=" + encodeURIComponent(gameId)
+    : "/index.html";
+
+  window.location.replace(destination);
 }
 
 function openGameManager() {
   window.location.href = "/game-manager.html";
 }
+
+function showAccessDenied(message) {
+  document.getElementById("dashboard").style.display = "none";
+  document.getElementById("loading").style.display = "block";
+  document.getElementById("loading").textContent = message;
+  showMessage(message, true);
+}
+
+// -----------------------------------------------------
+// GENERAL API HELPERS
+// -----------------------------------------------------
 
 function showMessage(message, error = false) {
   const box = document.getElementById("message");
@@ -489,38 +528,78 @@ async function api(url, options = {}) {
   return data;
 }
 
-// Initialize authenticated dashboard.
+// -----------------------------------------------------
+// IDENTITY-BASED INITIALIZATION
+// -----------------------------------------------------
+
 async function initialize() {
   try {
     if (!getTelegramInitData()) {
       throw new Error(
-        "Open this page using the MEGA POWER Admin Panel button inside Telegram."
+        "Please open MEGA POWER using its Telegram Mini App link."
       );
     }
 
     let verified;
 
+    // First check for an existing administrator session.
     try {
       verified = await api("/api/admin/me");
-    } catch (error) {
+
+    } catch (sessionError) {
+
+      const sessionInvalid = sessionError.status === 401;
+
       const sessionMismatch =
-        error.status === 403 &&
-        error.message.includes(
+        sessionError.status === 403 &&
+        sessionError.message.includes(
           "Telegram account does not match this admin session"
         );
 
-      const sessionInvalid = error.status === 401;
+      // Do not treat other authorization errors as customer access.
+      if (!sessionInvalid && !sessionMismatch) {
+        throw sessionError;
+      }
 
-      if (!sessionInvalid && !sessionMismatch) throw error;
+      // Attempt administrator login using verified Telegram identity.
+      try {
+        await api("/api/admin/login", {
+          method: "POST",
+          body: JSON.stringify({
+            initData: getTelegramInitData()
+          })
+        });
 
-      await api("/api/admin/login", {
-        method: "POST",
-        body: JSON.stringify({ initData: getTelegramInitData() })
-      });
+        verified = await api("/api/admin/me");
 
-      verified = await api("/api/admin/me");
+      } catch (loginError) {
+
+        // Normal customer: login endpoint confirms no admin assignment.
+        if (
+          loginError.status === 403 &&
+          loginError.message === "You do not have administrator access."
+        ) {
+          openCustomerGame();
+          return;
+        }
+
+        // Suspended or revoked administrator: never use customer fallback.
+        if (
+          loginError.status === 403 &&
+          loginError.message ===
+            "Administrator access is suspended or revoked."
+        ) {
+          showAccessDenied(
+            "Your administrator access is suspended or revoked. Please contact the Platform Owner."
+          );
+          return;
+        }
+
+        throw loginError;
+      }
     }
 
+    // Only a successfully verified administrator reaches this point.
     currentAdmin = verified.administrator;
 
     if (!currentAdmin) {
@@ -579,7 +658,9 @@ function formatDate(value) {
   return date.toLocaleString();
 }
 
+// -----------------------------------------------------
 // PAYMENT DEVICES
+// -----------------------------------------------------
 
 async function loadPaymentDevices() {
   const button = document.getElementById("refreshDevicesBtn");
@@ -768,7 +849,9 @@ async function revokePaymentDevice(device) {
   }
 }
 
+// -----------------------------------------------------
 // PAYMENT RECEIVING ACCOUNTS
+// -----------------------------------------------------
 
 async function loadPaymentAccounts() {
   const button = document.getElementById("refreshPaymentAccountsBtn");
@@ -846,7 +929,6 @@ async function loadPaymentAccounts() {
   }
 }
 
-// Save a new receiving account or update an existing one.
 document.getElementById("paymentAccountForm").addEventListener(
   "submit",
   async event => {
@@ -962,7 +1044,9 @@ async function togglePaymentAccount(account) {
   }
 }
 
+// -----------------------------------------------------
 // ADMINISTRATOR MANAGEMENT
+// -----------------------------------------------------
 
 async function loadAdmins() {
   if (!canManageAdmins) return;
@@ -1095,7 +1179,9 @@ document.getElementById("addAdminForm").addEventListener(
   }
 );
 
+// -----------------------------------------------------
 // REFRESH DASHBOARD
+// -----------------------------------------------------
 
 async function refreshDashboard() {
   hideMessage();
@@ -1108,7 +1194,9 @@ async function refreshDashboard() {
   }
 }
 
+// -----------------------------------------------------
 // LOGOUT
+// -----------------------------------------------------
 
 async function logout() {
   try {
@@ -1140,7 +1228,7 @@ async function logout() {
   }
 }
 
-// START ADMIN PANEL
+// START MEGA POWER IDENTITY ROUTING
 initialize();
 </script>
 

@@ -9,226 +9,294 @@
 
 <style>
 :root {
-  --bg: #0b1220;
-  --panel: #121d30;
-  --panel2: #192840;
-  --text: #f4f7fb;
-  --muted: #91a2bb;
-  --accent: #25c58a;
-  --blue: #3985ff;
-  --border: #293b55;
-  --danger: #ff6262;
+  --bg:#0b1220;
+  --panel:#121d30;
+  --panel2:#192840;
+  --text:#f4f7fb;
+  --muted:#91a2bb;
+  --accent:#25c58a;
+  --blue:#3985ff;
+  --border:#293b55;
+  --danger:#ff6262;
 }
 
-* { box-sizing: border-box; }
+* { box-sizing:border-box; }
 
 body {
-  margin: 0;
-  padding: 18px;
-  background: var(--bg);
-  color: var(--text);
-  font-family: Arial, sans-serif;
+  margin:0;
+  padding:18px;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,sans-serif;
 }
 
-.container {
-  max-width: 1000px;
-  margin: auto;
-}
+.container { max-width:1000px; margin:auto; }
 
 header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 20px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  margin-bottom:20px;
 }
 
-h1 { font-size: 23px; margin: 0; }
-h2 { font-size: 18px; margin: 0 0 15px; }
+h1 { font-size:23px; margin:0; }
+h2 { font-size:18px; margin:0 0 15px; }
 
 .subtitle {
-  color: var(--muted);
-  font-size: 13px;
-  margin-top: 6px;
+  color:var(--muted);
+  font-size:13px;
+  margin-top:6px;
 }
 
 .panel {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 13px;
-  padding: 18px;
-  margin-bottom: 17px;
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:13px;
+  padding:18px;
+  margin-bottom:17px;
 }
 
 button {
-  border: 0;
-  border-radius: 8px;
-  padding: 11px 15px;
-  color: white;
-  background: var(--blue);
-  font-weight: bold;
-  cursor: pointer;
+  border:0;
+  border-radius:8px;
+  padding:11px 15px;
+  color:white;
+  background:var(--blue);
+  font-weight:bold;
+  cursor:pointer;
 }
 
-.secondary { background: #344761; }
+button:disabled {
+  opacity:.5;
+  cursor:not-allowed;
+}
+
+.secondary { background:#344761; }
+.danger-button { background:#a83c48; }
+.success-button { background:#16835f; }
 
 .message {
-  display: none;
-  padding: 12px;
-  margin-bottom: 15px;
-  border-radius: 8px;
-  font-size: 13px;
-  line-height: 1.5;
+  display:none;
+  padding:12px;
+  margin-bottom:15px;
+  border-radius:8px;
+  font-size:13px;
+  line-height:1.5;
 }
 
-.error { display: block; background: #542626; color: #ffc0c0; }
-.success { display: block; background: #164b3b; color: #a4f5d3; }
+.error { display:block; background:#542626; color:#ffc0c0; }
+.success { display:block; background:#164b3b; color:#a4f5d3; }
 
 .stats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:12px;
 }
 
 .stat {
-  background: var(--panel2);
-  padding: 15px;
-  border-radius: 10px;
+  background:var(--panel2);
+  padding:15px;
+  border-radius:10px;
 }
 
-.stat-label {
-  color: var(--muted);
-  font-size: 12px;
-}
+.stat-label { color:var(--muted); font-size:12px; }
 
 .stat-value {
-  font-size: 23px;
-  font-weight: bold;
-  margin-top: 8px;
-  overflow-wrap: anywhere;
+  font-size:23px;
+  font-weight:bold;
+  margin-top:8px;
+  overflow-wrap:anywhere;
 }
 
 .meta {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.8;
-  overflow-wrap: anywhere;
+  color:var(--muted);
+  font-size:13px;
+  line-height:1.8;
+  overflow-wrap:anywhere;
 }
 
 .status {
-  display: inline-block;
-  padding: 5px 9px;
-  border-radius: 20px;
-  background: #344761;
-  font-size: 11px;
-  text-transform: uppercase;
+  display:inline-block;
+  padding:5px 9px;
+  border-radius:20px;
+  background:#344761;
+  font-size:11px;
+  text-transform:uppercase;
 }
 
-.status.open, .status.verified, .status.confirmed {
-  background: #164b3b;
-  color: #8ff0c6;
+.status.open,.status.verified,.status.confirmed,.status.paid {
+  background:#164b3b;
+  color:#8ff0c6;
 }
 
-.status.pending, .status.draft {
-  background: #4b3b18;
-  color: #ffd77c;
+.status.pending,.status.draft {
+  background:#4b3b18;
+  color:#ffd77c;
 }
 
 .status.reserved {
-  background: #183b65;
-  color: #a8d0ff;
+  background:#183b65;
+  color:#a8d0ff;
 }
 
 .number-board {
-  display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  gap: 7px;
+  display:grid;
+  grid-template-columns:repeat(10,minmax(0,1fr));
+  gap:7px;
 }
 
 .number {
-  min-height: 42px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  border-radius: 7px;
-  background: #164b3b;
-  color: #a4f5d3;
-  font-size: 13px;
-  font-weight: bold;
+  min-height:42px;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  border-radius:7px;
+  background:#164b3b;
+  color:#a4f5d3;
+  font-size:13px;
+  font-weight:bold;
+  border:2px solid transparent;
+  padding:4px;
+}
+
+button.number { width:100%; }
+
+.number.available { cursor:pointer; }
+.number.available:hover { border-color:#8ff0c6; }
+
+.number.selected {
+  background:#a66a16;
+  color:#fff0c2;
+  border-color:#ffd77c;
 }
 
 .number.reserved {
-  background: #183b65;
-  color: #a8d0ff;
+  background:#183b65;
+  color:#a8d0ff;
+  cursor:not-allowed;
 }
 
-.number.other {
-  background: #344761;
-  color: #d5dfed;
+.number.paid,.number.other {
+  background:#344761;
+  color:#d5dfed;
+  cursor:not-allowed;
 }
 
 .legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 15px;
-  margin-bottom: 14px;
-  font-size: 12px;
-  color: var(--muted);
+  display:flex;
+  flex-wrap:wrap;
+  gap:15px;
+  margin-bottom:14px;
+  font-size:12px;
+  color:var(--muted);
 }
 
 .legend span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  display:flex;
+  align-items:center;
+  gap:6px;
 }
 
 .dot {
-  width: 10px;
-  height: 10px;
-  display: inline-block;
-  border-radius: 3px;
+  width:10px;
+  height:10px;
+  display:inline-block;
+  border-radius:3px;
 }
 
-.available-dot { background: #25c58a; }
-.reserved-dot { background: #3985ff; }
-.other-dot { background: #52647d; }
+.available-dot { background:#25c58a; }
+.reserved-dot { background:#3985ff; }
+.selected-dot { background:#d99b32; }
+.other-dot { background:#52647d; }
 
-.table-wrap { overflow-x: auto; }
+.field { margin-bottom:14px; }
+
+label {
+  display:block;
+  color:var(--muted);
+  font-size:13px;
+  margin-bottom:7px;
+}
+
+input,select {
+  width:100%;
+  padding:12px;
+  border-radius:8px;
+  border:1px solid var(--border);
+  background:#0b1728;
+  color:white;
+  font-size:14px;
+  outline:none;
+}
+
+input:focus,select:focus { border-color:var(--blue); }
+
+.form-grid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:13px;
+}
+
+.selection-summary {
+  background:var(--panel2);
+  border:1px solid var(--border);
+  border-radius:9px;
+  padding:13px;
+  margin:14px 0;
+  line-height:1.8;
+  font-size:13px;
+}
+
+.selection-summary strong { color:#8ff0c6; }
+
+.help {
+  color:var(--muted);
+  font-size:12px;
+  line-height:1.6;
+  margin-top:8px;
+}
+
+.table-wrap { overflow-x:auto; }
 
 table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-  min-width: 600px;
+  width:100%;
+  border-collapse:collapse;
+  font-size:13px;
+  min-width:600px;
 }
 
-th, td {
-  padding: 11px 9px;
-  border-bottom: 1px solid var(--border);
-  text-align: left;
+th,td {
+  padding:11px 9px;
+  border-bottom:1px solid var(--border);
+  text-align:left;
 }
 
-th {
-  color: var(--muted);
-  font-weight: normal;
-}
+th { color:var(--muted); font-weight:normal; }
 
 .empty {
-  color: var(--muted);
-  text-align: center;
-  padding: 22px;
+  color:var(--muted);
+  text-align:center;
+  padding:22px;
 }
 
 .loading {
-  color: var(--muted);
-  text-align: center;
-  padding: 30px;
+  color:var(--muted);
+  text-align:center;
+  padding:30px;
+}
+
+.form-actions {
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
 }
 
 @media(max-width:650px) {
-  body { padding: 12px; }
-  .stats { grid-template-columns: repeat(2, 1fr); }
-  .number-board { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  body { padding:12px; }
+  .stats { grid-template-columns:repeat(2,1fr); }
+  .number-board { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .form-grid { grid-template-columns:1fr; }
 }
 </style>
 </head>
@@ -246,7 +314,9 @@ th {
 
 <div id="message" class="message"></div>
 
-<div id="loading" class="loading">Verifying administrator and loading selected game...</div>
+<div id="loading" class="loading">
+  Verifying administrator and loading selected game...
+</div>
 
 <div id="content" hidden>
 
@@ -261,23 +331,19 @@ th {
 
   <section class="panel">
     <h2>Game Overview</h2>
-
     <div class="stats">
       <div class="stat">
         <div class="stat-label">Total Slots</div>
         <div class="stat-value" id="totalSlots">0</div>
       </div>
-
       <div class="stat">
         <div class="stat-label">Available</div>
         <div class="stat-value" id="availableSlots">0</div>
       </div>
-
       <div class="stat">
         <div class="stat-label">Reserved</div>
         <div class="stat-value" id="reservedSlots">0</div>
       </div>
-
       <div class="stat">
         <div class="stat-label">Entry Fee</div>
         <div class="stat-value" id="entryFee">0 ETB</div>
@@ -296,10 +362,105 @@ th {
     <div class="legend">
       <span><i class="dot available-dot"></i> Available</span>
       <span><i class="dot reserved-dot"></i> Reserved</span>
-      <span><i class="dot other-dot"></i> Other status</span>
+      <span><i class="dot selected-dot"></i> Selected</span>
+      <span><i class="dot other-dot"></i> Paid / Other</span>
     </div>
 
     <div id="numberBoard" class="number-board"></div>
+
+    <div class="help">
+      Select available numbers to reserve them for a player.
+      Reserved and paid numbers cannot be selected.
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Administrator Reservation</h2>
+
+    <div class="form-grid">
+      <div class="field">
+        <label for="playerTelegramId">Player Telegram ID</label>
+        <input
+          id="playerTelegramId"
+          type="number"
+          min="1"
+          step="1"
+          placeholder="Enter player's Telegram ID"
+        >
+      </div>
+
+      <div class="field">
+        <label for="playerName">Player Display Name</label>
+        <input
+          id="playerName"
+          type="text"
+          maxlength="60"
+          placeholder="Enter player's chosen name"
+        >
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="paymentMode">Payment Method</label>
+      <select id="paymentMode" onchange="updatePaymentFields()">
+        <option value="wallet">Deduct from player's wallet</option>
+        <option value="direct">Direct verified payment</option>
+      </select>
+    </div>
+
+    <div id="directPaymentFields" hidden>
+      <div class="form-grid">
+        <div class="field">
+          <label for="paymentMethod">Payment Channel</label>
+          <select id="paymentMethod">
+            <option value="">Choose payment channel</option>
+            <option value="Telebirr">Telebirr</option>
+            <option value="CBE">CBE</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Cash">Cash</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="transactionReference">Transaction Reference</label>
+          <input
+            id="transactionReference"
+            type="text"
+            maxlength="150"
+            placeholder="Enter verified reference"
+          >
+        </div>
+      </div>
+
+      <div class="help">
+        Only select direct payment after you have independently verified
+        that the money was received.
+      </div>
+    </div>
+
+    <div class="selection-summary">
+      Selected numbers: <strong id="selectedNumbers">None</strong><br>
+      Number count: <strong id="selectedCount">0</strong><br>
+      Entry fee: <strong id="summaryEntryFee">0 ETB</strong><br>
+      Total payment: <strong id="summaryTotal">0 ETB</strong>
+    </div>
+
+    <div class="form-actions">
+      <button class="success-button" id="reserveButton" onclick="submitReservation()">
+        Confirm Reservation
+      </button>
+
+      <button class="secondary" onclick="clearSelection()">
+        Clear Selection
+      </button>
+    </div>
+
+    <div class="help">
+      Wallet mode deducts the full amount from the player's wallet.
+      Direct mode records a confirmed external payment without changing
+      the player's wallet.
+    </div>
   </section>
 
   <section class="panel">
@@ -359,6 +520,11 @@ const API = "/api/admin/game-details";
 const params = new URLSearchParams(window.location.search);
 const gameId = params.get("game_id");
 
+let currentGame = null;
+let currentSlots = [];
+let selectedNumbers = new Set();
+let reservationSubmitting = false;
+
 function getTelegramInitData() {
   return tg?.initData || "";
 }
@@ -387,6 +553,20 @@ function showError(message) {
   const box = document.getElementById("message");
   box.textContent = message;
   box.className = "message error";
+  box.scrollIntoView({ behavior:"smooth", block:"center" });
+}
+
+function showSuccess(message) {
+  const box = document.getElementById("message");
+  box.textContent = message;
+  box.className = "message success";
+  box.scrollIntoView({ behavior:"smooth", block:"center" });
+}
+
+function clearMessage() {
+  const box = document.getElementById("message");
+  box.textContent = "";
+  box.className = "message";
 }
 
 function goBack() {
@@ -409,9 +589,9 @@ async function apiRequest(url, options = {}) {
 
   const response = await fetch(url, {
     ...options,
-    credentials: "same-origin",
+    credentials:"same-origin",
     headers,
-    cache: "no-store"
+    cache:"no-store"
   });
 
   let data;
@@ -436,29 +616,24 @@ async function ensureAdminLogin() {
     await apiRequest("/api/admin/me");
     return;
   } catch (error) {
-    if (error.status !== 401) {
-      throw error;
-    }
+    if (error.status !== 401) throw error;
   }
 
   const initData = getTelegramInitData();
 
-  const result = await apiRequest("/api/admin/login", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ initData })
+  await apiRequest("/api/admin/login", {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body:JSON.stringify({ initData })
   });
-
-  if (!result.success) {
-    throw new Error("Administrator login failed.");
-  }
 
   await apiRequest("/api/admin/me");
 }
 
 function renderGame(game, slots, participants, payments) {
+  currentGame = game;
+  currentSlots = slots;
+
   document.getElementById("gameName").textContent =
     game.name || "Unnamed Game";
 
@@ -473,7 +648,7 @@ function renderGame(game, slots, participants, payments) {
     formatDate(game.created_at);
 
   const reserved = slots.filter(slot =>
-    String(slot.status || "").toLowerCase() === "reserved"
+    ["reserved","paid"].includes(String(slot.status || "").toLowerCase())
   ).length;
 
   const available = slots.filter(slot =>
@@ -495,9 +670,13 @@ function renderGame(game, slots, participants, payments) {
   document.getElementById("reservationPolicy").textContent =
     game.reservation_policy || "Unknown";
 
+  document.getElementById("summaryEntryFee").textContent =
+    (game.entry_fee ?? 0) + " " + (game.currency || "ETB");
+
   renderNumberBoard(slots);
   renderParticipants(participants);
   renderPayments(payments, participants);
+  updateSelectionSummary();
 }
 
 function renderNumberBoard(slots) {
@@ -510,19 +689,74 @@ function renderNumberBoard(slots) {
 
   board.innerHTML = slots.map(slot => {
     const status = String(slot.status || "unknown").toLowerCase();
+    const number = Number(slot.number);
+    const available = status === "available";
+    const selected = selectedNumbers.has(number);
 
     let className = "other";
 
-    if (status === "available") className = "";
+    if (available) className = "available";
     if (status === "reserved") className = "reserved";
+    if (status === "paid") className = "paid";
+    if (selected) className += " selected";
 
     return `
-      <div class="number ${className}"
-           title="Number ${escapeHTML(slot.number)} - ${escapeHTML(status)}">
-        ${escapeHTML(slot.number)}
-      </div>
+      <button
+        type="button"
+        class="number ${className}"
+        ${available ? `onclick="toggleNumber(${number})"` : "disabled"}
+        title="Number ${escapeHTML(number)} - ${escapeHTML(status)}"
+      >
+        ${escapeHTML(number)}
+      </button>
     `;
   }).join("");
+}
+
+function toggleNumber(number) {
+  const slot = currentSlots.find(item => Number(item.number) === number);
+
+  if (!slot || String(slot.status).toLowerCase() !== "available") {
+    return;
+  }
+
+  if (selectedNumbers.has(number)) {
+    selectedNumbers.delete(number);
+  } else {
+    selectedNumbers.add(number);
+  }
+
+  renderNumberBoard(currentSlots);
+  updateSelectionSummary();
+}
+
+function clearSelection() {
+  selectedNumbers.clear();
+  renderNumberBoard(currentSlots);
+  updateSelectionSummary();
+}
+
+function updateSelectionSummary() {
+  const numbers = [...selectedNumbers].sort((a,b) => a-b);
+  const count = numbers.length;
+  const fee = Number(currentGame?.entry_fee || 0);
+  const total = fee * count;
+  const currency = currentGame?.currency || "ETB";
+
+  document.getElementById("selectedNumbers").textContent =
+    numbers.length ? numbers.join(", ") : "None";
+
+  document.getElementById("selectedCount").textContent = count;
+
+  document.getElementById("summaryTotal").textContent =
+    total + " " + currency;
+}
+
+function updatePaymentFields() {
+  const mode = document.getElementById("paymentMode").value;
+
+  document.getElementById("directPaymentFields").hidden =
+    mode !== "direct";
 }
 
 function renderParticipants(participants) {
@@ -560,7 +794,10 @@ function renderPayments(payments, participants) {
   empty.hidden = true;
 
   const participantMap = new Map(
-    participants.map(person => [person.id, person.full_name || "Unknown"])
+    participants.map(person => [
+      person.id,
+      person.full_name || "Unknown"
+    ])
   );
 
   table.innerHTML = payments.map(payment => {
@@ -585,6 +822,143 @@ function renderPayments(payments, participants) {
   }).join("");
 }
 
+async function refreshGame() {
+  const result = await apiRequest(
+    API + "?game_id=" + encodeURIComponent(gameId)
+  );
+
+  renderGame(
+    result.game,
+    result.slots || [],
+    result.participants || [],
+    result.payments || []
+  );
+}
+
+async function submitReservation() {
+  clearMessage();
+
+  if (reservationSubmitting) return;
+
+  if (!currentGame) {
+    showError("Game details have not loaded.");
+    return;
+  }
+
+  const playerIdText =
+    document.getElementById("playerTelegramId").value.trim();
+
+  const playerName =
+    document.getElementById("playerName").value.trim();
+
+  const paymentMode =
+    document.getElementById("paymentMode").value;
+
+  const numbers = [...selectedNumbers].sort((a,b) => a-b);
+
+  if (!playerIdText || !/^[1-9]\d*$/.test(playerIdText)) {
+    showError("Enter a valid player Telegram ID.");
+    return;
+  }
+
+  const playerId = Number(playerIdText);
+
+  if (!Number.isSafeInteger(playerId)) {
+    showError("The player Telegram ID is invalid.");
+    return;
+  }
+
+  if (!playerName) {
+    showError("Enter the player's display name.");
+    return;
+  }
+
+  if (!numbers.length) {
+    showError("Select at least one available number.");
+    return;
+  }
+
+  const entryFee = Number(currentGame.entry_fee);
+  const total = entryFee * numbers.length;
+
+  if (
+    !Number.isSafeInteger(total) ||
+    total <= 0
+  ) {
+    showError("The reservation total is invalid.");
+    return;
+  }
+
+  let paymentMethod = null;
+  let transactionReference = null;
+
+  if (paymentMode === "direct") {
+    paymentMethod =
+      document.getElementById("paymentMethod").value;
+
+    transactionReference =
+      document.getElementById("transactionReference").value.trim();
+
+    if (!paymentMethod) {
+      showError("Select the direct payment channel.");
+      return;
+    }
+  }
+
+  const confirmed = window.confirm(
+    "Confirm reservation?\n\n" +
+    "Player: " + playerName + "\n" +
+    "Numbers: " + numbers.join(", ") + "\n" +
+    "Total: " + total + " " + (currentGame.currency || "ETB") + "\n" +
+    "Payment: " + paymentMode.toUpperCase()
+  );
+
+  if (!confirmed) return;
+
+  const button = document.getElementById("reserveButton");
+  reservationSubmitting = true;
+  button.disabled = true;
+  button.textContent = "Processing...";
+
+  try {
+    const result = await apiRequest(API, {
+      method:"POST",
+      headers:{ "Content-Type":"application/json" },
+      body:JSON.stringify({
+        game_id:gameId,
+        player_telegram_user_id:playerId,
+        player_name:playerName,
+        numbers,
+        payment_mode:paymentMode,
+        payment_amount:total,
+        payment_method:paymentMethod,
+        transaction_reference:transactionReference
+      })
+    });
+
+    selectedNumbers.clear();
+
+    document.getElementById("playerTelegramId").value = "";
+    document.getElementById("playerName").value = "";
+    document.getElementById("transactionReference").value = "";
+    document.getElementById("paymentMethod").value = "";
+
+    await refreshGame();
+
+    showSuccess(
+      "Reservation completed successfully. Payment ID: " +
+      (result.reservation?.payment_id || "Created")
+    );
+
+  } catch (error) {
+    showError(error.message || "Reservation failed.");
+  } finally {
+    reservationSubmitting = false;
+    button.disabled = false;
+    button.textContent = "Confirm Reservation";
+  }
+}
+
 async function initialize() {
   if (!gameId) {
     document.getElementById("loading").textContent =
@@ -594,17 +968,7 @@ async function initialize() {
 
   try {
     await ensureAdminLogin();
-
-    const result = await apiRequest(
-      API + "?game_id=" + encodeURIComponent(gameId)
-    );
-
-    renderGame(
-      result.game,
-      result.slots || [],
-      result.participants || [],
-      result.payments || []
-    );
+    await refreshGame();
 
     document.getElementById("loading").hidden = true;
     document.getElementById("content").hidden = false;
@@ -628,6 +992,5 @@ async function initialize() {
 
 initialize();
 </script>
-
 </body>
 </html>

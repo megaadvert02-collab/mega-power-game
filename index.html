@@ -12,8 +12,7 @@
 body{margin:0;background:linear-gradient(160deg,#101d33,#080e19 65%);color:var(--text);font-family:Arial,sans-serif;min-height:100vh}
 .wrap{max-width:1050px;margin:auto;padding:24px 16px 48px}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:24px}
-.brand{font-weight:900;letter-spacing:1.5px;font-size:22px}
-.brand span{color:#45d49a}
+.brand{font-weight:900;letter-spacing:1.5px;font-size:22px}.brand span{color:#45d49a}
 .tag{font-size:12px;color:#a9bad0;border:1px solid var(--line);padding:7px 10px;border-radius:99px}
 .hero{background:linear-gradient(120deg,#172b47,#132039);border:1px solid #2b4161;border-radius:22px;padding:26px;margin-bottom:18px}
 .eyebrow{color:#55dca7;font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase}
@@ -21,20 +20,17 @@ h1{font-size:clamp(28px,5vw,44px);margin:10px 0}
 .sub{color:#a9bad0;line-height:1.5;margin:0}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px}
 .stat{background:#0c1728;border:1px solid #293b55;border-radius:14px;padding:13px}
-.stat strong{display:block;font-size:22px}
-.stat small{color:var(--muted)}
+.stat strong{display:block;font-size:22px}.stat small{color:var(--muted)}
 .layout{display:grid;grid-template-columns:1fr 290px;gap:18px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
 .panel h2{font-size:17px;margin:0 0 7px}
 .hint{font-size:13px;color:var(--muted);margin:0 0 16px}
 .legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:17px;color:#c0ccdc;font-size:12px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
-.groups{display:grid;gap:16px}
-.group-title{font-size:12px;color:#9eb0c8;margin-bottom:9px;text-transform:uppercase;letter-spacing:1px}
+.groups{display:grid;gap:16px}.group-title{font-size:12px;color:#9eb0c8;margin-bottom:9px;text-transform:uppercase;letter-spacing:1px}
 .numbers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .num{border:1px solid #267c5b;background:#123c30;color:#bff5dc;border-radius:10px;min-height:55px;font-size:15px;font-weight:bold;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 2px}
-.num-number{font-size:15px}
-.num-player{font-size:10px;font-weight:normal;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}
+.num-number{font-size:15px}.num-player{font-size:10px;font-weight:normal;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}
 .num:hover{filter:brightness(1.2);transform:translateY(-1px)}
 .num.selected{outline:2px solid white;background:#187b58;color:white}
 .num.reserved{background:#4b3917;border-color:#9d7725;color:#ffe5a5;cursor:not-allowed}
@@ -47,502 +43,545 @@ h1{font-size:clamp(28px,5vw,44px);margin:10px 0}
 .total strong{font-size:25px;display:block;margin-top:5px}
 button.primary{width:100%;background:#21b779;color:#062417;border:0;border-radius:11px;padding:14px;font-weight:800;font-size:15px;margin-top:18px;cursor:pointer}
 button.primary:disabled{opacity:.45;cursor:not-allowed}
-.notice{font-size:11px;line-height:1.5;color:#8294ad;margin-top:13px}
-.wallet-box{background:#0c1728;border:1px solid #293b55;border-radius:14px;padding:15px;margin:0 0 20px}
+.notice{font-size:11px;line-height:1.5;color:#8294ad;margin-top:13px;overflow-wrap:anywhere}
+.wallet-box,.name-box,.deposit-box{background:#0c1728;border:1px solid #293b55;border-radius:14px;padding:15px;margin:0 0 20px}
 .wallet-label{font-size:12px;color:#91a2bb}
 .wallet-value{font-size:25px;font-weight:800;color:#55dca7;margin-top:6px}
 .refresh-wallet{background:transparent;border:1px solid #39516e;color:#b8c6d8;border-radius:8px;padding:7px 10px;margin-top:10px;cursor:pointer;font-size:12px}
-.name-box{background:#0c1728;border:1px solid #293b55;border-radius:14px;padding:15px;margin:0 0 20px}
-.name-box h3{font-size:14px;margin:0 0 8px}
-.name-box label{display:block;color:#a9bad0;font-size:12px;margin:10px 0 5px}
-.name-box input{width:100%;background:#101e32;border:1px solid #39516e;color:#f4f7fb;border-radius:8px;padding:11px;font-size:14px}
+.name-box h3,.deposit-box h3{font-size:14px;margin:0 0 8px}
+.name-box label,.deposit-box label{display:block;color:#a9bad0;font-size:12px;margin:10px 0 5px}
+.name-box input,.deposit-box input,.deposit-box select{width:100%;background:#101e32;border:1px solid #39516e;color:#f4f7fb;border-radius:8px;padding:11px;font-size:14px}
 .name-submit{width:100%;background:#19a66a;color:white;border:0;border-radius:9px;padding:12px;font-weight:800;margin-top:12px;cursor:pointer}
-.name-submit:disabled{opacity:.5;cursor:not-allowed}
-.name-message{font-size:12px;line-height:1.5;color:#a9bad0;margin-top:10px;overflow-wrap:anywhere}
-.deposit-box{background:#0c1728;border:1px solid #293b55;border-radius:14px;padding:15px;margin:0 0 20px}
-.deposit-box h3{font-size:14px;margin:0 0 12px}
-.deposit-box label{display:block;color:#a9bad0;font-size:12px;margin:10px 0 5px}
-.deposit-box input,.deposit-box select{width:100%;background:#101e32;border:1px solid #39516e;color:#f4f7fb;border-radius:8px;padding:11px;font-size:14px}
+.name-submit:disabled,.deposit-submit:disabled{opacity:.5;cursor:not-allowed}
+.name-message,.deposit-message{font-size:12px;line-height:1.5;color:#a9bad0;margin-top:10px;overflow-wrap:anywhere}
 .deposit-account{background:#14243a;border:1px solid #2b4161;border-radius:9px;padding:10px;margin-top:10px;font-size:12px;line-height:1.6;color:#d8e3f1}
 .deposit-submit{width:100%;background:#3979dc;color:white;border:0;border-radius:9px;padding:12px;font-weight:800;margin-top:12px;cursor:pointer}
-.deposit-submit:disabled{opacity:.5;cursor:not-allowed}
-.deposit-message{font-size:12px;line-height:1.5;color:#a9bad0;margin-top:10px;overflow-wrap:anywhere}
 footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
-@media(max-width:760px){
-.layout{grid-template-columns:1fr}
-.summary{position:static}
-.stats{gap:7px}
-.stat{padding:10px}
-.stat strong{font-size:19px}
-.numbers{grid-template-columns:repeat(5,minmax(0,1fr))}
-.num{min-height:48px}
-}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.summary{position:static}.stats{gap:7px}.stat{padding:10px}.stat strong{font-size:19px}.numbers{grid-template-columns:repeat(5,minmax(0,1fr))}.num{min-height:48px}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
-<div class="brand">MEGA <span>POWER</span></div>
-<div class="tag">NUMBER GAME</div>
+  <div class="brand">MEGA <span>POWER</span></div>
+  <div class="tag">NUMBER GAME</div>
 </header>
 
 <section class="hero">
-<div class="eyebrow">Your chance starts here</div>
-<h1>Choose your numbers.</h1>
-<p class="sub">Select available numbers from the board. Review your selection before continuing.</p>
-<div class="stats">
-<div class="stat"><strong>50</strong><small>Total numbers</small></div>
-<div class="stat"><strong>20 ETB</strong><small>Per number</small></div>
-<div class="stat"><strong>5</strong><small>Groups</small></div>
-</div>
+  <div class="eyebrow">Your chance starts here</div>
+  <h1 id="gameTitle">Choose your numbers.</h1>
+  <p class="sub" id="gameDescription">Select available numbers from the board. Review your selection before continuing.</p>
+  <div class="stats">
+    <div class="stat"><strong id="statNumbers">—</strong><small>Total numbers</small></div>
+    <div class="stat"><strong id="statPrice">—</strong><small>Per number</small></div>
+    <div class="stat"><strong id="statGroups">—</strong><small>Groups</small></div>
+  </div>
 </section>
 
 <div class="layout">
 <section class="panel">
-<h2>Number board</h2>
-<p class="hint">Choose one or more green numbers.</p>
-<div class="legend">
-<span><i class="dot" style="background:#19a66a"></i>Available</span>
-<span><i class="dot" style="background:#e5ad32"></i>Reserved</span>
-<span><i class="dot" style="background:#3979dc"></i>Paid</span>
-<span><i class="dot" style="background:white"></i>Selected</span>
-</div>
-<div class="groups" id="groups"></div>
+  <h2>Number board</h2>
+  <p class="hint">Choose one or more green numbers.</p>
+  <div class="legend">
+    <span><i class="dot" style="background:#19a66a"></i>Available</span>
+    <span><i class="dot" style="background:#e5ad32"></i>Reserved</span>
+    <span><i class="dot" style="background:#3979dc"></i>Paid</span>
+    <span><i class="dot" style="background:white"></i>Selected</span>
+  </div>
+  <div class="groups" id="groups"></div>
 </section>
 
 <aside class="panel summary">
-<h2>Your account</h2>
-<p class="hint">Your balance works across all games.</p>
+  <h2>Your account</h2>
+  <p class="hint">Your balance works across all games.</p>
 
-<div class="wallet-box">
-<div class="wallet-label">AVAILABLE WALLET BALANCE</div>
-<div class="wallet-value" id="walletBalance">Loading...</div>
-<button class="refresh-wallet" id="refreshWallet" type="button">Refresh balance</button>
-</div>
+  <div class="wallet-box">
+    <div class="wallet-label">AVAILABLE WALLET BALANCE</div>
+    <div class="wallet-value" id="walletBalance">Loading...</div>
+    <button class="refresh-wallet" id="refreshWallet" type="button">Refresh balance</button>
+  </div>
 
-<div class="name-box">
-<h3>Your player name</h3>
-<p class="hint">Choose a short name to display under your numbers. You can change it later.</p>
-<label for="playerDisplayName">Display name (2–20 characters)</label>
-<input id="playerDisplayName" type="text" minlength="2" maxlength="20" autocomplete="nickname" placeholder="Enter your player name">
-<button class="name-submit" id="savePlayerName" type="button">Save / Update Name</button>
-<div class="name-message" id="nameMessage" aria-live="polite">Choose your name before purchasing numbers.</div>
-</div>
+  <div class="name-box">
+    <h3>Your player name</h3>
+    <p class="hint">Choose a short name to display under your numbers. You can change it later.</p>
+    <label for="playerDisplayName">Display name (2–20 characters)</label>
+    <input id="playerDisplayName" type="text" minlength="2" maxlength="20" autocomplete="nickname" placeholder="Enter your player name">
+    <button class="name-submit" id="savePlayerName" type="button">Save / Update Name</button>
+    <div class="name-message" id="nameMessage" aria-live="polite">Choose your name before purchasing numbers.</div>
+  </div>
 
-<div class="deposit-box">
-<h3>Deposit to your wallet</h3>
-<p class="hint">Send money to one of the accounts below, then submit your transaction reference.</p>
-<label for="depositMethod">Payment method</label>
-<select id="depositMethod">
-<option value="Telebirr">Telebirr</option>
-<option value="CBE">CBE</option>
-</select>
-<div class="deposit-account" id="depositAccount">
-<strong>Telebirr</strong><br>
-Account: 0927772029<br>
-Name: Samuel Tilahun
-</div>
-<label for="depositAmount">Amount (ETB)</label>
-<input id="depositAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter amount">
-<label for="depositReference">Transaction reference / ID</label>
-<input id="depositReference" type="text" maxlength="120" autocomplete="off" placeholder="Enter transaction reference">
-<button class="deposit-submit" id="submitDeposit" type="button">Submit deposit</button>
-<div class="deposit-message" id="depositMessage" aria-live="polite">Your deposit will remain pending until it is verified.</div>
-</div>
+  <div class="deposit-box">
+    <h3>Deposit to your wallet</h3>
+    <p class="hint">Send money to this game's admin account, then submit your transaction reference.</p>
+    <label for="depositMethod">Payment method</label>
+    <select id="depositMethod" disabled>
+      <option value="">Loading payment accounts...</option>
+    </select>
+    <div class="deposit-account" id="depositAccount">Loading payment accounts...</div>
+    <label for="depositAmount">Amount (ETB)</label>
+    <input id="depositAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter amount">
+    <label for="depositReference">Transaction reference / ID</label>
+    <input id="depositReference" type="text" maxlength="120" autocomplete="off" placeholder="Enter transaction reference">
+    <button class="deposit-submit" id="submitDeposit" type="button" disabled>Submit deposit</button>
+    <div class="deposit-message" id="depositMessage" aria-live="polite">Payment accounts will appear when the game loads.</div>
+  </div>
 
-<h2>Your selection</h2>
-<p class="hint">Review before purchasing.</p>
-<div class="summary-row">
-<span>Selected numbers</span>
-<strong id="count">0</strong>
-</div>
-<div class="summary-row">
-<span>Price per number</span>
-<strong>20 ETB</strong>
-</div>
-<div class="total">
-Total amount
-<strong id="total">0 ETB</strong>
-</div>
-<button class="primary" id="continue" disabled type="button">Continue</button>
-<p class="notice" id="notice">Loading number board and wallet...</p>
+  <h2>Your selection</h2>
+  <p class="hint">Review before purchasing.</p>
+  <div class="summary-row"><span>Selected numbers</span><strong id="count">0</strong></div>
+  <div class="summary-row"><span>Price per number</span><strong id="unitPrice">—</strong></div>
+  <div class="total">Total amount<strong id="total">0 ETB</strong></div>
+  <button class="primary" id="continue" disabled type="button">Continue</button>
+  <p class="notice" id="notice">Loading game and wallet...</p>
 </aside>
 </div>
 <footer>MEGA POWER · Built for a simple, clear game experience</footer>
 </div>
 
 <script>
-if (window.Telegram && window.Telegram.WebApp) {
+if (window.Telegram?.WebApp) {
   window.Telegram.WebApp.ready();
   window.Telegram.WebApp.expand();
 }
 
+const gameId = new URLSearchParams(window.location.search).get("game_id");
+
 const selected = new Set();
-const price = 20;
 const numberStatus = new Map();
 const numberNames = new Map();
 
-const groups = document.getElementById('groups');
-const continueButton = document.getElementById('continue');
-const notice = document.getElementById('notice');
-const walletBalance = document.getElementById('walletBalance');
-const refreshWalletButton = document.getElementById('refreshWallet');
-const playerDisplayName = document.getElementById('playerDisplayName');
-const savePlayerNameButton = document.getElementById('savePlayerName');
-const nameMessage = document.getElementById('nameMessage');
+let game = null;
+let price = 0;
+let capacity = 0;
+let groupSize = 10;
+let paymentAccounts = [];
 
-for (let n = 1; n <= 50; n++) {
-  numberStatus.set(n, 'loading');
+const groups = document.getElementById("groups");
+const continueButton = document.getElementById("continue");
+const notice = document.getElementById("notice");
+const walletBalance = document.getElementById("walletBalance");
+const playerDisplayName = document.getElementById("playerDisplayName");
+const savePlayerNameButton = document.getElementById("savePlayerName");
+const nameMessage = document.getElementById("nameMessage");
+
+const depositMethod = document.getElementById("depositMethod");
+const depositAccount = document.getElementById("depositAccount");
+const depositAmount = document.getElementById("depositAmount");
+const depositReference = document.getElementById("depositReference");
+const submitDepositButton = document.getElementById("submitDeposit");
+const depositMessage = document.getElementById("depositMessage");
+
+function initData() {
+  return window.Telegram?.WebApp?.initData || "";
 }
 
-for (let g = 0; g < 5; g++) {
-  const section = document.createElement('div');
-  section.innerHTML = `
-    <div class="group-title">
-      Group ${g+1} · Numbers ${g*10+1}–${g*10+10}
-    </div>
-    <div class="numbers"></div>
-  `;
-  const grid = section.querySelector('.numbers');
+function money(value) {
+  return Number(value).toLocaleString() + " ETB";
+}
 
-  for (let n = g*10+1; n <= g*10+10; n++) {
-    const button = document.createElement('button');
-    button.className = 'num';
-    button.type = 'button';
-    button.dataset.number = n;
-
-    const numberLabel = document.createElement('span');
-    numberLabel.className = 'num-number';
-    numberLabel.textContent = n;
-
-    const playerLabel = document.createElement('span');
-    playerLabel.className = 'num-player';
-
-    button.appendChild(numberLabel);
-    button.appendChild(playerLabel);
-
-    button.onclick = () => {
-      if (numberStatus.get(n) !== 'available') return;
-      if (selected.has(n)) {
-        selected.delete(n);
-      } else {
-        selected.add(n);
-      }
-      renderBoard();
-      update();
-    };
-    grid.appendChild(button);
-  }
-  groups.appendChild(section);
+function update() {
+  document.getElementById("count").textContent = selected.size;
+  document.getElementById("total").textContent = money(selected.size * price);
+  continueButton.disabled = selected.size === 0 || !game || game.status !== "open";
 }
 
 function renderBoard() {
-  document.querySelectorAll('.num').forEach(button => {
+  document.querySelectorAll(".num").forEach(button => {
     const n = Number(button.dataset.number);
     const status = numberStatus.get(n);
-    const playerLabel = button.querySelector('.num-player');
+    const playerLabel = button.querySelector(".num-player");
 
-    button.className = 'num';
-    playerLabel.textContent = numberNames.get(n) || '';
+    button.className = "num";
+    playerLabel.textContent = numberNames.get(n) || "";
 
-    if (status === 'reserved') {
-      button.classList.add('reserved');
+    if (status === "reserved") {
+      button.classList.add("reserved");
       button.disabled = true;
-      button.title = 'Reserved' + (numberNames.get(n) ? ' by ' + numberNames.get(n) : '');
-    } else if (status === 'paid') {
-      button.classList.add('paid');
+      button.title = "Reserved" + (numberNames.get(n) ? " by " + numberNames.get(n) : "");
+    } else if (status === "paid") {
+      button.classList.add("paid");
       button.disabled = true;
-      button.title = 'Paid' + (numberNames.get(n) ? ' by ' + numberNames.get(n) : '');
-    } else if (status === 'available') {
+      button.title = "Paid" + (numberNames.get(n) ? " by " + numberNames.get(n) : "");
+    } else if (status === "available") {
       button.disabled = false;
-      button.title = 'Available';
-      if (selected.has(n)) button.classList.add('selected');
+      button.title = "Available";
+      if (selected.has(n)) button.classList.add("selected");
     } else {
       button.disabled = true;
-      button.title = 'Loading number status';
+      button.title = "Loading";
     }
   });
 }
 
-function update() {
-  document.getElementById('count').textContent = selected.size;
-  document.getElementById('total').textContent =
-    (selected.size * price) + ' ETB';
-  continueButton.disabled = selected.size === 0;
+function buildBoard() {
+  groups.replaceChildren();
+
+  for (let start = 1; start <= capacity; start += groupSize) {
+    const end = Math.min(start + groupSize - 1, capacity);
+    const section = document.createElement("div");
+    const heading = document.createElement("div");
+    heading.className = "group-title";
+    heading.textContent = `Group ${Math.floor((start - 1) / groupSize) + 1} · Numbers ${start}–${end}`;
+
+    const grid = document.createElement("div");
+    grid.className = "numbers";
+
+    for (let n = start; n <= end; n++) {
+      numberStatus.set(n, "loading");
+
+      const button = document.createElement("button");
+      button.className = "num";
+      button.type = "button";
+      button.dataset.number = n;
+
+      const numberLabel = document.createElement("span");
+      numberLabel.className = "num-number";
+      numberLabel.textContent = n;
+
+      const playerLabel = document.createElement("span");
+      playerLabel.className = "num-player";
+
+      button.append(numberLabel, playerLabel);
+
+      button.addEventListener("click", () => {
+        if (numberStatus.get(n) !== "available") return;
+        if (selected.has(n)) selected.delete(n);
+        else selected.add(n);
+        renderBoard();
+        update();
+      });
+
+      grid.appendChild(button);
+    }
+
+    section.append(heading, grid);
+    groups.appendChild(section);
+  }
+}
+
+function renderPaymentAccounts() {
+  depositMethod.replaceChildren();
+
+  paymentAccounts.forEach(account => {
+    const option = document.createElement("option");
+    option.value = account.payment_method;
+    option.textContent = account.payment_method;
+    depositMethod.appendChild(option);
+  });
+
+  if (!paymentAccounts.length) {
+    depositMethod.disabled = true;
+    submitDepositButton.disabled = true;
+    depositAccount.textContent = "This game's admin has not configured active payment accounts.";
+    depositMessage.textContent = "Please contact the game administrator.";
+    return;
+  }
+
+  depositMethod.disabled = false;
+  submitDepositButton.disabled = false;
+  updateDepositAccount();
+}
+
+function updateDepositAccount() {
+  const account = paymentAccounts.find(
+    item => item.payment_method === depositMethod.value
+  );
+
+  if (!account) {
+    depositAccount.textContent = "No account is available for this method.";
+    return;
+  }
+
+  depositAccount.replaceChildren();
+
+  const method = document.createElement("strong");
+  method.textContent = account.payment_method;
+
+  const holder = document.createElement("div");
+  holder.textContent = "Name: " + (account.account_holder_name || "Not provided");
+
+  const identifier = document.createElement("div");
+  identifier.textContent = "Account: " + (account.account_identifier || "Not provided");
+
+  const label = document.createElement("div");
+  label.textContent = account.account_label || "";
+
+  depositAccount.append(method, holder, identifier, label);
 }
 
 async function loadNumbers() {
+  if (!gameId) {
+    notice.textContent = "This game link is missing its game_id.";
+    return;
+  }
+
   try {
-    const response = await fetch('/api/numbers', {
-      method: 'GET',
-      cache: 'no-store'
-    });
+    const response = await fetch(
+      "/api/numbers?game_id=" + encodeURIComponent(gameId),
+      { method: "GET", cache: "no-store" }
+    );
+
     const result = await response.json();
 
-    if (!response.ok || !result.success || !Array.isArray(result.numbers)) {
-      throw new Error(result.error || 'Could not load number board');
+    if (!response.ok || !result.success || !result.game || !Array.isArray(result.numbers)) {
+      throw new Error(result.error || "Could not load game.");
     }
 
-    for (let n = 1; n <= 50; n++) {
-      numberStatus.set(n, 'available');
-      numberNames.delete(n);
+    game = result.game;
+    capacity = Number(game.total_numbers);
+    groupSize = Number(game.group_size);
+    price = Number(game.entry_fee);
+
+    if (
+      !Number.isSafeInteger(capacity) || capacity < 1 ||
+      !Number.isSafeInteger(groupSize) || groupSize < 1 ||
+      !Number.isSafeInteger(price) || price < 1
+    ) {
+      throw new Error("This game's settings are invalid.");
     }
+
+    document.getElementById("gameTitle").textContent = game.name || "Choose your numbers.";
+    document.getElementById("statNumbers").textContent = capacity;
+    document.getElementById("statPrice").textContent = money(price);
+    document.getElementById("statGroups").textContent = Math.ceil(capacity / groupSize);
+    document.getElementById("unitPrice").textContent = money(price);
+
+    buildBoard();
 
     result.numbers.forEach(row => {
       const n = Number(row.number);
-      if (n >= 1 && n <= 50) {
-        if (row.status === 'available') {
-          numberStatus.set(n, 'available');
-        } else if (row.status === 'paid') {
-          numberStatus.set(n, 'paid');
-        } else {
-          numberStatus.set(n, 'reserved');
-        }
+      if (!Number.isInteger(n) || n < 1 || n > capacity) return;
 
-        if (row.player_name) {
-          numberNames.set(n, String(row.player_name));
-        }
-      }
+      numberStatus.set(n, row.status === "available" ? "available" :
+        row.status === "paid" ? "paid" : "reserved");
+
+      if (row.player_name) numberNames.set(n, String(row.player_name));
     });
 
     selected.forEach(n => {
-      if (numberStatus.get(n) !== 'available') selected.delete(n);
+      if (numberStatus.get(n) !== "available") selected.delete(n);
     });
 
+    paymentAccounts = Array.isArray(result.paymentAccounts)
+      ? result.paymentAccounts : [];
+
+    renderPaymentAccounts();
     renderBoard();
     update();
-    notice.textContent = 'Number board loaded. Select your numbers.';
+
+    if (game.status !== "open") {
+      notice.textContent = "This game is not currently open for reservations.";
+      continueButton.disabled = true;
+    } else {
+      notice.textContent = "Game loaded. Select your numbers.";
+    }
   } catch (error) {
-    notice.textContent = 'Number board error: ' + error.message;
-    renderBoard();
+    notice.textContent = "Game loading error: " + error.message;
   }
 }
 
 async function loadWallet() {
-  const telegram = window.Telegram?.WebApp;
-  const initData = telegram?.initData;
+  const data = initData();
 
-  if (!initData) {
-    walletBalance.textContent = 'Open in Telegram';
+  if (!data) {
+    walletBalance.textContent = "Open in Telegram";
     return;
   }
 
-  walletBalance.textContent = 'Loading...';
+  walletBalance.textContent = "Loading...";
 
   try {
-    const response = await fetch('/api/wallet', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({initData})
+    const response = await fetch("/api/wallet", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({initData: data})
     });
-    const result = await response.json();
 
+    const result = await response.json();
     if (!response.ok || !result.success) {
-      throw new Error(result.error || 'Could not load wallet');
+      throw new Error(result.error || "Could not load wallet.");
     }
 
-    walletBalance.textContent =
-      Number(result.balance).toLocaleString() + ' ETB';
+    walletBalance.textContent = money(result.balance);
   } catch (error) {
-    walletBalance.textContent = 'Unavailable';
-    notice.textContent = 'Wallet error: ' + error.message;
+    walletBalance.textContent = "Unavailable";
+    notice.textContent = "Wallet error: " + error.message;
   }
 }
 
-/* PLAYER DISPLAY NAME FEATURE */
-savePlayerNameButton.addEventListener('click', async () => {
-  const initData = window.Telegram?.WebApp?.initData;
+savePlayerNameButton.addEventListener("click", async () => {
+  const data = initData();
   const displayName = playerDisplayName.value.trim();
 
-  if (!initData) {
-    nameMessage.textContent = 'Please open the Mini App using your Telegram bot.';
+  if (!data) {
+    nameMessage.textContent = "Please open the Mini App using your Telegram bot.";
     return;
   }
 
-  if (displayName.length < 2 || displayName.length > 20) {
-    nameMessage.textContent = 'Your name must contain 2–20 characters.';
+  if (displayName.length < 2 || displayName.length > 20 || /[<>]/.test(displayName)) {
+    nameMessage.textContent = "Choose a valid name between 2 and 20 characters.";
+    return;
+  }
+
+  if (!gameId) {
+    nameMessage.textContent = "Game link is missing its game ID.";
     return;
   }
 
   savePlayerNameButton.disabled = true;
-  savePlayerNameButton.textContent = 'Saving...';
-  nameMessage.textContent = 'Updating your player name...';
+  savePlayerNameButton.textContent = "Saving...";
 
   try {
-    const response = await fetch('/api/player-name', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({initData, displayName})
+    const response = await fetch("/api/player-name", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({initData: data, displayName, game_id: gameId})
     });
 
     const result = await response.json();
 
     if (!response.ok || !result.success) {
-      throw new Error(result.error || 'Could not update your name.');
+      throw new Error(result.error || "Could not update your name.");
     }
 
-    nameMessage.textContent = 'Your player name has been updated.';
+    nameMessage.textContent = "Your player name has been updated.";
     await loadNumbers();
   } catch (error) {
     nameMessage.textContent = error.message;
   } finally {
     savePlayerNameButton.disabled = false;
-    savePlayerNameButton.textContent = 'Save / Update Name';
+    savePlayerNameButton.textContent = "Save / Update Name";
   }
 });
 
-/* DEPOSIT FEATURE */
-const depositMethod = document.getElementById('depositMethod');
-const depositAccount = document.getElementById('depositAccount');
-const depositAmount = document.getElementById('depositAmount');
-const depositReference = document.getElementById('depositReference');
-const submitDepositButton = document.getElementById('submitDeposit');
-const depositMessage = document.getElementById('depositMessage');
+depositMethod.addEventListener("change", updateDepositAccount);
 
-function updateDepositAccount() {
-  if (depositMethod.value === 'CBE') {
-    depositAccount.innerHTML =
-      '<strong>CBE</strong><br>Account: 1000414603077<br>Name: Samuel Tilahun';
-  } else {
-    depositAccount.innerHTML =
-      '<strong>Telebirr</strong><br>Account: 0927772029<br>Name: Samuel Tilahun';
-  }
-}
-
-depositMethod.addEventListener('change', updateDepositAccount);
-
-submitDepositButton.addEventListener('click', async () => {
-  const initData = window.Telegram?.WebApp?.initData;
+submitDepositButton.addEventListener("click", async () => {
+  const data = initData();
   const amount = Number(depositAmount.value);
   const transactionReference = depositReference.value.trim();
   const paymentMethod = depositMethod.value;
 
-  if (!initData) {
-    depositMessage.textContent = 'Please open the Mini App using your Telegram bot.';
+  if (!data) {
+    depositMessage.textContent = "Please open the Mini App using Telegram.";
     return;
   }
+
+  if (!gameId) {
+    depositMessage.textContent = "Game link is missing its game ID.";
+    return;
+  }
+
   if (!Number.isSafeInteger(amount) || amount < 1) {
-    depositMessage.textContent = 'Enter a valid whole amount in ETB.';
+    depositMessage.textContent = "Enter a valid whole amount in ETB.";
     return;
   }
+
   if (transactionReference.length < 4) {
-    depositMessage.textContent = 'Enter the transaction reference from your payment receipt.';
+    depositMessage.textContent = "Enter the transaction reference from your receipt.";
     return;
   }
 
   submitDepositButton.disabled = true;
-  submitDepositButton.textContent = 'Submitting...';
-  depositMessage.textContent = 'Submitting your deposit for verification...';
+  submitDepositButton.textContent = "Submitting...";
 
   try {
-    const response = await fetch('/api/deposit', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
+    const response = await fetch("/api/deposit", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
       body: JSON.stringify({
-        initData,
+        initData: data,
+        gameId,
         amount,
         paymentMethod,
         transactionReference
       })
     });
-   
-const responseText = await response.text();
 
-let result;
+    const result = await response.json();
 
-try {
-  result = responseText ? JSON.parse(responseText) : {};
-} catch {
-  throw new Error('Invalid server response. Please try again.');
-}
-
-if (!response.ok || !result.success) {
-  throw new Error(result.error || 'Could not submit deposit.');
-}
-
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || "Could not submit deposit.");
+    }
 
     depositMessage.textContent =
-      'Deposit submitted successfully. Status: PENDING. Your wallet will be credited after verification.';
-    depositAmount.value = '';
-    depositReference.value = '';
-    alert('Deposit submitted. It is pending verification.');
+      "Deposit submitted. Status: " + String(result.status || "PENDING").toUpperCase() +
+      ". Your wallet will be credited after verification.";
+
+    depositAmount.value = "";
+    depositReference.value = "";
   } catch (error) {
     depositMessage.textContent = error.message;
   } finally {
-    submitDepositButton.disabled = false;
-    submitDepositButton.textContent = 'Submit deposit';
+    submitDepositButton.disabled = paymentAccounts.length === 0;
+    submitDepositButton.textContent = "Submit deposit";
   }
 });
 
-updateDepositAccount();
-refreshWalletButton.addEventListener('click', loadWallet);
+document.getElementById("refreshWallet").addEventListener("click", loadWallet);
 
-continueButton.addEventListener('click', async () => {
-  if (selected.size === 0) return;
+continueButton.addEventListener("click", async () => {
+  if (!selected.size || !game || game.status !== "open") return;
 
-  const telegram = window.Telegram?.WebApp;
-  const initData = telegram?.initData;
+  const data = initData();
   const displayName = playerDisplayName.value.trim();
 
-  if (!initData) {
-    alert('Please open the Mini App using your Telegram bot.');
+  if (!data) {
+    alert("Please open the Mini App using your Telegram bot.");
     return;
   }
 
-  if (displayName.length < 2 || displayName.length > 20) {
-    nameMessage.textContent = 'Choose a player name of 2–20 characters before purchasing.';
+  if (displayName.length < 2 || displayName.length > 20 || /[<>]/.test(displayName)) {
+    nameMessage.textContent = "Choose a valid player name before purchasing.";
     playerDisplayName.focus();
     return;
   }
 
   const numbersToReserve = [...selected];
+
   continueButton.disabled = true;
-  continueButton.textContent = 'Processing...';
-  notice.textContent = 'Checking wallet and reserving numbers...';
+  continueButton.textContent = "Processing...";
 
   try {
-    const response = await fetch('/api/reserve', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
+    const response = await fetch("/api/reserve", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
       body: JSON.stringify({
-        initData,
+        initData: data,
+        game_id: gameId,
         numbers: numbersToReserve,
         displayName
       })
     });
+
     const result = await response.json();
 
     if (!response.ok || !result.success) {
-      throw new Error(result.error || 'Purchase failed.');
+      throw new Error(result.error || "Reservation failed.");
     }
 
-    numbersToReserve.forEach(n => {
-      numberStatus.set(n, 'reserved');
-      numberNames.set(n, displayName);
-      selected.delete(n);
-    });
+    numbersToReserve.forEach(n => selected.delete(n));
 
-    renderBoard();
-    update();
-
-    await Promise.all([loadWallet(), loadNumbers()]);
-    notice.textContent =
-      'Purchase successful. Your numbers have been reserved.';
-    alert('Numbers purchased successfully!');
+    await Promise.all([loadNumbers(), loadWallet()]);
+    notice.textContent = "Reservation successful. Your numbers have been reserved.";
+    alert("Numbers reserved successfully!");
   } catch (error) {
     alert(error.message);
     notice.textContent = error.message;
-    await Promise.all([loadWallet(), loadNumbers()]);
+    await Promise.all([loadNumbers(), loadWallet()]);
   } finally {
-    continueButton.textContent = 'Continue';
-    continueButton.disabled = selected.size === 0;
+    continueButton.textContent = "Continue";
+    update();
   }
 });
 
-renderBoard();
-update();
-loadNumbers();
-loadWallet();
+if (!gameId) {
+  notice.textContent = "Invalid game link. Please open the link shared by your game administrator.";
+  walletBalance.textContent = "Unavailable";
+} else {
+  loadNumbers();
+  loadWallet();
+}
 </script>
 </body>
 </html>

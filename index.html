@@ -139,12 +139,32 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 </div>
 
 <script>
-if (window.Telegram?.WebApp) {
-  window.Telegram.WebApp.ready();
-  window.Telegram.WebApp.expand();
+// MEGA_POWER: Initialize Telegram Mini App.
+const tg = window.Telegram?.WebApp;
+
+if (tg) {
+  tg.ready();
+  tg.expand();
 }
 
-const gameId = new URLSearchParams(window.location.search).get("game_id");
+// MEGA_POWER: Read game ID from either a normal URL or Telegram deep link.
+const urlParams = new URLSearchParams(window.location.search);
+
+const telegramStartParam =
+  tg?.initDataUnsafe?.start_param || "";
+
+let gameId =
+  urlParams.get("game_id") ||
+  (
+    telegramStartParam.startsWith("game_")
+      ? telegramStartParam.substring(5)
+      : null
+  );
+
+// MEGA_POWER: Validate the game UUID before making API requests.
+if (gameId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(gameId)) {
+  gameId = null;
+}
 
 const selected = new Set();
 const numberStatus = new Map();
@@ -172,7 +192,7 @@ const submitDepositButton = document.getElementById("submitDeposit");
 const depositMessage = document.getElementById("depositMessage");
 
 function initData() {
-  return window.Telegram?.WebApp?.initData || "";
+  return tg?.initData || "";
 }
 
 function money(value) {
@@ -311,7 +331,7 @@ function updateDepositAccount() {
 
 async function loadNumbers() {
   if (!gameId) {
-    notice.textContent = "This game link is missing its game_id.";
+    notice.textContent = "This game link is missing a valid game ID. Please use the Telegram customer link shared by your game administrator.";
     return;
   }
 
@@ -575,8 +595,9 @@ continueButton.addEventListener("click", async () => {
   }
 });
 
+// MEGA_POWER: Start customer game loading.
 if (!gameId) {
-  notice.textContent = "Invalid game link. Please open the link shared by your game administrator.";
+  notice.textContent = "Invalid game link. Please open the Telegram customer link shared by your game administrator.";
   walletBalance.textContent = "Unavailable";
 } else {
   loadNumbers();

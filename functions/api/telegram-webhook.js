@@ -106,10 +106,10 @@ export async function onRequestGet({ request, env }) {
     if (cbeMessage) {
       // CBE stage 1: save the authenticated SMS only.
       // Receipt verification and wallet credit happen in a separate flow.
-      const cbeAmountMatch = sms.match(/(?:transferred|received)\\s+ETB\\s*([\\d,]+(?:\\.\\d{1,2})?)/i)
-        || sms.match(/ETB\\s*([\\d,]+(?:\\.\\d{1,2})?)/i);
-      const cbeTokenMatch = sms.match(/mbreciept\\.cbe\\.com\\.et\\/v2-([A-Za-z0-9]+)/i);
-      const cbeReceivingAccountMatch = sms.match(/to\\s+account\\s+([*\\d]+)/i);
+      const cbeAmountMatch = sms.match(/(?:transferred|received)\s+ETB\s*([\d,]+(?:\.\d{1,2})?)/i)
+        || sms.match(/ETB\s*([\d,]+(?:\.\d{1,2})?)/i);
+      const cbeTokenMatch = sms.match(/mbreciept\.cbe\.com\.et\/v2-([A-Za-z0-9]+)/i);
+      const cbeReceivingAccountMatch = sms.match(/to\s+account\s+([*\d]+)/i);
 
       if (!cbeAmountMatch || !cbeTokenMatch || !cbeReceivingAccountMatch) {
         return json({

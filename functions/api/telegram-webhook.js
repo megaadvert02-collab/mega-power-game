@@ -218,7 +218,7 @@ export async function onRequestGet({ request, env }) {
     // The Platform Owner's registered payment phone receives central-account SMS.
     // A matching admin deposit is credited automatically and atomically.
     let adminWalletDepositMatch = null;
-    if (p_payment_method === "Telebirr") {
+    if (incomingTelebirr) {
       const pendingWalletDeposits = await fetch(
         `${env.SUPABASE_URL}/rest/v1/mega_power_admin_wallet_deposits?select=id&telegram_user_id=not.is.null&payment_method=eq.Telebirr&transaction_reference=eq.${encodeURIComponent(reference)}&amount=eq.${amountValue}&status=eq.pending&limit=2`,
         {

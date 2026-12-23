@@ -1,5 +1,6 @@
-// MEGA POWER - Secure Admin Game Details API
-// File: functions/api/admin/game-details.js
+// MEGA POWER - Secure Admin Game Details and Reservation API
+// GET loads an administrator's game details.
+// POST securely reserves player numbers using wallet or verified direct payment.
 
 import {
   authenticateAdminRequest,
@@ -32,6 +33,12 @@ async function authenticateGameDetailsAdmin(request, env) {
   return admin;
 }
 
+function errorStatus(message) {
+  if (message.startsWith("401:")) return 401;
+  if (message.startsWith("403:")) return 403;
+  return 400;
+}
+
 export async function onRequestGet({ request, env }) {
   try {
     const admin = await authenticateGameDetailsAdmin(request, env);
@@ -46,7 +53,6 @@ export async function onRequestGet({ request, env }) {
       }, 400);
     }
 
-    // Validate UUID format.
     const uuidPattern =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -57,11 +63,10 @@ export async function onRequestGet({ request, env }) {
       }, 400);
     }
 
-    // Platform owner can inspect any game.
-    // Ordinary administrators can inspect only their own games.
+    // Platform Owner can inspect any game. Other managers can inspect
+    // only games assigned to their Telegram account.
     let gameQuery =
-      "games" +
-      "?id=eq." + encodeURIComponent(gameId);
+      "games?id=eq." + encodeURIComponent(gameId);
 
     if (!admin.isPlatformOwner) {
       gameQuery +=
@@ -70,8 +75,7 @@ export async function onRequestGet({ request, env }) {
     }
 
     gameQuery +=
-      "&select=id,name,total_numbers,group_size,entry_fee,currency,reservation_policy,status,created_at" +
-      "&limit=1";
+      "&select=id,name,total_numbers,group_size,entry_fee,currency,reservation_policy,status,created_at&limit=1";
 
     const games = await supabaseRequest(env, gameQuery);
 
@@ -82,56 +86,153 @@ export async function onRequestGet({ request, env }) {
       }, 404);
     }
 
-    const game = games[0];
-
-    // Load related records only after confirming game access.
     const encodedGameId = encodeURIComponent(gameId);
 
     const [slots, participants, payments] = await Promise.all([
       supabaseRequest(
         env,
-        "number_slots" +
-          "?game_id=eq." + encodedGameId +
-          "&select=id,game_id,number,group_number,status,participant_id,reserved_at,created_at" +
-          "&order=number.asc"
+        "number_slots?game_id=eq." + encodedGameId +
+        "&select=id,game_id,number,group_number,status,participant_id,reserved_at,created_at&order=number.asc"
       ),
-
       supabaseRequest(
         env,
-        "participants" +
-          "?game_id=eq." + encodedGameId +
-          "&select=id,game_id,telegram_user_id,full_name,created_at" +
-          "&order=created_at.desc"
+        "participants?game_id=eq." + encodedGameId +
+        "&select=id,game_id,telegram_user_id,full_name,created_at&order=created_at.desc"
       ),
-
       supabaseRequest(
         env,
-        "payments" +
-          "?game_id=eq." + encodedGameId +
-          "&select=id,game_id,participant_id,amount,payment_method,transaction_reference,status,confirmed_at,created_at" +
-          "&order=created_at.desc"
+        "payments?game_id=eq." + encodedGameId +
+        "&select=id,game_id,participant_id,amount,payment_method,transaction_reference,status,confirmed_at,created_at&order=created_at.desc"
       )
     ]);
 
     return json({
       success: true,
-      game,
+      game: games[0],
       slots: slots || [],
       participants: participants || [],
       payments: payments || []
     });
 
   } catch (error) {
-    const message = error.message || "Unable to load game details.";
-
-    let status = 500;
-
-    if (message.startsWith("401:")) status = 401;
-    if (message.startsWith("403:")) status = 403;
+    const message = String(error.message || "Unable to load game details.");
+    const status = errorStatus(message);
 
     return json({
       success: false,
-      error: message.replace(/^(401|403):\s*/, "")
+      error: message.replace(/^(401|403):\\s*/, "")
+    }, status);
+  }
+}
+
+// MEGA_POWER: Admin-assisted reservation of a player's selected numbers.
+// The database RPC enforces game ownership, available slots, wallet balance,
+// payment recording, wallet deduction, and administrator audit history.
+export async function onRequestPost({ request, env }) {
+  try {
+    const admin = await authenticateGameDetailsAdmin(request, env);
+    const body = await request.json();
+
+    const gameId = String(body?.game_id || "").trim();
+    const playerId = String(body?.player_telegram_user_id || "").trim();
+    const playerName = String(body?.player_name || "").trim();
+    const numbers = body?.numbers;
+    const paymentMode = String(body?.payment_mode || "").trim().toLowerCase();
+    const paymentAmount = Number(body?.payment_amount);
+    const paymentMethod = body?.payment_method
+      ? String(body.payment_method).trim()
+      : null;
+    const transactionReference = body?.transaction_reference
+      ? String(body.transaction_reference).trim()
+      : null;
+
+    const uuidPattern =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    if (!uuidPattern.test(gameId)) {
+      return json({ success: false, error: "A valid game ID is required." }, 400);
+    }
+
+    if (!/^[1-9]\\d*$/.test(playerId) || !Number.isSafeInteger(Number(playerId))) {
+      return json({ success: false, error: "Enter a valid player Telegram ID." }, 400);
+    }
+
+    if (playerName.length < 2 || playerName.length > 60 || /[<>]/.test(playerName)) {
+      return json({ success: false, error: "Enter a valid player name." }, 400);
+    }
+
+    if (
+      !Array.isArray(numbers) ||
+      numbers.length < 1 ||
+      numbers.length > 1000 ||
+      numbers.some(number => !Number.isSafeInteger(number) || number < 1) ||
+      new Set(numbers).size !== numbers.length
+    ) {
+      return json({ success: false, error: "Select valid, unique game numbers." }, 400);
+    }
+
+    if (!["wallet", "direct"].includes(paymentMode)) {
+      return json({ success: false, error: "Choose a valid payment mode." }, 400);
+    }
+
+    if (!Number.isSafeInteger(paymentAmount) || paymentAmount < 1) {
+      return json({ success: false, error: "The reservation payment amount is invalid." }, 400);
+    }
+
+    if (
+      paymentMode === "direct" &&
+      (!paymentMethod || paymentMethod.length > 80 || paymentMethod.toLowerCase() === "wallet")
+    ) {
+      return json({ success: false, error: "Enter a valid direct payment method." }, 400);
+    }
+
+    if (transactionReference && transactionReference.length > 150) {
+      return json({ success: false, error: "Transaction reference is too long." }, 400);
+    }
+
+    const adminRole = admin.isPlatformOwner
+      ? "super_admin"
+      : (admin.roles?.[0]?.role_key || "admin");
+
+    const reservation = await supabaseRequest(
+      env,
+      "rpc/mega_power_admin_reserve_player_numbers",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          p_admin_telegram_user_id: admin.telegramUserId,
+          p_admin_role: adminRole,
+          p_game_id: gameId,
+          p_player_telegram_user_id: playerId,
+          p_player_name: playerName,
+          p_numbers: numbers,
+          p_payment_mode: paymentMode,
+          p_payment_amount: paymentAmount,
+          p_payment_method: paymentMethod,
+          p_transaction_reference: transactionReference
+        })
+      }
+    );
+
+    if (!reservation || reservation.success !== true) {
+      return json({
+        success: false,
+        error: reservation?.error || "The reservation could not be completed."
+      }, 400);
+    }
+
+    return json({
+      success: true,
+      reservation
+    });
+
+  } catch (error) {
+    const message = String(error.message || "Unable to complete reservation.");
+    const status = errorStatus(message);
+
+    return json({
+      success: false,
+      error: message.replace(/^(401|403):\\s*/, "")
     }, status);
   }
 }

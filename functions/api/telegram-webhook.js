@@ -13,6 +13,7 @@ export async function onRequestGet({ request, env }) {
       "";
 
     sms = (url.searchParams.get("sms") || "").trim();
+    const smsSender = (url.searchParams.get("sender") || "").trim();
 
     if (!deviceSecret.trim()) {
       return json({ success: false, error: "Device authentication required" }, 401);
@@ -101,7 +102,8 @@ export async function onRequestGet({ request, env }) {
 
     const cbeMessage =
       /mbreciept\.cbe\.com\.et/i.test(sms) ||
-      /\bCBE\b/i.test(sms);
+      /\bCBE\b/i.test(sms) ||
+      /^CBE$/i.test(smsSender);
 
     if (cbeMessage) {
       // CBE stage 1: save the authenticated SMS only.

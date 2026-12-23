@@ -247,6 +247,36 @@
       </div>
     </section>
 
+    <!-- MEGA POWER ADMIN SELF-SERVICE DEPOSIT PAGE -->
+    <section class="card" id="adminSelfDepositCard">
+      <h2>Deposit to My Admin Wallet</h2>
+      <p class="muted">Recharge your administrator wallet directly using the Platform Owner's central payment accounts. Verified Telebirr payments are credited automatically without manual approval.</p>
+      <div class="notice" id="adminDepositAccountNotice">Loading central payment accounts...</div>
+      <form id="adminSelfDepositForm">
+        <label for="adminSelfDepositMethod">Payment Method</label>
+        <select id="adminSelfDepositMethod" required>
+          <option value="Telebirr">Telebirr</option>
+          <option value="CBE">CBE</option>
+        </select>
+        <label for="adminSelfDepositAmount">Amount (ETB)</label>
+        <input type="number" id="adminSelfDepositAmount" min="1" max="1000000000" step="1" placeholder="Enter amount" required>
+        <label for="adminSelfDepositReference">Transaction Reference</label>
+        <input type="text" id="adminSelfDepositReference" maxlength="120" placeholder="Enter the exact receipt reference" required>
+        <button type="submit" class="success" id="adminSelfDepositSubmit">Submit Deposit</button>
+      </form>
+      <p class="muted" id="adminSelfDepositHelp">After sending the money, submit the exact transaction reference. Never submit a reference for a payment you did not make.</p>
+      <div class="top-actions">
+        <h3 style="margin-right:auto;">My Deposit History</h3>
+        <button type="button" class="secondary" onclick="loadAdminWalletDeposits()">Refresh Deposits</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Method</th><th>Amount (ETB)</th><th>Reference</th><th>Status</th></tr></thead>
+          <tbody id="adminWalletDepositRows"><tr><td colspan="5">Loading deposits...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- MEGA POWER PAYMENT DEVICE MANAGEMENT -->
     <section class="card" id="paymentDevicesCard">
       <h2>Payment Devices</h2>
@@ -728,6 +758,7 @@ async function initialize() {
     }
 
     await loadAdminWallet();
+    await loadAdminWalletDeposits();
     await loadPaymentDevices();
     await loadPaymentAccounts();
 
@@ -810,6 +841,98 @@ function formatDate(value) {
      if (button) button.disabled = false;
    }
  }
+
+// -----------------------------------------------------
+// MEGA POWER ADMIN SELF-SERVICE WALLET DEPOSITS
+// -----------------------------------------------------
+
+let adminWalletDepositAccounts = [];
+
+function renderAdminDepositAccount() {
+  const method = document.getElementById("adminSelfDepositMethod").value;
+  const account = adminWalletDepositAccounts.find(item => item.payment_method === method);
+  const notice = document.getElementById("adminDepositAccountNotice");
+  const help = document.getElementById("adminSelfDepositHelp");
+  if (!account) {
+    notice.textContent = "The Platform Owner has not configured an active central " + method + " account.";
+    help.textContent = method === "CBE"
+      ? "CBE deposits are listed as pending until CBE receipt verification is enabled."
+      : "Please contact the Platform Owner to configure the central Telebirr account.";
+    return;
+  }
+  notice.textContent = method + " • " + account.account_holder_name + " • " +
+    account.account_identifier + (account.account_label ? " • " + account.account_label : "");
+  help.textContent = method === "CBE"
+    ? "CBE automatic verification is not enabled yet. Do not expect an instant wallet credit for CBE deposits."
+    : "Send the exact amount to this account, then submit your Telebirr transaction reference. Your wallet is credited automatically when the central payment phone receives the matching SMS.";
+}
+
+async function loadAdminWalletDeposits() {
+  const rows = document.getElementById("adminWalletDepositRows");
+  rows.innerHTML = "<tr><td colspan='5'>Loading deposits...</td></tr>";
+  try {
+    const result = await api("/api/admin/wallet-deposits");
+    adminWalletDepositAccounts = Array.isArray(result.accounts) ? result.accounts : [];
+    renderAdminDepositAccount();
+    rows.replaceChildren();
+    const deposits = Array.isArray(result.deposits) ? result.deposits : [];
+    if (!deposits.length) {
+      rows.innerHTML = "<tr><td colspan='5'>No deposits submitted yet.</td></tr>";
+      return;
+    }
+    deposits.forEach(deposit => {
+      const row = document.createElement("tr");
+      [
+        formatDate(deposit.created_at),
+        deposit.payment_method,
+        Number(deposit.amount || 0).toFixed(2),
+        deposit.transaction_reference,
+        deposit.status
+      ].forEach((value, index) => {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        if (index === 4) cell.className = value === "verified" ? "active" : value === "rejected" ? "revoked" : "suspended";
+        row.appendChild(cell);
+      });
+      rows.appendChild(row);
+    });
+  } catch (error) {
+    rows.innerHTML = "<tr><td colspan='5'>" + String(error.message).replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[ch])) + "</td></tr>";
+  }
+}
+
+document.getElementById("adminSelfDepositMethod").addEventListener("change", renderAdminDepositAccount);
+
+document.getElementById("adminSelfDepositForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  hideMessage();
+  const button = document.getElementById("adminSelfDepositSubmit");
+  const payment_method = document.getElementById("adminSelfDepositMethod").value;
+  const amount = Number(document.getElementById("adminSelfDepositAmount").value);
+  const transaction_reference = document.getElementById("adminSelfDepositReference").value.trim();
+  if (!adminWalletDepositAccounts.some(item => item.payment_method === payment_method)) {
+    showMessage("No active central " + payment_method + " account is configured.", true);
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "Submitting...";
+  try {
+    const result = await api("/api/admin/wallet-deposits", {
+      method: "POST",
+      body: JSON.stringify({ payment_method, amount, transaction_reference })
+    });
+    showMessage(result.message || "Deposit request submitted.");
+    document.getElementById("adminSelfDepositAmount").value = "";
+    document.getElementById("adminSelfDepositReference").value = "";
+    await loadAdminWalletDeposits();
+    await loadAdminWallet();
+  } catch (error) {
+    showMessage(error.message, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Submit Deposit";
+  }
+});
 
 // -----------------------------------------------------
 // PAYMENT DEVICES

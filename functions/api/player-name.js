@@ -30,9 +30,10 @@ async function verifyTelegram(initData, botToken) {
 
   const encoder = new TextEncoder();
 
+  // Correct Telegram Web App HMAC derivation.
   const secretKey = await crypto.subtle.importKey(
     "raw",
-    encoder.encode("WebAppData"),
+    encoder.encode(botToken),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"]
@@ -41,7 +42,7 @@ async function verifyTelegram(initData, botToken) {
   const secret = await crypto.subtle.sign(
     "HMAC",
     secretKey,
-    encoder.encode(botToken)
+    encoder.encode("WebAppData")
   );
 
   const verificationKey = await crypto.subtle.importKey(
@@ -139,18 +140,16 @@ export async function onRequestPost({ request, env }) {
 
     const supabaseUrl = env.SUPABASE_URL;
     const supabaseKey = env.SUPABASE_SERVICE_ROLE_KEY;
+    const botToken = env.MEGA_POWER_ADMIN_BOT_TOKEN;
 
-    if (!supabaseUrl || !supabaseKey || !env.MEGA_POWER_ADMIN_BOT_TOKEN) {
+    if (!supabaseUrl || !supabaseKey || !botToken) {
       throw new Error("Server configuration is missing.");
     }
 
-    const user = await verifyTelegram(
-      initData,
-      env.MEGA_POWER_ADMIN_BOT_TOKEN
-    );
+    const user = await verifyTelegram(initData, botToken);
 
     const response = await fetch(
-      `${supabaseUrl}/rest/v1/participants?game_id=eq.${gameId}&telegram_user_id=eq.${user.id}`,
+      `${supabaseUrl}/rest/v1/participants?game_id=eq.${encodeURIComponent(gameId)}&telegram_user_id=eq.${user.id}`,
       {
         method: "PATCH",
         headers: {
@@ -192,12 +191,18 @@ export async function onRequestPost({ request, env }) {
     });
 
   } catch (error) {
+    const message = error.message || "Unable to update display name.";
+
     return Response.json(
       {
         success: false,
-        error: error.message || "Unable to update display name."
+        error: message
       },
-      { status: 500 }
+      {
+        status:
+          message.includes("Telegram authentication") ||
+          message.includes("Telegram session") ? 401 : 500
+      }
     );
   }
 }

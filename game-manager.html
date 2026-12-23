@@ -240,7 +240,7 @@ button:disabled {
 
 <section class="panel hidden" id="createPanel">
   <h2>Create New Game</h2>
-  <p class="subtitle">Configure your game before launching it.</p>
+  <p class="subtitle">Your game will be launched automatically after creation. The free trial or 2% commission is applied immediately.</p>
 
   <form id="createForm">
 
@@ -314,7 +314,7 @@ button:disabled {
   <div class="meta">
     Free trials: 1 per administrator account.<br>
     Standard commission: 2% of the game's maximum entry value.<br>
-    Commission is applied when a draft game is started.
+    The free trial or 2% commission is applied immediately when you create a game.
   </div>
 </section>
 
@@ -656,7 +656,7 @@ document.getElementById("createForm").addEventListener("submit", async event => 
       body: JSON.stringify(payload)
     });
 
-    showMessage("Game created successfully. Game ID: " + result.game_id);
+    showMessage("Game created and launched successfully. Your free trial or 2% commission has been applied. Game ID: " + result.game_id);
 
     document.getElementById("createForm").reset();
 

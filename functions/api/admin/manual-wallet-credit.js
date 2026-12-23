@@ -104,7 +104,7 @@ export async function onRequestPost({ request, env }) {
 
     return json({
       success: false,
-      error: message.replace(/^(401|403):\\s*/, "")
+      error: message.replace(/^(401|403):\s*/, "")
     }, status);
   }
 }

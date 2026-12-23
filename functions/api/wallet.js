@@ -1,94 +1,11 @@
 
-// MEGA POWER - Player Shared Wallet Balance API
-// Uses the dedicated MEGA POWER Telegram bot token.
+ // MEGA POWER - Player Shared Wallet Balance API
+ // Supports Telegram authentication from both MEGA POWER bots.
+ // Uses the shared Telegram authentication utility.
 
-async function verifyTelegram(initData, botToken) {
-  if (!botToken) {
-    throw new Error("MEGA_POWER_ADMIN_BOT_TOKEN is not configured.");
-  }
-
-  const params = new URLSearchParams(initData);
-  const receivedHash = params.get("hash");
-
-  if (!receivedHash || !/^[a-f0-9]{64}$/i.test(receivedHash)) {
-    throw new Error("Invalid Telegram authentication data.");
-  }
-
-  const authDate = Number(params.get("auth_date"));
-  const now = Math.floor(Date.now() / 1000);
-
-  if (!authDate || now - authDate > 86400 || authDate > now + 60) {
-    throw new Error("Telegram session expired. Reopen the Mini App.");
-  }
-
-  params.delete("hash");
-
-  const dataCheckString = [...params.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, value]) => `${key}=${value}`)
-    .join("\n");
-
-  const encoder = new TextEncoder();
-
-  // Correct Telegram Web App HMAC derivation.
-  const secretKey = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(botToken),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-
-  const secret = await crypto.subtle.sign(
-    "HMAC",
-    secretKey,
-    encoder.encode("WebAppData")
-  );
-
-  const verificationKey = await crypto.subtle.importKey(
-    "raw",
-    secret,
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    verificationKey,
-    encoder.encode(dataCheckString)
-  );
-
-  const calculatedHash = [...new Uint8Array(signature)]
-    .map(byte => byte.toString(16).padStart(2, "0"))
-    .join("");
-
-  let difference = 0;
-
-  for (let i = 0; i < 64; i++) {
-    difference |=
-      calculatedHash.charCodeAt(i) ^
-      receivedHash.toLowerCase().charCodeAt(i);
-  }
-
-  if (difference !== 0) {
-    throw new Error("Telegram authentication failed.");
-  }
-
-  let user;
-
-  try {
-    user = JSON.parse(params.get("user") || "null");
-  } catch {
-    throw new Error("Invalid Telegram user data.");
-  }
-
-  if (!Number.isSafeInteger(user?.id) || user.id <= 0) {
-    throw new Error("Telegram user not found.");
-  }
-
-  return user;
-}
+import {
+  verifyMegaPowerTelegramUser
+} from "../_lib/mega-power-telegram-auth.js";
 
 export async function onRequestPost({ request, env }) {
   try {
@@ -107,13 +24,16 @@ export async function onRequestPost({ request, env }) {
 
     const supabaseUrl = env.SUPABASE_URL;
     const supabaseKey = env.SUPABASE_SERVICE_ROLE_KEY;
-    const botToken = env.MEGA_POWER_ADMIN_BOT_TOKEN;
 
-    if (!supabaseUrl || !supabaseKey || !botToken) {
+    if (!supabaseUrl || !supabaseKey) {
       throw new Error("Server configuration is missing.");
     }
 
-    const user = await verifyTelegram(initData, botToken);
+    // Accepts either the original bot or the Admin bot.
+    const user = await verifyMegaPowerTelegramUser(
+      initData,
+      env
+    );
 
     const walletUrl =
       `${supabaseUrl}/rest/v1/wallets` +
@@ -169,7 +89,13 @@ export async function onRequestPost({ request, env }) {
     );
 
   } catch (error) {
-    const message = error.message || "Unable to load wallet balance.";
+    const message =
+      error.message || "Unable to load wallet balance.";
+
+    const isAuthError =
+      message.includes("Telegram") ||
+      message.includes("authentication") ||
+      message.includes("Authentication");
 
     return Response.json(
       {
@@ -177,9 +103,7 @@ export async function onRequestPost({ request, env }) {
         error: message
       },
       {
-        status:
-          message.includes("Telegram authentication") ||
-          message.includes("Telegram session") ? 401 : 500,
+        status: isAuthError ? 401 : 500,
         headers: {
           "Cache-Control": "no-store"
         }

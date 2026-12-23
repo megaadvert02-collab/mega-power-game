@@ -120,7 +120,7 @@ export async function onRequestGet({ request, env }) {
 
     return json({
       success: false,
-      error: message.replace(/^(401|403):\\s*/, "")
+      error: message.replace(/^(401|403):\s*/, "")
     }, status);
   }
 }
@@ -153,7 +153,7 @@ export async function onRequestPost({ request, env }) {
       return json({ success: false, error: "A valid game ID is required." }, 400);
     }
 
-    if (!/^[1-9]\\d*$/.test(playerId) || !Number.isSafeInteger(Number(playerId))) {
+    if (!/^[1-9]\d*$/.test(playerId) || !Number.isSafeInteger(Number(playerId))) {
       return json({ success: false, error: "Enter a valid player Telegram ID." }, 400);
     }
 
@@ -232,7 +232,7 @@ export async function onRequestPost({ request, env }) {
 
     return json({
       success: false,
-      error: message.replace(/^(401|403):\\s*/, "")
+      error: message.replace(/^(401|403):\s*/, "")
     }, status);
   }
 }

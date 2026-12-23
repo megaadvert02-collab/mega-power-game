@@ -1,7 +1,7 @@
-
-// MEGA POWER - Dynamic Player Display Name Update API
-// Supports both MEGA POWER Telegram bots.
-// Preserves existing player-name validation and database behavior.
+// MEGA POWER - Player Display Name Create / Update API
+// Supports both configured MEGA POWER Telegram bots.
+// Creates a participant profile before the first reservation, or updates
+// the existing participant name without reserving numbers or charging a wallet.
 
 import {
   verifyMegaPowerTelegramUser
@@ -62,57 +62,61 @@ export async function onRequestPost({ request, env }) {
       throw new Error("Server configuration is missing.");
     }
 
-    // Accept either configured Telegram bot.
-    const user = await verifyMegaPowerTelegramUser(
-      initData,
-      env
-    );
+    // Authenticate the player using either configured Telegram bot.
+    const user = await verifyMegaPowerTelegramUser(initData, env);
 
+    // Upsert the participant profile by its existing unique identity:
+    // (game_id, telegram_user_id). This does not reserve numbers or charge
+    // the player's wallet. A later reserve_numbers call reuses this row.
     const response = await fetch(
-      `${supabaseUrl}/rest/v1/participants?game_id=eq.${encodeURIComponent(gameId)}&telegram_user_id=eq.${user.id}`,
+      `${supabaseUrl}/rest/v1/participants?on_conflict=game_id,telegram_user_id`,
       {
-        method: "PATCH",
+        method: "POST",
         headers: {
           apikey: supabaseKey,
           Authorization: `Bearer ${supabaseKey}`,
           "Content-Type": "application/json",
-          Prefer: "return=representation"
+          Prefer: "resolution=merge-duplicates,return=representation"
         },
         body: JSON.stringify({
+          game_id: gameId,
+          telegram_user_id: String(user.id),
           full_name: playerName
         })
       }
     );
 
-    const result = await response.json();
+    const responseText = await response.text();
+    let result = null;
+
+    try {
+      result = responseText ? JSON.parse(responseText) : null;
+    } catch {
+      throw new Error("Unexpected response from Supabase.");
+    }
 
     if (!response.ok) {
       throw new Error(
         result?.message ||
         result?.details ||
-        "Could not update your name."
+        result?.hint ||
+        "Could not save your player name."
       );
     }
 
     if (!Array.isArray(result) || result.length === 0) {
-      return Response.json(
-        {
-          success: false,
-          error: "You must participate in this game before editing your name."
-        },
-        { status: 404 }
-      );
+      throw new Error("Your player name could not be saved. Please try again.");
     }
 
     return Response.json({
       success: true,
-      message: "Your display name has been updated.",
-      displayName: playerName
+      message: "Your player name has been saved.",
+      displayName: playerName,
+      participant_id: result[0].id
     });
 
   } catch (error) {
-    const message =
-      error.message || "Unable to update display name.";
+    const message = error.message || "Unable to save your player name.";
 
     const isAuthError =
       message.includes("Telegram") ||

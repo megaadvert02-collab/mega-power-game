@@ -400,6 +400,38 @@ async function loadNumbers() {
   }
 }
 
+// MEGA_POWER: Restore the saved player name when the same player returns to this game.
+async function loadPlayerProfile() {
+  const data = initData();
+
+  if (!data || !gameId) return;
+
+  try {
+    const response = await fetch(
+      "/api/player-name?game_id=" + encodeURIComponent(gameId),
+      {
+        method: "GET",
+        headers: { "X-Telegram-Init-Data": data },
+        cache: "no-store"
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || "Could not load your saved player name.");
+    }
+
+    // Do not overwrite text the player has already started entering.
+    if (result.exists && result.displayName && !playerDisplayName.value.trim()) {
+      playerDisplayName.value = result.displayName;
+      nameMessage.textContent = "Welcome back. Your saved player name has been loaded.";
+    }
+  } catch (error) {
+    nameMessage.textContent = "Could not restore your saved name: " + error.message;
+  }
+}
+
 async function loadWallet() {
   const data = initData();
 
@@ -602,6 +634,7 @@ if (!gameId) {
 } else {
   loadNumbers();
   loadWallet();
+  loadPlayerProfile();
 }
 </script>
 </body>

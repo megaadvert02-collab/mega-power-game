@@ -1,7 +1,8 @@
 
 // MEGA POWER - Shared Telegram Mini App Authentication
-// Supports both the original MEGA POWER bot and the Admin bot.
-// Never returns or exposes either bot token.
+// Supports both the original MEGA POWER bot and the Admin bot
+// for customer-facing APIs.
+// Admin Panel authentication remains Admin-bot-only.
 
 function toHex(buffer) {
   return [...new Uint8Array(buffer)]
@@ -12,11 +13,12 @@ function toHex(buffer) {
 async function calculateTelegramHash(dataCheckString, botToken) {
   const encoder = new TextEncoder();
 
-  // Telegram Web App secret key:
-  // HMAC-SHA256(key = "WebAppData", data = botToken)
+  // Correct Telegram HMAC derivation:
+  // HMAC key = bot token
+  // HMAC data = "WebAppData"
   const secretKey = await crypto.subtle.importKey(
     "raw",
-    encoder.encode("WebAppData"),
+    encoder.encode(botToken),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"]
@@ -25,10 +27,9 @@ async function calculateTelegramHash(dataCheckString, botToken) {
   const secret = await crypto.subtle.sign(
     "HMAC",
     secretKey,
-    encoder.encode(botToken)
+    encoder.encode("WebAppData")
   );
 
-  // Calculate the final HMAC using the derived secret.
   const validationKey = await crypto.subtle.importKey(
     "raw",
     secret,
@@ -110,8 +111,6 @@ export async function verifyMegaPowerTelegramUser(initData, env) {
     throw new Error("Telegram session expired. Reopen the Mini App.");
   }
 
-  // Telegram requires every field except "hash" to be included
-  // in the alphabetically sorted data-check string.
   params.delete("hash");
 
   const dataCheckString = [...params.entries()]
@@ -119,8 +118,6 @@ export async function verifyMegaPowerTelegramUser(initData, env) {
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
 
-  // Try both configured bots. The matching token identifies
-  // which bot launched the Telegram Mini App.
   let verified = false;
 
   for (const botToken of botTokens) {

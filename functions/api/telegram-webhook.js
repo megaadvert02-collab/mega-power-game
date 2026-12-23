@@ -117,7 +117,12 @@ export async function onRequestGet({ request, env }) {
         return json({
           success: false,
           paymentMethod: "CBE",
-          error: "Could not extract CBE amount, receipt token, or receiving account"
+          error: "Could not extract all required CBE SMS fields",
+          extracted: {
+            amount: Boolean(cbeAmountMatch),
+            receiptToken: Boolean(cbeTokenMatch),
+            receivingAccount: Boolean(cbeReceivingAccountMatch)
+          }
         }, 400);
       }
 

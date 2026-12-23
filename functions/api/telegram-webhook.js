@@ -106,88 +106,115 @@ export async function onRequestGet({ request, env }) {
       /^CBE$/i.test(smsSender);
 
     if (cbeMessage) {
-      // CBE stage 1: save the authenticated SMS only.
-      // Receipt verification and wallet credit happen in a separate flow.
-      const cbeAmountMatch = sms.match(/(?:transferred|received)\s+ETB\s*([\d,]+(?:\.\d{1,2})?)/i)
-        || sms.match(/ETB\s*([\d,]+(?:\.\d{1,2})?)/i);
-      const cbeTokenMatch = sms.match(/mbreciept\.cbe\.com\.et\/v2-([A-Za-z0-9]+)/i);
-      // Accept common CBE wording and masked account formats. The fallback
-      // searches only shortly after "to", so it does not confuse the sender
-      // account earlier in the SMS with the receiving account.
-      const cbeReceivingAccountMatch =
-        sms.match(/\\bto\\b[\\s:,-]*(?:account|a\\/c|acct)\\b[\\s:,-]*(?:number|no\\.?)?\\s*([*xX•●\\d][*xX•●\\d\\s-]{4,})/i)
-        || sms.match(/\\bto\\b[\\s\\S]{0,60}?([*xX•●\\d][*xX•●\\d\\s-]{5,})/i);
+      // CBE stage 1: persist the authenticated raw SMS immediately.
+      // Parsing/enrichment and receipt verification are deliberately separate.
+      const cbeAmountMatch = sms.match(/(?:transferred|received)\\s+ETB\\s*([\\d,]+(?:\\.\\d{1,2})?)/i)
+        || sms.match(/ETB\\s*([\\d,]+(?:\\.\\d{1,2})?)/i);
+      const cbeTokenMatch = sms.match(/mbreciept\\.cbe\\.com\\.et\\/v2-([A-Za-z0-9]+)/i);
+      const cbeAmountNumber = cbeAmountMatch
+        ? Math.round(Number(cbeAmountMatch[1].replace(/,/g, "")))
+        : 0;
+      const cbeReference = cbeTokenMatch
+        ? cbeTokenMatch[1]
+        : "RAW-" + Array.from(new Uint8Array(await crypto.subtle.digest(
+            "SHA-256", new TextEncoder().encode(sms)
+          ))).map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
 
-      if (!cbeAmountMatch || !cbeTokenMatch || !cbeReceivingAccountMatch) {
+      if (!Number.isSafeInteger(cbeAmountNumber) || cbeAmountNumber < 0) {
         return json({
           success: false,
           paymentMethod: "CBE",
-          error: "Could not extract all required CBE SMS fields",
-          extracted: {
-            amount: Boolean(cbeAmountMatch),
-            receiptToken: Boolean(cbeTokenMatch),
-            receivingAccount: Boolean(cbeReceivingAccountMatch)
+          error: "CBE amount could not be safely stored"
+        }, 400);
+      }
+
+      // Avoid duplicate raw rows when MacroDroid retries the same receipt.
+      const existingQuery = new URLSearchParams({
+        select: "id,transaction_reference,amount,status",
+        payment_method: "eq.CBE",
+        transaction_reference: `eq.${cbeReference}`,
+        admin_telegram_user_id: `eq.${device.telegram_user_id}`,
+        device_id: `eq.${device.id}`,
+        limit: "1"
+      });
+      const existingResponse = await fetch(
+        `${env.SUPABASE_URL}/rest/v1/incoming_payment_sms?${existingQuery}`,
+        {
+          headers: {
+            "apikey": supabaseKey,
+            "Authorization": `Bearer ${supabaseKey}`,
+            "Accept": "application/json"
           }
-        }, 400);
-      }
-
-      const cbeAmountNumber = Number(cbeAmountMatch[1].replace(/,/g, ""));
-      const receivingDigits = cbeReceivingAccountMatch[1].replace(/\D/g, "");
-      const receivingLast4 = receivingDigits.slice(-4);
-
-      if (!Number.isSafeInteger(cbeAmountNumber) || cbeAmountNumber <= 0 || receivingLast4.length !== 4) {
+        }
+      );
+      if (!existingResponse.ok) {
         return json({
           success: false,
           paymentMethod: "CBE",
-          error: "CBE amount or receiving account is invalid"
-        }, 400);
+          error: "Could not check for an existing CBE SMS",
+          stage: "CBE raw SMS lookup"
+        }, 500);
+      }
+      const existingRows = await existingResponse.json();
+      if (Array.isArray(existingRows) && existingRows.length > 0) {
+        return json({
+          success: true,
+          paymentMethod: "CBE",
+          saved: true,
+          duplicate: true,
+          recordId: existingRows[0].id,
+          walletCredited: false,
+          message: "CBE SMS was already saved. Receipt verification is still required."
+        });
       }
 
-      const cbeSaveResponse = await fetch(
-        `${env.SUPABASE_URL}/rest/v1/rpc/mega_power_receive_cbe_admin_sms`,
+      const rawSaveResponse = await fetch(
+        `${env.SUPABASE_URL}/rest/v1/incoming_payment_sms`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             "apikey": supabaseKey,
-            "Authorization": `Bearer ${supabaseKey}`
+            "Authorization": `Bearer ${supabaseKey}`,
+            "Prefer": "return=representation"
           },
           body: JSON.stringify({
-            p_device_id: device.id,
-            p_admin_telegram_user_id: device.telegram_user_id,
-            p_receipt_token: cbeTokenMatch[1],
-            p_amount: cbeAmountNumber,
-            p_sms_message: sms,
-            p_receiving_account_last4: receivingLast4
+            payment_method: "CBE",
+            transaction_reference: cbeReference,
+            amount: cbeAmountNumber,
+            sms_message: sms,
+            status: "unmatched",
+            admin_telegram_user_id: device.telegram_user_id,
+            device_id: device.id
           })
         }
       );
-
-      const cbeSaveText = await cbeSaveResponse.text();
-      let cbeSaveResult;
+      const rawSaveText = await rawSaveResponse.text();
+      let rawSaveRows = null;
       try {
-        cbeSaveResult = cbeSaveText ? JSON.parse(cbeSaveText) : null;
+        rawSaveRows = rawSaveText ? JSON.parse(rawSaveText) : null;
       } catch {
-        throw new Error("Supabase returned an invalid CBE SMS-saving response");
+        throw new Error("Supabase returned an invalid raw CBE SMS-saving response");
       }
-
-      if (!cbeSaveResponse.ok || !cbeSaveResult?.success) {
+      if (!rawSaveResponse.ok) {
         return json({
           success: false,
           paymentMethod: "CBE",
-          error: cbeSaveResult?.message || "CBE SMS could not be saved",
-          stage: "CBE SMS database save"
+          error: rawSaveRows?.message || rawSaveRows?.hint || "CBE raw SMS could not be saved",
+          stage: "CBE raw SMS database save"
         }, 500);
       }
 
       return json({
         success: true,
         paymentMethod: "CBE",
-        amount: cbeAmountNumber,
-        receiptToken: cbeTokenMatch[1],
         saved: true,
+        recordId: Array.isArray(rawSaveRows) ? rawSaveRows[0]?.id : null,
+        amount: cbeAmountNumber,
+        receiptToken: cbeTokenMatch?.[1] || null,
+        parsedReceivingAccount: false,
         walletCredited: false,
-        message: "CBE SMS saved. Receipt verification is still required."
+        message: "Raw CBE SMS saved. Extraction and receipt verification will happen afterward."
       });
     }
 

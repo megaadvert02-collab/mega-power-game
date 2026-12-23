@@ -104,12 +104,79 @@ export async function onRequestGet({ request, env }) {
       /\bCBE\b/i.test(sms);
 
     if (cbeMessage) {
+      // CBE stage 1: save the authenticated SMS only.
+      // Receipt verification and wallet credit happen in a separate flow.
+      const cbeAmountMatch = sms.match(/(?:transferred|received)\\s+ETB\\s*([\\d,]+(?:\\.\\d{1,2})?)/i)
+        || sms.match(/ETB\\s*([\\d,]+(?:\\.\\d{1,2})?)/i);
+      const cbeTokenMatch = sms.match(/mbreciept\\.cbe\\.com\\.et\\/v2-([A-Za-z0-9]+)/i);
+      const cbeReceivingAccountMatch = sms.match(/to\\s+account\\s+([*\\d]+)/i);
+
+      if (!cbeAmountMatch || !cbeTokenMatch || !cbeReceivingAccountMatch) {
+        return json({
+          success: false,
+          paymentMethod: "CBE",
+          error: "Could not extract CBE amount, receipt token, or receiving account"
+        }, 400);
+      }
+
+      const cbeAmountNumber = Number(cbeAmountMatch[1].replace(/,/g, ""));
+      const receivingDigits = cbeReceivingAccountMatch[1].replace(/\\D/g, "");
+      const receivingLast4 = receivingDigits.slice(-4);
+
+      if (!Number.isSafeInteger(cbeAmountNumber) || cbeAmountNumber <= 0 || receivingLast4.length !== 4) {
+        return json({
+          success: false,
+          paymentMethod: "CBE",
+          error: "CBE amount or receiving account is invalid"
+        }, 400);
+      }
+
+      const cbeSaveResponse = await fetch(
+        `${env.SUPABASE_URL}/rest/v1/rpc/mega_power_receive_cbe_admin_sms`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": supabaseKey,
+            "Authorization": `Bearer ${supabaseKey}`
+          },
+          body: JSON.stringify({
+            p_device_id: device.id,
+            p_admin_telegram_user_id: device.telegram_user_id,
+            p_receipt_token: cbeTokenMatch[1],
+            p_amount: cbeAmountNumber,
+            p_sms_message: sms,
+            p_receiving_account_last4: receivingLast4
+          })
+        }
+      );
+
+      const cbeSaveText = await cbeSaveResponse.text();
+      let cbeSaveResult;
+      try {
+        cbeSaveResult = cbeSaveText ? JSON.parse(cbeSaveText) : null;
+      } catch {
+        throw new Error("Supabase returned an invalid CBE SMS-saving response");
+      }
+
+      if (!cbeSaveResponse.ok || !cbeSaveResult?.success) {
+        return json({
+          success: false,
+          paymentMethod: "CBE",
+          error: cbeSaveResult?.message || "CBE SMS could not be saved",
+          stage: "CBE SMS database save"
+        }, 500);
+      }
+
       return json({
-        success: false,
-        ignored: true,
+        success: true,
         paymentMethod: "CBE",
-        error: "CBE automatic SMS verification is currently paused"
-      }, 202);
+        amount: cbeAmountNumber,
+        receiptToken: cbeTokenMatch[1],
+        saved: true,
+        walletCredited: false,
+        message: "CBE SMS saved. Receipt verification is still required."
+      });
     }
 
     // These phrases identify outgoing transfers, not incoming credits.

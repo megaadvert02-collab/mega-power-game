@@ -473,6 +473,7 @@ th { color:var(--muted); font-weight:normal; }
             <th>Telegram ID</th>
             <th>Participant ID</th>
             <th>Joined</th>
+            <th>Wallet Credit</th>
           </tr>
         </thead>
         <tbody id="participantsTable"></tbody>
@@ -481,6 +482,27 @@ th { color:var(--muted); font-weight:normal; }
     <div id="participantsEmpty" class="empty" hidden>
       No participants have joined this game yet.
     </div>
+  </section>
+
+  <section class="panel">
+    <h2>Manual Verified Wallet Credit</h2>
+    <div class="subtitle">Add money after you have independently confirmed that the player paid you. This credits the player's wallet immediately and records your manager ID in the audit history.</div>
+    <div class="form-grid" style="margin-top:15px">
+      <div class="field">
+        <label for="manualCreditPlayerId">Player Telegram ID</label>
+        <input id="manualCreditPlayerId" type="number" min="1" step="1" placeholder="Select a participant or enter Telegram ID">
+      </div>
+      <div class="field">
+        <label for="manualCreditAmount">Amount to Credit (ETB)</label>
+        <input id="manualCreditAmount" type="number" min="1" max="1000000000" step="1" placeholder="Enter any whole ETB amount">
+      </div>
+    </div>
+    <div class="field">
+      <label for="manualCreditNote">Payment Note (Optional)</label>
+      <input id="manualCreditNote" type="text" maxlength="250" placeholder="Example: Cash received / Telebirr verified">
+    </div>
+    <button type="button" class="success-button" id="manualCreditButton" onclick="submitManualWalletCredit()">Add & Verify Payment</button>
+    <div class="help">Only players who have joined this game can be credited here. Managers can credit only their own games; the Platform Owner can access all games.</div>
   </section>
 
   <section class="panel">
@@ -777,8 +799,20 @@ function renderParticipants(participants) {
       <td>${escapeHTML(person.telegram_user_id || "Unknown")}</td>
       <td>${escapeHTML(person.id)}</td>
       <td>${escapeHTML(formatDate(person.created_at))}</td>
+      <td><button type="button" class="secondary" data-credit-player="${escapeHTML(person.telegram_user_id)}" data-credit-name="${escapeHTML(person.full_name || "")}">Select Player</button></td>
     </tr>
   `).join("");
+
+  table.querySelectorAll("[data-credit-player]").forEach(button => {
+    button.addEventListener("click", () => {
+      document.getElementById("manualCreditPlayerId").value =
+        button.dataset.creditPlayer || "";
+      document.getElementById("manualCreditPlayerId").scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+      });
+    });
+  });
 }
 
 function renderPayments(payments, participants) {
@@ -833,6 +867,66 @@ async function refreshGame() {
     result.participants || [],
     result.payments || []
   );
+}
+
+// MEGA_POWER: Credit a player's wallet after the manager verifies payment.
+async function submitManualWalletCredit() {
+  clearMessage();
+
+  const playerId = document.getElementById("manualCreditPlayerId").value.trim();
+  const amount = Number(document.getElementById("manualCreditAmount").value);
+  const note = document.getElementById("manualCreditNote").value.trim();
+
+  if (!/^[1-9]\\d*$/.test(playerId)) {
+    showError("Select a participant or enter a valid player Telegram ID.");
+    return;
+  }
+
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000000) {
+    showError("Enter a whole ETB amount between 1 and 1,000,000,000.");
+    return;
+  }
+
+  const confirmed = window.confirm(
+    "Confirm manual verified payment?\\n\\n" +
+    "Player Telegram ID: " + playerId + "\\n" +
+    "Amount: " + amount + " ETB\\n\\n" +
+    "Only continue if you have actually received and verified this money."
+  );
+
+  if (!confirmed) return;
+
+  const button = document.getElementById("manualCreditButton");
+  button.disabled = true;
+  button.textContent = "Crediting wallet...";
+
+  try {
+    const result = await apiRequest("/api/admin/manual-wallet-credit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        game_id: gameId,
+        player_telegram_user_id: playerId,
+        amount,
+        note
+      })
+    });
+
+    const balance = result.credit?.balance;
+    showSuccess(
+      "Payment verified and wallet credited. Added " + amount +
+      " ETB. Player's new wallet balance: " +
+      (balance ?? "updated") + " ETB."
+    );
+
+    document.getElementById("manualCreditAmount").value = "";
+    document.getElementById("manualCreditNote").value = "";
+  } catch (error) {
+    showError(error.message || "Manual wallet credit failed.");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Add & Verify Payment";
+  }
 }
 
 async function submitReservation() {

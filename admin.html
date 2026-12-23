@@ -112,6 +112,30 @@
 
     #dashboard { display: none; }
 
+    .wallet-summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 16px 0;
+    }
+    .wallet-metric {
+      background: #0b1020;
+      border: 1px solid #27334d;
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .wallet-value {
+      font-size: 27px;
+      font-weight: bold;
+      color: #4ade80;
+      margin-top: 8px;
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 600px) {
+      .wallet-summary { grid-template-columns: 1fr; }
+    }
+
+
     .top-actions {
       display: flex;
       gap: 8px;
@@ -188,6 +212,40 @@
       <div id="adminInfo" class="muted"></div>
       <div id="ownerLabel" class="brand"></div>
     </div>
+
+    <!-- MEGA POWER ADMIN PERSONAL WALLET -->
+    <section class="card" id="myAdminWalletCard">
+      <div class="top-actions">
+        <h2 style="margin-right:auto;">My Admin Wallet</h2>
+        <button type="button" class="secondary" id="refreshAdminWalletBtn"
+          onclick="loadAdminWallet()">Refresh Wallet</button>
+      </div>
+      <p class="muted">Your personal MEGA POWER admin balance and game-trial allowance.</p>
+      <div class="wallet-summary">
+        <div class="wallet-metric">
+          <div class="muted">AVAILABLE BALANCE</div>
+          <div class="wallet-value" id="myAdminWalletBalance">Loading...</div>
+          <div class="muted">ETB</div>
+        </div>
+        <div class="wallet-metric">
+          <div class="muted">FREE GAME TRIALS</div>
+          <div class="wallet-value" id="myAdminFreeTrials">—</div>
+          <div class="muted">Remaining</div>
+        </div>
+      </div>
+      <p class="muted" id="myAdminWalletUpdated">Loading wallet information...</p>
+      <h3>Recent Wallet Transactions</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Date</th><th>Transaction</th><th>Amount (ETB)</th><th>Balance After (ETB)</th><th>Description</th></tr>
+          </thead>
+          <tbody id="myAdminWalletTransactions">
+            <tr><td colspan="5">Loading transactions...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
     <!-- MEGA POWER PAYMENT DEVICE MANAGEMENT -->
     <section class="card" id="paymentDevicesCard">
@@ -642,6 +700,7 @@ async function initialize() {
       document.getElementById("gameManagerBtn").classList.remove("hidden");
     }
 
+    await loadAdminWallet();
     await loadPaymentDevices();
     await loadPaymentAccounts();
 
@@ -657,6 +716,73 @@ function formatDate(value) {
   if (Number.isNaN(date.getTime())) return "Unknown";
   return date.toLocaleString();
 }
+
+// -----------------------------------------------------
+ // MEGA POWER ADMIN PERSONAL WALLET
+ // The API returns only the wallet belonging to the authenticated admin.
+ // -----------------------------------------------------
+
+ async function loadAdminWallet() {
+   const button = document.getElementById("refreshAdminWalletBtn");
+   const balance = document.getElementById("myAdminWalletBalance");
+   const trials = document.getElementById("myAdminFreeTrials");
+   const updated = document.getElementById("myAdminWalletUpdated");
+   const tbody = document.getElementById("myAdminWalletTransactions");
+
+   if (button) button.disabled = true;
+   balance.textContent = "Loading...";
+   trials.textContent = "—";
+   tbody.innerHTML = "<tr><td colspan='5'>Loading transactions...</td></tr>";
+
+   try {
+     const result = await api("/api/admin/wallet");
+     const wallet = result.wallet || {};
+     balance.textContent = Number(wallet.balance || 0).toFixed(2);
+     trials.textContent = String(wallet.free_trials_remaining ?? 0);
+     updated.textContent = wallet.updated_at
+       ? "Last updated: " + formatDate(wallet.updated_at)
+       : "Wallet ready.";
+
+     tbody.replaceChildren();
+     const transactions = Array.isArray(result.transactions)
+       ? result.transactions
+       : [];
+
+     if (!transactions.length) {
+       const row = document.createElement("tr");
+       const cell = document.createElement("td");
+       cell.colSpan = 5;
+       cell.textContent = "No wallet transactions yet.";
+       row.appendChild(cell);
+       tbody.appendChild(row);
+       return;
+     }
+
+     transactions.forEach(transaction => {
+       const row = document.createElement("tr");
+       const values = [
+         formatDate(transaction.created_at),
+         transaction.transaction_type || "Transaction",
+         Number(transaction.amount || 0).toFixed(2),
+         Number(transaction.balance_after || 0).toFixed(2),
+         transaction.description || "—"
+       ];
+       values.forEach(value => {
+         const cell = document.createElement("td");
+         cell.textContent = value;
+         row.appendChild(cell);
+       });
+       tbody.appendChild(row);
+     });
+   } catch (error) {
+     balance.textContent = "Unavailable";
+     trials.textContent = "—";
+     updated.textContent = error.message;
+     tbody.innerHTML = "<tr><td colspan='5'>Could not load wallet transactions.</td></tr>";
+   } finally {
+     if (button) button.disabled = false;
+   }
+ }
 
 // -----------------------------------------------------
 // PAYMENT DEVICES
@@ -1186,6 +1312,7 @@ document.getElementById("addAdminForm").addEventListener(
 async function refreshDashboard() {
   hideMessage();
 
+  await loadAdminWallet();
   await loadPaymentDevices();
   await loadPaymentAccounts();
 

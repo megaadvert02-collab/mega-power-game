@@ -111,7 +111,12 @@ export async function onRequestGet({ request, env }) {
       const cbeAmountMatch = sms.match(/(?:transferred|received)\s+ETB\s*([\d,]+(?:\.\d{1,2})?)/i)
         || sms.match(/ETB\s*([\d,]+(?:\.\d{1,2})?)/i);
       const cbeTokenMatch = sms.match(/mbreciept\.cbe\.com\.et\/v2-([A-Za-z0-9]+)/i);
-      const cbeReceivingAccountMatch = sms.match(/to\s+(?:account|a\/c|acct)\s+(?:number\s*)?([^\s(]+)/i);
+      // Accept common CBE wording and masked account formats. The fallback
+      // searches only shortly after "to", so it does not confuse the sender
+      // account earlier in the SMS with the receiving account.
+      const cbeReceivingAccountMatch =
+        sms.match(/\\bto\\b[\\s:,-]*(?:account|a\\/c|acct)\\b[\\s:,-]*(?:number|no\\.?)?\\s*([*xX•●\\d][*xX•●\\d\\s-]{4,})/i)
+        || sms.match(/\\bto\\b[\\s\\S]{0,60}?([*xX•●\\d][*xX•●\\d\\s-]{5,})/i);
 
       if (!cbeAmountMatch || !cbeTokenMatch || !cbeReceivingAccountMatch) {
         return json({

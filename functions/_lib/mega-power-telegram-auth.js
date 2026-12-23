@@ -13,12 +13,12 @@ function toHex(buffer) {
 async function calculateTelegramHash(dataCheckString, botToken) {
   const encoder = new TextEncoder();
 
-  // Correct Telegram HMAC derivation:
-  // HMAC key = bot token
-  // HMAC data = "WebAppData"
+  // Correct Telegram Web App HMAC derivation:
+  // HMAC key = "WebAppData"
+  // HMAC message = bot token
   const secretKey = await crypto.subtle.importKey(
     "raw",
-    encoder.encode(botToken),
+    encoder.encode("WebAppData"),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"]
@@ -27,7 +27,7 @@ async function calculateTelegramHash(dataCheckString, botToken) {
   const secret = await crypto.subtle.sign(
     "HMAC",
     secretKey,
-    encoder.encode("WebAppData")
+    encoder.encode(botToken)
   );
 
   const validationKey = await crypto.subtle.importKey(

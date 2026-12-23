@@ -214,6 +214,44 @@ export async function onRequestGet({ request, env }) {
       }, 500);
     }
 
+    // 6B. First try matching a self-service administrator wallet deposit.
+    // The Platform Owner's registered payment phone receives central-account SMS.
+    // A matching admin deposit is credited automatically and atomically.
+    let adminWalletDepositMatch = null;
+    if (p_payment_method === "Telebirr") {
+      const pendingWalletDeposits = await fetch(
+        `${env.SUPABASE_URL}/rest/v1/mega_power_admin_wallet_deposits?select=id&telegram_user_id=not.is.null&payment_method=eq.Telebirr&transaction_reference=eq.${encodeURIComponent(reference)}&amount=eq.${amountValue}&status=eq.pending&limit=2`,
+        {
+          headers: {
+            "apikey": supabaseKey,
+            "Authorization": `Bearer ${supabaseKey}`,
+            "Accept": "application/json"
+          }
+        }
+      );
+      if (pendingWalletDeposits.ok) {
+        const pendingRows = await pendingWalletDeposits.json();
+        if (Array.isArray(pendingRows) && pendingRows.length === 1) {
+          const matchResponse = await fetch(
+            `${env.SUPABASE_URL}/rest/v1/rpc/mega_power_match_admin_wallet_deposit`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "apikey": supabaseKey,
+                "Authorization": `Bearer ${supabaseKey}`
+              },
+              body: JSON.stringify({ p_deposit_id: pendingRows[0].id })
+            }
+          );
+          const matchText = await matchResponse.text();
+          if (matchResponse.ok) {
+            try { adminWalletDepositMatch = matchText ? JSON.parse(matchText) : null; } catch {}
+          }
+        }
+      }
+    }
+
     // 7. Update the device's last-seen timestamp.
     // This is informational and does not affect payment matching.
     try {

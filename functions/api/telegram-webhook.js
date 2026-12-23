@@ -120,7 +120,7 @@ export async function onRequestGet({ request, env }) {
       }
 
       const cbeAmountNumber = Number(cbeAmountMatch[1].replace(/,/g, ""));
-      const receivingDigits = cbeReceivingAccountMatch[1].replace(/\\D/g, "");
+      const receivingDigits = cbeReceivingAccountMatch[1].replace(/\D/g, "");
       const receivingLast4 = receivingDigits.slice(-4);
 
       if (!Number.isSafeInteger(cbeAmountNumber) || cbeAmountNumber <= 0 || receivingLast4.length !== 4) {

@@ -440,6 +440,31 @@
         View administrator accounts, roles, wallet balances and access status.
       </p>
 
+      <!-- MEGA POWER PLATFORM OWNER ADMIN WALLET DEPOSIT -->
+      <section id="adminWalletDepositCard" class="notice hidden">
+        <h3>Deposit to Admin Wallet</h3>
+        <p>Fund a registered administrator's MEGA POWER wallet. Every deposit is recorded in the wallet ledger and audit history.</p>
+        <form id="adminWalletDepositForm">
+          <label for="depositAdminTelegramId">Select Administrator</label>
+          <select id="depositAdminTelegramId" required>
+            <option value="">Loading administrators...</option>
+          </select>
+
+          <label for="adminWalletDepositAmount">Deposit Amount (ETB)</label>
+          <input type="number" id="adminWalletDepositAmount"
+            min="0.01" max="1000000000" step="0.01"
+            placeholder="Enter amount in ETB" required>
+
+          <label for="adminWalletDepositNote">Transaction Reference / Note (Optional)</label>
+          <input type="text" id="adminWalletDepositNote"
+            maxlength="300" placeholder="Example: Bank transfer reference">
+
+          <button type="submit" class="success" id="adminWalletDepositBtn">
+            Deposit to Admin Wallet
+          </button>
+        </form>
+      </section>
+
       <div class="table-wrap">
         <table>
           <thead>
@@ -686,6 +711,8 @@ async function initialize() {
     if (isOwner) {
       document.getElementById("ownerLabel").textContent =
         "PLATFORM OWNER • SUPER ADMIN";
+      document.getElementById("adminWalletDepositCard")
+        .classList.remove("hidden");
     }
 
     if (canManageAdmins) {
@@ -1196,6 +1223,26 @@ async function loadAdmins() {
       return;
     }
 
+    const depositSelect = document.getElementById("depositAdminTelegramId");
+    if (depositSelect) {
+      depositSelect.replaceChildren();
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Choose an administrator";
+      depositSelect.appendChild(placeholder);
+
+      result.administrators
+        .filter(admin => !admin.is_platform_owner)
+        .forEach(admin => {
+          const option = document.createElement("option");
+          option.value = String(admin.telegram_user_id);
+          option.textContent =
+            String(admin.telegram_user_id) + " — " +
+            admin.role_name + " (" + admin.status + ")";
+          depositSelect.appendChild(option);
+        });
+    }
+
     result.administrators.forEach(admin => {
       const row = document.createElement("tr");
 
@@ -1247,6 +1294,56 @@ async function loadAdmins() {
     button.disabled = false;
   }
 }
+
+// Platform Owner-only administrator wallet funding.
+document.getElementById("adminWalletDepositForm").addEventListener(
+  "submit",
+  async event => {
+    event.preventDefault();
+
+    const telegramId = document.getElementById("depositAdminTelegramId").value;
+    const amount = Number(document.getElementById("adminWalletDepositAmount").value);
+    const note = document.getElementById("adminWalletDepositNote").value.trim();
+
+    if (!telegramId || !Number.isFinite(amount) || amount <= 0) {
+      showMessage("Select an administrator and enter a valid deposit amount.", true);
+      return;
+    }
+
+    const confirmed = confirm(
+      "Confirm deposit of " + amount.toFixed(2) +
+      " ETB to administrator " + telegramId + "?"
+    );
+    if (!confirmed) return;
+
+    const button = document.getElementById("adminWalletDepositBtn");
+    button.disabled = true;
+    button.textContent = "Processing Deposit...";
+
+    try {
+      const result = await api("/api/admin/admin-wallet-deposit", {
+        method: "POST",
+        body: JSON.stringify({
+          telegram_user_id: telegramId,
+          amount,
+          note
+        })
+      });
+
+      showMessage(
+        result.message + " New wallet balance: " +
+        Number(result.deposit?.balance_after || 0).toFixed(2) + " ETB."
+      );
+      event.target.reset();
+      await loadAdmins();
+    } catch (error) {
+      showMessage(error.message, true);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Deposit to Admin Wallet";
+    }
+  }
+);
 
 function createActionButton(label, style, telegramId, action) {
   const button = document.createElement("button");

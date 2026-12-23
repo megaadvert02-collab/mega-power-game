@@ -33,7 +33,7 @@ async function verifyTelegram(initData, botToken) {
   // Correct Telegram Web App HMAC derivation.
   const secretKey = await crypto.subtle.importKey(
     "raw",
-    encoder.encode("WebAppData"),
+    encoder.encode(botToken),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"]
@@ -42,7 +42,7 @@ async function verifyTelegram(initData, botToken) {
   const secret = await crypto.subtle.sign(
     "HMAC",
     secretKey,
-    encoder.encode(botToken)
+    encoder.encode("WebAppData")
   );
 
   const verificationKey = await crypto.subtle.importKey(

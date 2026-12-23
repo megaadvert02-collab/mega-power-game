@@ -877,7 +877,7 @@ async function submitManualWalletCredit() {
   const amount = Number(document.getElementById("manualCreditAmount").value);
   const note = document.getElementById("manualCreditNote").value.trim();
 
-  if (!/^[1-9]\\d*$/.test(playerId)) {
+  if (!/^[1-9]\d*$/.test(playerId)) {
     showError("Select a participant or enter a valid player Telegram ID.");
     return;
   }
@@ -888,9 +888,9 @@ async function submitManualWalletCredit() {
   }
 
   const confirmed = window.confirm(
-    "Confirm manual verified payment?\\n\\n" +
-    "Player Telegram ID: " + playerId + "\\n" +
-    "Amount: " + amount + " ETB\\n\\n" +
+    "Confirm manual verified payment?\n\n" +
+    "Player Telegram ID: " + playerId + "\n" +
+    "Amount: " + amount + " ETB\n\n" +
     "Only continue if you have actually received and verified this money."
   );
 

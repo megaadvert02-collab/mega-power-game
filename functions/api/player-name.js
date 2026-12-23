@@ -7,6 +7,75 @@ import {
   verifyMegaPowerTelegramUser
 } from "../_lib/mega-power-telegram-auth.js";
 
+// MEGA_POWER: Load the returning player's saved display name for this game.
+export async function onRequestGet({ request, env }) {
+  try {
+    const url = new URL(request.url);
+    const gameId = url.searchParams.get("game_id");
+    const initData = request.headers.get("X-Telegram-Init-Data") || "";
+
+    if (!initData || !gameId) {
+      return Response.json(
+        { success: false, error: "Telegram authentication and game ID are required." },
+        { status: 400 }
+      );
+    }
+
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(gameId)) {
+      return Response.json({ success: false, error: "Invalid game ID." }, { status: 400 });
+    }
+
+    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+      throw new Error("Server configuration is missing.");
+    }
+
+    const user = await verifyMegaPowerTelegramUser(initData, env);
+    const query = new URLSearchParams({
+      select: "id,full_name",
+      game_id: "eq." + gameId,
+      telegram_user_id: "eq." + String(user.id),
+      limit: "1"
+    });
+
+    const response = await fetch(
+      env.SUPABASE_URL + "/rest/v1/participants?" + query.toString(),
+      {
+        method: "GET",
+        headers: {
+          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+          Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY
+        }
+      }
+    );
+
+    const responseText = await response.text();
+    let rows = [];
+    try {
+      rows = responseText ? JSON.parse(responseText) : [];
+    } catch {
+      throw new Error("Unexpected response from Supabase.");
+    }
+
+    if (!response.ok) {
+      throw new Error(rows?.message || rows?.details || "Could not load your saved player profile.");
+    }
+
+    const profile = Array.isArray(rows) && rows.length ? rows[0] : null;
+    return Response.json({
+      success: true,
+      exists: Boolean(profile),
+      displayName: profile?.full_name || ""
+    });
+  } catch (error) {
+    const message = error.message || "Unable to load your player profile.";
+    const isAuthError = message.includes("Telegram") || message.includes("authentication") || message.includes("Authentication");
+    return Response.json(
+      { success: false, error: message },
+      { status: isAuthError ? 401 : 500 }
+    );
+  }
+}
+
 export async function onRequestPost({ request, env }) {
   try {
     const body = await request.json();

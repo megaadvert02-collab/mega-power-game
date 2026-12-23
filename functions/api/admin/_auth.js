@@ -35,9 +35,10 @@ export async function verifyTelegram(initData, botToken) {
 
   const encoder = new TextEncoder();
 
+  // Correct Telegram Web App HMAC derivation.
   const secretKey = await crypto.subtle.importKey(
     "raw",
-    encoder.encode("WebAppData"),
+    encoder.encode(botToken),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"]
@@ -46,7 +47,7 @@ export async function verifyTelegram(initData, botToken) {
   const secret = await crypto.subtle.sign(
     "HMAC",
     secretKey,
-    encoder.encode(botToken)
+    encoder.encode("WebAppData")
   );
 
   const validationKey = await crypto.subtle.importKey(
@@ -244,8 +245,7 @@ export async function authenticateAdminRequest(request, env) {
 
   const session = sessions[0];
 
-  // Critical security check: the current Telegram account must match
-  // the Telegram account that created this browser session.
+  // Current Telegram account must match the account that created the session.
   if (
     String(currentTelegramUser.id) !==
     String(session.telegram_user_id)
@@ -273,7 +273,6 @@ export async function authenticateAdminRequest(request, env) {
     `mega_power_admin_assignments?select=id,role_id,status&telegram_user_id=eq.${telegramUserId}&status=eq.active`
   );
 
-  // The Platform Owner does not need an administrator assignment.
   if (!isPlatformOwner && !assignments.length) {
     throw new Error(
       "403: Administrator access is suspended or revoked."

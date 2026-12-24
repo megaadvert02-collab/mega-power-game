@@ -123,7 +123,9 @@ export async function onRequestGet({ request, env }) {
       const cbeAmountMatch =
         sms.match(/(?:transferred|received)\s+ETB\s*([\d,]+(?:\.\d{1,2})?)/i) ||
         sms.match(/ETB\s*([\d,]+(?:\.\d{1,2})?)/i);
-      const cbeTokenMatch = sms.match(/mbreciept\.cbe\.com\.et\/v2-([A-Za-z0-9]+)/i);
+      const cbeUrlMatch = sms.match(/https:\/\/mbreciept\.cbe\.com\.et\/v2-[A-Za-z0-9]{8,100}\/?/i);
+      const cbeReceiptUrl = cbeUrlMatch ? cbeUrlMatch[0].replace(/[),.;]+$/, "") : "";
+      const cbeTokenMatch = cbeReceiptUrl.match(/\/v2-([A-Za-z0-9]{8,100})\/?$/i);
       const cbeAccountMatch = sms.match(/to your account\s+([0-9*Xx]+)/i);
       const cbeAmountValue = cbeAmountMatch
         ? Number(cbeAmountMatch[1].replace(/,/g, ""))
@@ -183,6 +185,24 @@ export async function onRequestGet({ request, env }) {
           stage: "CBE authenticated SMS save"
         }, saveResponse.ok ? 409 : 500);
       }
+      // Preserve the complete URL on the SMS record; token is not the transaction reference.
+      const urlSaveResponse = await fetch(
+        `${env.SUPABASE_URL}/rest/v1/incoming_payment_sms?id=eq.${encodeURIComponent(saveResult.sms_id)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": supabaseKey,
+            "Authorization": `Bearer ${supabaseKey}`,
+            "Prefer": "return=minimal"
+          },
+          body: JSON.stringify({ cbe_receipt_url: cbeReceiptUrl })
+        }
+      );
+      if (!urlSaveResponse.ok) {
+        return json({ success: false, paymentMethod: "CBE", saved: true,
+          error: "CBE SMS saved, but its full receipt URL could not be stored" }, 500);
+      }
 
       // Look up the saved row, then verify the receipt against CBE's
       // transaction-detail endpoint. A saved SMS alone never credits a wallet.
@@ -220,15 +240,23 @@ export async function onRequestGet({ request, env }) {
       let receiptVerified = false;
       let verificationResult = null;
       let verificationError = null;
+      let receiptHttpStatus = null;
       try {
         const receiptResponse = await fetch(
           `https://mbreciept.cbe.com.et/api/receipt/v2-${encodeURIComponent(cbeTokenMatch[1])}`,
-          { method: "GET", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10000) }
+          { method: "GET", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15000) }
         );
+        receiptHttpStatus = receiptResponse.status;
+        const receiptText = await receiptResponse.text();
         if (!receiptResponse.ok) {
-          verificationError = "CBE receipt service did not return a successful response";
+          verificationError = `CBE receipt API returned HTTP ${receiptResponse.status}`;
         } else {
-          const receiptPayload = await receiptResponse.json();
+          let receiptPayload;
+          try { receiptPayload = JSON.parse(receiptText); }
+          catch {
+            verificationError = "CBE receipt API response was not valid JSON";
+          }
+          if (receiptPayload && typeof receiptPayload === "object" && !Array.isArray(receiptPayload)) {
           const verifyResponse = await fetch(
             `${env.SUPABASE_URL}/rest/v1/rpc/mega_power_verify_cbe_admin_sms_receipt`,
             {
@@ -253,10 +281,29 @@ export async function onRequestGet({ request, env }) {
           } else if (!verificationError) {
             verificationError = verificationResult?.message || "CBE receipt details did not pass verification";
           }
+          } // valid JSON receipt payload
         }
-      } catch {
-        verificationError = "CBE receipt verification is temporarily unavailable; the SMS remains saved and no wallet was credited";
+      } catch (error) {
+        verificationError = error?.name === "TimeoutError"
+          ? "CBE receipt API request timed out"
+          : `CBE receipt fetch failed: ${String(error?.message || "network error").slice(0,180)}`;
       }
+
+      // Keep status and a short safe diagnostic so the failed stage is visible in the database.
+      await fetch(
+        `${env.SUPABASE_URL}/rest/v1/incoming_payment_sms?id=eq.${encodeURIComponent(savedSms.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", "apikey": supabaseKey,
+            "Authorization": `Bearer ${supabaseKey}`, "Prefer": "return=minimal" },
+          body: JSON.stringify({
+            cbe_receipt_url: cbeReceiptUrl,
+            cbe_receipt_fetch_status: receiptHttpStatus,
+            cbe_receipt_fetch_error: receiptVerified ? null : verificationError,
+            cbe_receipt_fetched_at: receiptHttpStatus !== null ? new Date().toISOString() : null
+          })
+        }
+      ).catch(() => {});
 
       return json({
         success: true,
@@ -265,6 +312,8 @@ export async function onRequestGet({ request, env }) {
         recordId: savedSms.id,
         amount: cbeAmountValue,
         receiptToken: cbeTokenMatch[1],
+        receiptUrlSaved: true,
+        receiptHttpStatus,
         receiptVerified,
         walletCredited: Boolean(verificationResult?.wallet_credited),
         verificationResult,

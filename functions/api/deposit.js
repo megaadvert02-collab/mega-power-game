@@ -70,6 +70,9 @@ export async function onRequestPost({ request, env }) {
     const cbeReceiptUrl = String(body?.cbeReceiptUrl || "").trim();
     let cbeReceiptToken = null;
     let cbeReceiptPayload = null;
+    let cbeReceiptFetchStatus = null;
+    let cbeReceiptFetchError = null;
+    let cbeReceiptFetchedAt = null;
     let cbeReceiptVerifiedAt = null;
 
     const url = new URL(request.url);
@@ -206,13 +209,28 @@ export async function onRequestPost({ request, env }) {
         `https://mbreciept.cbe.com.et/api/receipt/v2-${encodeURIComponent(cbeReceiptToken)}`,
         { method: "GET", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10000) }
       );
+      cbeReceiptFetchStatus = receiptResponse.status;
+      cbeReceiptFetchedAt = new Date().toISOString();
+      const receiptText = await receiptResponse.text();
       if (!receiptResponse.ok) {
+        cbeReceiptFetchError = `CBE receipt API returned HTTP ${receiptResponse.status}`;
         return jsonResponse({
           success: false,
-          error: "CBE could not retrieve this receipt. Check the link and try again."
+          error: cbeReceiptFetchError,
+          receiptHttpStatus: receiptResponse.status,
+          receiptUrlAccepted: true
         }, 422);
       }
-      cbeReceiptPayload = await receiptResponse.json();
+      try { cbeReceiptPayload = JSON.parse(receiptText); }
+      catch {
+        cbeReceiptFetchError = "CBE receipt API response was not valid JSON";
+        return jsonResponse({
+          success: false,
+          error: cbeReceiptFetchError,
+          receiptHttpStatus: receiptResponse.status,
+          receiptUrlAccepted: true
+        }, 502);
+      }
       const payment = cbeReceiptPayload?.payment || {};
       const officialReference = String(payment.referenceNo || "").trim();
       const payerDigits = String(payment.payerAccount || "").replace(/\D/g, "");
@@ -280,8 +298,12 @@ export async function onRequestPost({ request, env }) {
           payment_method: paymentMethod,
           transaction_reference: transactionReference,
           ...(paymentMethod === "CBE" ? {
+            cbe_receipt_url: cbeReceiptUrl,
             cbe_receipt_token: cbeReceiptToken,
             cbe_transaction_id: transactionReference,
+            cbe_receipt_fetch_status: cbeReceiptFetchStatus,
+            cbe_receipt_fetch_error: cbeReceiptFetchError,
+            cbe_receipt_fetched_at: cbeReceiptFetchedAt,
             cbe_receipt_payload: cbeReceiptPayload,
             cbe_receipt_verified_at: cbeReceiptVerifiedAt
           } : {}),

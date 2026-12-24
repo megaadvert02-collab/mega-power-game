@@ -35,15 +35,54 @@ export async function onRequestPost({ request, env }) {
     const body = await request.json();
     const amount = Number(body.amount);
     const paymentMethod = String(body.payment_method || "").trim();
-    const reference = String(body.transaction_reference || "").trim();
+    const submittedReference = String(body.transaction_reference || "").trim();
+    let transactionReference = submittedReference;
+    let cbeReceiptUrl = null;
+    let cbeReceiptToken = null;
 
     if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 1000000000)
       return json({ success: false, error: "Enter a valid whole ETB amount." }, 400);
     if (!["Telebirr", "CBE"].includes(paymentMethod))
       return json({ success: false, error: "Choose Telebirr or CBE." }, 400);
-    if (reference.length < 4 || reference.length > 120)
-      return json({ success: false, error: "Enter the transaction reference from your payment receipt." }, 400);
 
+    if (paymentMethod === "CBE") {
+      const urlMatch = submittedReference.match(/^https:\/\/mbreciept\.cbe\.com\.et\/v2-([A-Za-z0-9]{8,100})\/?$/i);
+      if (!urlMatch)
+        return json({ success: false, error: "Paste the complete official CBE receipt URL." }, 400);
+      cbeReceiptUrl = submittedReference;
+      cbeReceiptToken = urlMatch[1];
+
+      const receiptResponse = await fetch(
+        "https://mbreciept.cbe.com.et/api/receipt/v2-" + encodeURIComponent(cbeReceiptToken),
+        { method: "GET", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15000) }
+      );
+      if (!receiptResponse.ok)
+        return json({ success: false, error: "CBE receipt API returned HTTP " + receiptResponse.status + ".", receiptHttpStatus: receiptResponse.status }, 422);
+
+      let receiptPayload;
+      try { receiptPayload = await receiptResponse.json(); }
+      catch { return json({ success: false, error: "CBE receipt API did not return valid JSON." }, 502); }
+
+      const payment = receiptPayload?.payment || {};
+      const officialReference = String(payment.referenceNo || "").trim();
+      const payerDigits = String(payment.payerAccount || "").replace(/\D/g, "");
+      const receiverDigits = String(payment.receiverAccount || "").replace(/\D/g, "");
+      const receiptAmount = Number(String(payment.amount || "").replace(/[^0-9.]/g, ""));
+      const receiptStatus = String(payment.status || "").toUpperCase();
+      const statusDesc = String(payment.statusDesc || "").toUpperCase();
+
+      if (!/^[A-Z0-9-]{4,80}$/i.test(officialReference) ||
+          payerDigits.length < 4 || receiverDigits.length < 4 ||
+          payerDigits.slice(-4) === receiverDigits.slice(-4) ||
+          receiptAmount !== amount ||
+          !["COMPLETED", "SUCCESS"].includes(receiptStatus) ||
+          (statusDesc && !["COMPLETED", "SUCCESS"].includes(statusDesc))) {
+        return json({ success: false, error: "CBE receipt reference, amount, payer/receiver or payment status is invalid." }, 422);
+      }
+      transactionReference = officialReference;
+    } else if (submittedReference.length < 4 || submittedReference.length > 120) {
+      return json({ success: false, error: "Enter the transaction reference from your payment receipt." }, 400);
+    }
     const owners = await supabaseRequest(env, "mega_power_platform_owners?select=telegram_user_id&singleton=eq.true&limit=1");
     const ownerId = owners[0]?.telegram_user_id;
     if (!ownerId) throw new Error("Platform Owner is not configured.");
@@ -61,7 +100,8 @@ export async function onRequestPost({ request, env }) {
       { method: "POST", headers: { Prefer: "return=representation" },
         body: JSON.stringify({
           telegram_user_id: admin.telegramUserId, payment_method: paymentMethod,
-          payment_account_id: account.id, amount, transaction_reference: reference, status: "pending"
+          payment_account_id: account.id, amount, transaction_reference: transactionReference, status: "pending",
+          ...(paymentMethod === "CBE" ? { cbe_receipt_url: cbeReceiptUrl, cbe_receipt_token: cbeReceiptToken } : {})
         }) });
     const deposit = created?.[0];
     if (!deposit?.id) throw new Error("Deposit request could not be saved.");
@@ -75,7 +115,7 @@ export async function onRequestPost({ request, env }) {
         "incoming_payment_sms?select=id&admin_telegram_user_id=eq." + encodeURIComponent(ownerId) +
         "&payment_account_id=eq." + encodeURIComponent(account.id) +
         "&payment_method=eq." + encodeURIComponent(paymentMethod) +
-        "&transaction_reference=eq." + encodeURIComponent(reference) +
+        "&transaction_reference=eq." + encodeURIComponent(transactionReference) +
         "&amount=eq." + amount + "&status=eq.unmatched" + verifiedFilter + "&limit=1");
       if (savedSms.length) {
         matching = await supabaseRequest(env,
@@ -97,7 +137,7 @@ export async function onRequestPost({ request, env }) {
       message: matching?.status === "verified"
         ? "Payment verified and your admin wallet has been credited."
         : paymentMethod === "CBE"
-          ? "Request saved. Waiting for the Platform Owner's CBE receipt to be verified before wallet credit."
+          ? "CBE receipt verified. The official bank reference was saved; waiting for the matching incoming SMS before wallet credit."
           : "Request saved. Waiting for the Platform Owner's payment phone to verify the Telebirr SMS."
     }, 201);
   } catch (error) {

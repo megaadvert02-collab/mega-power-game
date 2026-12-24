@@ -8,7 +8,11 @@ export async function onRequestPost({ request, env }) {
 
     const body = await request.json();
     const smsId = String(body.smsId || "").trim();
-    const receiptToken = String(body.receiptToken || "").trim();
+    const receiptUrlInput = String(body.receiptUrl || "").trim();
+    const receiptTokenInput = String(body.receiptToken || "").trim();
+    const inputMatch = receiptUrlInput.match(/^https:\/\/mbreciept\.cbe\.com\.et\/v2-([A-Za-z0-9]{8,100})\/?$/i);
+    const receiptToken = inputMatch ? inputMatch[1] : receiptTokenInput;
+    const suppliedUrl = inputMatch ? receiptUrlInput : "";
 
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(smsId) ||
         !/^[A-Za-z0-9]{8,100}$/.test(receiptToken)) {
@@ -17,7 +21,7 @@ export async function onRequestPost({ request, env }) {
 
     const key = env.SUPABASE_SERVICE_ROLE_KEY;
     const smsResponse = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/incoming_payment_sms?id=eq.${encodeURIComponent(smsId)}&payment_method=eq.CBE&select=id,transaction_reference,cbe_receipt_token,receipt_verified_at&limit=1`,
+      `${env.SUPABASE_URL}/rest/v1/incoming_payment_sms?id=eq.${encodeURIComponent(smsId)}&payment_method=eq.CBE&select=id,transaction_reference,cbe_receipt_token,cbe_receipt_url,receipt_verified_at&limit=1`,
       { headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: "application/json" } }
     );
     if (!smsResponse.ok) {
@@ -33,15 +37,28 @@ export async function onRequestPost({ request, env }) {
       return json({ success: true, alreadyVerified: true, smsId, message: "CBE receipt was already verified" });
     }
 
+    const receiptUrl = suppliedUrl || sms.cbe_receipt_url ||
+      `https://mbreciept.cbe.com.et/v2-${receiptToken}`;
     const receiptResponse = await fetch(
       `https://mbreciept.cbe.com.et/api/receipt/v2-${encodeURIComponent(receiptToken)}`,
-      { method: "GET", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10000) }
+      { method: "GET", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15000) }
     );
+    const receiptText = await receiptResponse.text();
     if (!receiptResponse.ok) {
-      return json({ success: false, error: "CBE receipt could not be verified; the saved SMS remains pending" }, 409);
+      const detail = `CBE receipt API returned HTTP ${receiptResponse.status}`;
+      await patchSmsDiagnostics(env, key, smsId, receiptUrl, receiptResponse.status, detail);
+      return json({ success: false, smsId, receiptHttpStatus: receiptResponse.status,
+        error: detail, walletCredited: false }, 409);
     }
 
-    const receiptPayload = await receiptResponse.json();
+    let receiptPayload;
+    try { receiptPayload = JSON.parse(receiptText); }
+    catch {
+      const detail = "CBE receipt API response was not valid JSON";
+      await patchSmsDiagnostics(env, key, smsId, receiptUrl, receiptResponse.status, detail);
+      return json({ success: false, smsId, receiptHttpStatus: receiptResponse.status,
+        error: detail, walletCredited: false }, 502);
+    }
     if (!receiptPayload || typeof receiptPayload !== "object" || Array.isArray(receiptPayload)) {
       return json({ success: false, error: "CBE returned an invalid receipt response" }, 502);
     }
@@ -68,16 +85,35 @@ export async function onRequestPost({ request, env }) {
     catch { return json({ success: false, error: "CBE verification returned an invalid database response" }, 502); }
 
     if (!verifyResponse.ok || !result?.success) {
-      return json({ success: false, error: result?.message || "CBE receipt verification failed" }, 409);
+      const detail = result?.message || "CBE receipt verification failed";
+      await patchSmsDiagnostics(env, key, smsId, receiptUrl, receiptResponse.status, detail);
+      return json({ success: false, smsId, receiptHttpStatus: receiptResponse.status,
+        error: detail, walletCredited: false }, 409);
     }
+    await patchSmsDiagnostics(env, key, smsId, receiptUrl, receiptResponse.status, null);
     return json(result, 200);
   } catch (error) {
     return json({
       success: false,
       error: "CBE verification service error",
-      detail: String(error?.message || error)
+      detail: String(error?.message || error).slice(0,180),
+      walletCredited: false
     }, 500);
   }
+}
+
+async function patchSmsDiagnostics(env, key, smsId, receiptUrl, httpStatus, error) {
+  await fetch(`${env.SUPABASE_URL}/rest/v1/incoming_payment_sms?id=eq.${encodeURIComponent(smsId)}`, {
+    method: "PATCH",
+    headers: { apikey: key, Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({
+      cbe_receipt_url: receiptUrl,
+      cbe_receipt_fetch_status: httpStatus,
+      cbe_receipt_fetch_error: error,
+      cbe_receipt_fetched_at: new Date().toISOString()
+    })
+  });
 }
 
 function json(data, status = 200) {

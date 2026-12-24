@@ -863,7 +863,7 @@ function renderAdminDepositAccount() {
   notice.textContent = method + " • " + account.account_holder_name + " • " +
     account.account_identifier + (account.account_label ? " • " + account.account_label : "");
   help.textContent = method === "CBE"
-    ? "CBE automatic verification is not enabled yet. Do not expect an instant wallet credit for CBE deposits."
+    ? "Send the exact amount to the Platform Owner's CBE account and submit the receipt token from your CBE SMS. Your wallet is credited only after the official CBE receipt is verified."
     : "Send the exact amount to this account, then submit your Telebirr transaction reference. Your wallet is credited automatically when the central payment phone receives the matching SMS.";
 }
 

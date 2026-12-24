@@ -215,13 +215,20 @@ export async function onRequestPost({ request, env }) {
       cbeReceiptPayload = await receiptResponse.json();
       const payment = cbeReceiptPayload?.payment || {};
       const officialReference = String(payment.referenceNo || "").trim();
+      const payerDigits = String(payment.payerAccount || "").replace(/\D/g, "");
       const receiverDigits = String(payment.receiverAccount || "").replace(/\D/g, "");
       const registeredDigits = String(paymentAccount.account_identifier || "").replace(/\D/g, "");
       const officialAmount = Number(String(payment.amount || "").replace(/[^0-9.]/g, ""));
       const status = String(payment.status || "").toUpperCase();
       const statusDesc = String(payment.statusDesc || "").toUpperCase();
 
+      // The receipt must describe an actual completed transfer to this game's
+      // registered CBE account. Keep the payer and receiver distinct.
       if (!officialReference ||
+          !/^[-A-Z0-9]{4,80}$/i.test(officialReference) ||
+          payerDigits.length < 4 ||
+          receiverDigits.length < 4 ||
+          payerDigits.slice(-4) === receiverDigits.slice(-4) ||
           !Number.isFinite(officialAmount) ||
           officialAmount !== amount ||
           !["COMPLETED", "SUCCESS"].includes(status) ||
@@ -230,7 +237,7 @@ export async function onRequestPost({ request, env }) {
           registeredDigits.length < 4) {
         return jsonResponse({
           success: false,
-          error: "The CBE receipt does not match this deposit amount, receiving account, or successful payment status."
+          error: "The CBE receipt JSON is missing a valid reference or payer/receiver account, or its amount, receiving account, or payment status does not match this deposit."
         }, 422);
       }
       transactionReference = officialReference;
@@ -341,6 +348,15 @@ export async function onRequestPost({ request, env }) {
       },
       transactionReference,
       cbeReceiptVerified: paymentMethod === "CBE",
+      ...(paymentMethod === "CBE" ? {
+        cbeReceipt: {
+          referenceNo: transactionReference,
+          amount,
+          payerAccountLast4: String(cbeReceiptPayload?.payment?.payerAccount || "").replace(/\D/g, "").slice(-4),
+          receiverAccountLast4: String(cbeReceiptPayload?.payment?.receiverAccount || "").replace(/\D/g, "").slice(-4),
+          status: String(cbeReceiptPayload?.payment?.status || "")
+        }
+      } : {}),
       message: matchingSuccess
         ? "Payment verified and wallet credited."
         : paymentMethod === "CBE"

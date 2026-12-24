@@ -215,8 +215,8 @@ export async function onRequestPost({ request, env }) {
       cbeReceiptPayload = await receiptResponse.json();
       const payment = cbeReceiptPayload?.payment || {};
       const officialReference = String(payment.referenceNo || "").trim();
-      const receiverDigits = String(payment.receiverAccount || "").replace(/\\D/g, "");
-      const registeredDigits = String(paymentAccount.account_identifier || "").replace(/\\D/g, "");
+      const receiverDigits = String(payment.receiverAccount || "").replace(/\D/g, "");
+      const registeredDigits = String(paymentAccount.account_identifier || "").replace(/\D/g, "");
       const officialAmount = Number(String(payment.amount || "").replace(/[^0-9.]/g, ""));
       const status = String(payment.status || "").toUpperCase();
       const statusDesc = String(payment.statusDesc || "").toUpperCase();

@@ -1,8 +1,7 @@
 
 // MEGA POWER - Admin-Specific Player Deposit API
 // Routes deposits to the receiving account of the game's owner.
-// Supports SMS matching for Telebirr, Dashen and Abyssinia.
-// CBE deposits remain pending for separate receipt verification.
+// Supports SMS matching for Telebirr, Dashen, Abyssinia and verified CBE receipts.
 
 import {
   verifyMegaPowerTelegramUser
@@ -236,14 +235,13 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
-    // STEP 6: Match against an SMS already received.
-    // CBE remains excluded until its separate receipt verification
-    // process is enabled.
+    // STEP 6: Match against an incoming payment SMS already received.
+    // The SQL matcher refuses to credit CBE unless its official receipt is verified.
 
     let matching = null;
     let matchingSuccess = false;
 
-    if (["Telebirr", "Dashen", "Abyssinia"].includes(paymentMethod)) {
+    if (["Telebirr", "Dashen", "Abyssinia", "CBE"].includes(paymentMethod)) {
       try {
         matching = await supabaseFetch(
           env,

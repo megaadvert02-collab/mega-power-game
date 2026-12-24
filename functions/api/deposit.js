@@ -64,9 +64,13 @@ export async function onRequestPost({ request, env }) {
     const amount = Number(body?.amount);
     const paymentMethod = String(body?.paymentMethod || "").trim();
 
-    const transactionReference = String(
+    let transactionReference = String(
       body?.transactionReference || ""
     ).trim();
+    const cbeReceiptUrl = String(body?.cbeReceiptUrl || "").trim();
+    let cbeReceiptToken = null;
+    let cbeReceiptPayload = null;
+    let cbeReceiptVerifiedAt = null;
 
     const url = new URL(request.url);
 
@@ -119,10 +123,18 @@ export async function onRequestPost({ request, env }) {
       }, 400);
     }
 
-    if (
-      transactionReference.length < 4 ||
-      transactionReference.length > 120
-    ) {
+    if (paymentMethod === "CBE") {
+      const receiptUrlMatch = cbeReceiptUrl.match(
+        /^https:\/\/mbreciept\.cbe\.com\.et\/v2-([A-Za-z0-9]{8,100})\/?$/i
+      );
+      if (!receiptUrlMatch) {
+        return jsonResponse({
+          success: false,
+          error: "Paste the official CBE receipt link beginning https://mbreciept.cbe.com.et/v2-"
+        }, 400);
+      }
+      cbeReceiptToken = receiptUrlMatch[1];
+    } else if (transactionReference.length < 4 || transactionReference.length > 120) {
       return jsonResponse({
         success: false,
         error: "Enter a valid transaction reference."
@@ -187,6 +199,44 @@ export async function onRequestPost({ request, env }) {
       }, 409);
     }
 
+    // STEP 3B: For CBE, retrieve the official receipt now. The player can
+    // paste the URL; never trust a reference typed by the player.
+    if (paymentMethod === "CBE") {
+      const receiptResponse = await fetch(
+        `https://mbreciept.cbe.com.et/api/receipt/v2-${encodeURIComponent(cbeReceiptToken)}`,
+        { method: "GET", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10000) }
+      );
+      if (!receiptResponse.ok) {
+        return jsonResponse({
+          success: false,
+          error: "CBE could not retrieve this receipt. Check the link and try again."
+        }, 422);
+      }
+      cbeReceiptPayload = await receiptResponse.json();
+      const payment = cbeReceiptPayload?.payment || {};
+      const officialReference = String(payment.referenceNo || "").trim();
+      const receiverDigits = String(payment.receiverAccount || "").replace(/\\D/g, "");
+      const registeredDigits = String(paymentAccount.account_identifier || "").replace(/\\D/g, "");
+      const officialAmount = Number(String(payment.amount || "").replace(/[^0-9.]/g, ""));
+      const status = String(payment.status || "").toUpperCase();
+      const statusDesc = String(payment.statusDesc || "").toUpperCase();
+
+      if (!officialReference ||
+          !Number.isFinite(officialAmount) ||
+          officialAmount !== amount ||
+          !["COMPLETED", "SUCCESS"].includes(status) ||
+          !["SUCCESS", "COMPLETED"].includes(statusDesc) ||
+          receiverDigits.slice(-4) !== registeredDigits.slice(-4) ||
+          registeredDigits.length < 4) {
+        return jsonResponse({
+          success: false,
+          error: "The CBE receipt does not match this deposit amount, receiving account, or successful payment status."
+        }, 422);
+      }
+      transactionReference = officialReference;
+      cbeReceiptVerifiedAt = new Date().toISOString();
+    }
+
     // STEP 4: Create the player's shared wallet if necessary.
 
     await supabaseFetch(
@@ -222,6 +272,12 @@ export async function onRequestPost({ request, env }) {
           amount,
           payment_method: paymentMethod,
           transaction_reference: transactionReference,
+          ...(paymentMethod === "CBE" ? {
+            cbe_receipt_token: cbeReceiptToken,
+            cbe_transaction_id: transactionReference,
+            cbe_receipt_payload: cbeReceiptPayload,
+            cbe_receipt_verified_at: cbeReceiptVerifiedAt
+          } : {}),
           status: "pending"
         })
       }
@@ -283,10 +339,12 @@ export async function onRequestPost({ request, env }) {
         accountIdentifier: paymentAccount.account_identifier,
         accountLabel: paymentAccount.account_label
       },
+      transactionReference,
+      cbeReceiptVerified: paymentMethod === "CBE",
       message: matchingSuccess
         ? "Payment verified and wallet credited."
         : paymentMethod === "CBE"
-          ? "Deposit saved. CBE receipt verification is handled separately."
+          ? "Official CBE receipt verified and its reference saved. Waiting for the matching incoming payment record before wallet credit."
           : "Deposit saved. Waiting for payment verification."
     });
 

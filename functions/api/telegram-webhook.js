@@ -106,6 +106,18 @@ export async function onRequestGet({ request, env }) {
       /^CBE$/i.test(smsSender);
 
     if (cbeMessage) {
+      // Never save or verify a debit/outgoing CBE SMS as an incoming payment.
+      if (/\\b(debit transaction|amount has been debited|has been debited|debited from your account)\\b/i.test(sms)) {
+        return json({
+          success: true,
+          ignored: true,
+          paymentMethod: "CBE",
+          direction: "outgoing",
+          walletCredited: false,
+          message: "Outgoing CBE debit SMS ignored; no wallet credit was attempted."
+        }, 200);
+      }
+
       // CBE SMS must contain the incoming-payment wording, a receipt token,
       // the credited amount, and the receiving account suffix.
       const cbeAmountMatch =
@@ -210,7 +222,7 @@ export async function onRequestGet({ request, env }) {
       let verificationError = null;
       try {
         const receiptResponse = await fetch(
-          `https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/${encodeURIComponent(cbeTokenMatch[1])}`,
+          `https://mbreciept.cbe.com.et/api/receipt/v2-${encodeURIComponent(cbeTokenMatch[1])}`,
           { method: "GET", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10000) }
         );
         if (!receiptResponse.ok) {

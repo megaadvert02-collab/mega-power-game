@@ -174,16 +174,8 @@ export async function onRequestGet({ request, env }) {
 
       // Look up the saved row, then verify the receipt against CBE's
       // transaction-detail endpoint. A saved SMS alone never credits a wallet.
-      const savedQuery = new URLSearchParams({
-        select: "id,receipt_verified_at",
-        payment_method: "eq.CBE",
-        transaction_reference: `eq.${cbeTokenMatch[1]}`,
-        admin_telegram_user_id: `eq.${device.telegram_user_id}`,
-        device_id: `eq.${device.id}`,
-        limit: "1"
-      });
       const savedResponse = await fetch(
-        `${env.SUPABASE_URL}/rest/v1/incoming_payment_sms?${savedQuery}`,
+        `${env.SUPABASE_URL}/rest/v1/incoming_payment_sms?id=eq.${encodeURIComponent(saveResult.sms_id)}&payment_method=eq.CBE&select=id,receipt_verified_at&limit=1`,
         { headers: { "apikey": supabaseKey, "Authorization": `Bearer ${supabaseKey}`, "Accept": "application/json" } }
       );
       const savedRows = savedResponse.ok ? await savedResponse.json() : [];

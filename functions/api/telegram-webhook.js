@@ -109,21 +109,21 @@ export async function onRequestGet({ request, env }) {
       // CBE SMS must contain the incoming-payment wording, a receipt token,
       // the credited amount, and the receiving account suffix.
       const cbeAmountMatch =
-        sms.match(/(?:transferred|received)\\s+ETB\\s*([\\d,]+(?:\\.\\d{1,2})?)/i) ||
-        sms.match(/ETB\\s*([\\d,]+(?:\\.\\d{1,2})?)/i);
-      const cbeTokenMatch = sms.match(/mbreciept\\.cbe\\.com\\.et\\/v2-([A-Za-z0-9]+)/i);
-      const cbeAccountMatch = sms.match(/to your account\\s+([0-9*Xx]+)/i);
+        sms.match(/(?:transferred|received)\s+ETB\s*([\d,]+(?:\.\d{1,2})?)/i) ||
+        sms.match(/ETB\s*([\d,]+(?:\.\d{1,2})?)/i);
+      const cbeTokenMatch = sms.match(/mbreciept\.cbe\.com\.et\/v2-([A-Za-z0-9]+)/i);
+      const cbeAccountMatch = sms.match(/to your account\s+([0-9*Xx]+)/i);
       const cbeAmountValue = cbeAmountMatch
         ? Number(cbeAmountMatch[1].replace(/,/g, ""))
         : NaN;
       const cbeAccountDigits = cbeAccountMatch
-        ? cbeAccountMatch[1].replace(/\\D/g, "")
+        ? cbeAccountMatch[1].replace(/\D/g, "")
         : "";
       const cbeReceivingLast4 = cbeAccountDigits.slice(-4);
 
       if (!/you have received ETB/i.test(sms) || !cbeTokenMatch ||
           !Number.isSafeInteger(cbeAmountValue) || cbeAmountValue <= 0 ||
-          !/^\\d{4}$/.test(cbeReceivingLast4)) {
+          !/^\d{4}$/.test(cbeReceivingLast4)) {
         return json({
           success: false,
           paymentMethod: "CBE",

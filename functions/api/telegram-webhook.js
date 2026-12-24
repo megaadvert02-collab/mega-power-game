@@ -107,7 +107,7 @@ export async function onRequestGet({ request, env }) {
 
     if (cbeMessage) {
       // Never save or verify a debit/outgoing CBE SMS as an incoming payment.
-      if (/\\b(debit transaction|amount has been debited|has been debited|debited from your account)\\b/i.test(sms)) {
+      if (/\b(debit transaction|amount has been debited|has been debited|debited from your account)\b/i.test(sms)) {
         return json({
           success: true,
           ignored: true,

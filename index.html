@@ -120,8 +120,9 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
     <div class="deposit-account" id="depositAccount">Loading payment accounts...</div>
     <label for="depositAmount">Amount (ETB)</label>
     <input id="depositAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter amount">
-    <label for="depositReference">Transaction reference / ID</label>
-    <input id="depositReference" type="text" maxlength="120" autocomplete="off" placeholder="Enter transaction reference">
+    <label for="depositReference" id="depositReferenceLabel">Transaction reference / ID</label>
+    <input id="depositReference" type="text" maxlength="500" autocomplete="off" placeholder="Enter transaction reference">
+    <div class="hint" id="depositReferenceHint">Enter the transaction reference from your receipt.</div>
     <button class="deposit-submit" id="submitDeposit" type="button" disabled>Submit deposit</button>
     <div class="deposit-message" id="depositMessage" aria-live="polite">Payment accounts will appear when the game loads.</div>
   </div>
@@ -303,6 +304,16 @@ function renderPaymentAccounts() {
 }
 
 function updateDepositAccount() {
+  const isCbe = depositMethod.value === "CBE";
+  document.getElementById("depositReferenceLabel").textContent =
+    isCbe ? "CBE official receipt link" : "Transaction reference / ID";
+  depositReference.placeholder = isCbe
+    ? "Paste the CBE receipt URL (https://mbreciept.cbe.com.et/v2-...)"
+    : "Enter transaction reference";
+  document.getElementById("depositReferenceHint").textContent = isCbe
+    ? "Paste the receipt link from CBE. MEGA POWER will retrieve the official receipt and extract the reference number."
+    : "Enter the transaction reference from your receipt.";
+
   const account = paymentAccounts.find(
     item => item.payment_method === depositMethod.value
   );
@@ -511,8 +522,9 @@ depositMethod.addEventListener("change", updateDepositAccount);
 submitDepositButton.addEventListener("click", async () => {
   const data = initData();
   const amount = Number(depositAmount.value);
-  const transactionReference = depositReference.value.trim();
+  const receiptInput = depositReference.value.trim();
   const paymentMethod = depositMethod.value;
+  const isCbe = paymentMethod === "CBE";
 
   if (!data) {
     depositMessage.textContent = "Please open the Mini App using Telegram.";
@@ -529,8 +541,10 @@ submitDepositButton.addEventListener("click", async () => {
     return;
   }
 
-  if (transactionReference.length < 4) {
-    depositMessage.textContent = "Enter the transaction reference from your receipt.";
+  if (receiptInput.length < 4) {
+    depositMessage.textContent = isCbe
+      ? "Paste the official CBE receipt link."
+      : "Enter the transaction reference from your receipt.";
     return;
   }
 
@@ -546,7 +560,9 @@ submitDepositButton.addEventListener("click", async () => {
         gameId,
         amount,
         paymentMethod,
-        transactionReference
+        ...(isCbe
+          ? { cbeReceiptUrl: receiptInput }
+          : { transactionReference: receiptInput })
       })
     });
 
@@ -557,8 +573,11 @@ submitDepositButton.addEventListener("click", async () => {
     }
 
     depositMessage.textContent =
-      "Deposit submitted. Status: " + String(result.status || "PENDING").toUpperCase() +
-      ". Your wallet will be credited after verification.";
+      (isCbe && result.transactionReference
+        ? "CBE receipt verified. Official reference: " + result.transactionReference + ". "
+        : "Deposit submitted. ") +
+      "Status: " + String(result.status || "PENDING").toUpperCase() +
+      ". Your wallet will be credited after matching verification.";
 
     depositAmount.value = "";
     depositReference.value = "";

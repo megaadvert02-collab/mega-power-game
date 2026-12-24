@@ -17,7 +17,7 @@ export async function onRequestPost({ request, env }) {
 
     const key = env.SUPABASE_SERVICE_ROLE_KEY;
     const smsResponse = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/incoming_payment_sms?id=eq.${encodeURIComponent(smsId)}&payment_method=eq.CBE&select=id,transaction_reference,receipt_verified_at&limit=1`,
+      `${env.SUPABASE_URL}/rest/v1/incoming_payment_sms?id=eq.${encodeURIComponent(smsId)}&payment_method=eq.CBE&select=id,transaction_reference,cbe_receipt_token,receipt_verified_at&limit=1`,
       { headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: "application/json" } }
     );
     if (!smsResponse.ok) {
@@ -26,7 +26,7 @@ export async function onRequestPost({ request, env }) {
 
     const rows = await smsResponse.json();
     const sms = rows[0];
-    if (!sms || sms.transaction_reference !== receiptToken) {
+    if (!sms || sms.cbe_receipt_token !== receiptToken) {
       return json({ success: false, error: "Saved CBE SMS and receipt token do not match" }, 404);
     }
     if (sms.receipt_verified_at) {
@@ -34,7 +34,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     const receiptResponse = await fetch(
-      `https://mb.cbe.com.et/api/v1/transactions/public/transaction-detail/${encodeURIComponent(receiptToken)}`,
+      `https://mbreciept.cbe.com.et/api/receipt/v2-${encodeURIComponent(receiptToken)}`,
       { method: "GET", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10000) }
     );
     if (!receiptResponse.ok) {

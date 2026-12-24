@@ -67,15 +67,21 @@ export async function onRequestPost({ request, env }) {
     if (!deposit?.id) throw new Error("Deposit request could not be saved.");
 
     let matching = null;
-    if (paymentMethod === "Telebirr") {
+    if (paymentMethod === "Telebirr" || paymentMethod === "CBE") {
+      const verifiedFilter = paymentMethod === "CBE"
+        ? "&receipt_verified_at=not.is.null"
+        : "";
       const savedSms = await supabaseRequest(env,
         "incoming_payment_sms?select=id&admin_telegram_user_id=eq." + encodeURIComponent(ownerId) +
         "&payment_account_id=eq." + encodeURIComponent(account.id) +
-        "&payment_method=eq.Telebirr&transaction_reference=eq." + encodeURIComponent(reference) +
-        "&amount=eq." + amount + "&status=eq.unmatched&limit=1");
-      if (savedSms.length) matching = await supabaseRequest(env,
-        "rpc/mega_power_match_admin_wallet_deposit",
-        { method: "POST", body: JSON.stringify({ p_deposit_id: deposit.id }) });
+        "&payment_method=eq." + encodeURIComponent(paymentMethod) +
+        "&transaction_reference=eq." + encodeURIComponent(reference) +
+        "&amount=eq." + amount + "&status=eq.unmatched" + verifiedFilter + "&limit=1");
+      if (savedSms.length) {
+        matching = await supabaseRequest(env,
+          "rpc/mega_power_match_admin_wallet_deposit",
+          { method: "POST", body: JSON.stringify({ p_deposit_id: deposit.id }) });
+      }
     }
 
     return json({
@@ -91,7 +97,7 @@ export async function onRequestPost({ request, env }) {
       message: matching?.status === "verified"
         ? "Payment verified and your admin wallet has been credited."
         : paymentMethod === "CBE"
-          ? "Request saved. CBE automatic verification is not enabled yet; this deposit will remain pending."
+          ? "Request saved. Waiting for the Platform Owner's CBE receipt to be verified before wallet credit."
           : "Request saved. Waiting for the Platform Owner's payment phone to verify the Telebirr SMS."
     }, 201);
   } catch (error) {

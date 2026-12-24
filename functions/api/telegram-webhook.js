@@ -94,8 +94,8 @@ export async function onRequestGet({ request, env }) {
 
     const device = devices[0];
 
-    // 5. Recognize confirmed incoming Telebirr payments only.
-    // CBE verification remains separate and paused.
+    // 5. Recognize incoming Telebirr and CBE payment messages.
+    // CBE wallet credits require successful official receipt verification.
     const incomingTelebirr =
       /You have received ETB/i.test(sms) &&
       /Your transaction number is/i.test(sms);

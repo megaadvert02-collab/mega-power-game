@@ -39,6 +39,7 @@ export async function onRequestPost({ request, env }) {
     let transactionReference = submittedReference;
     let cbeReceiptUrl = null;
     let cbeReceiptToken = null;
+    let cbeReceiverLast4 = null;
 
     if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 1000000000)
       return json({ success: false, error: "Enter a valid whole ETB amount." }, 400);
@@ -80,6 +81,7 @@ export async function onRequestPost({ request, env }) {
         return json({ success: false, error: "CBE receipt reference, amount, payer/receiver or payment status is invalid." }, 422);
       }
       transactionReference = officialReference;
+      cbeReceiverLast4 = receiverDigits.slice(-4);
     } else if (submittedReference.length < 4 || submittedReference.length > 120) {
       return json({ success: false, error: "Enter the transaction reference from your payment receipt." }, 400);
     }
@@ -94,6 +96,12 @@ export async function onRequestPost({ request, env }) {
     const account = accounts[0];
     if (!account)
       return json({ success: false, error: "The Platform Owner has not configured an active central " + paymentMethod + " account yet." }, 409);
+
+    if (paymentMethod === "CBE") {
+      const registeredDigits = String(account.account_identifier || "").replace(/\D/g, "");
+      if (registeredDigits.length < 4 || registeredDigits.slice(-4) !== cbeReceiverLast4)
+        return json({ success: false, error: "The CBE receipt was not paid to the Platform Owner's registered receiving account." }, 422);
+    }
 
     const created = await supabaseRequest(env,
       "mega_power_admin_wallet_deposits?select=id,payment_method,amount,transaction_reference,status,created_at",

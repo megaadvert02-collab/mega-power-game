@@ -250,7 +250,7 @@ export async function onRequestPost({ request, env }) {
           !Number.isFinite(officialAmount) ||
           officialAmount !== amount ||
           !["COMPLETED", "SUCCESS"].includes(status) ||
-          !["SUCCESS", "COMPLETED"].includes(statusDesc) ||
+          (statusDesc && !["SUCCESS", "COMPLETED"].includes(statusDesc)) ||
           receiverDigits.slice(-4) !== registeredDigits.slice(-4) ||
           registeredDigits.length < 4) {
         return jsonResponse({

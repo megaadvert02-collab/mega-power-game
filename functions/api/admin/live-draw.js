@@ -174,10 +174,15 @@ async function startLiveInput(env, admin, game) {
       "&select=id,status,participant_id"
   );
   const paymentById = new Map((payments || []).map(payment => [String(payment.id), payment]));
+  const slotById = new Map(slots.map(slot => [String(slot.id), slot]));
   const paidSlots = new Set();
   for (const link of links || []) {
     const payment = paymentById.get(String(link.payment_id));
-    if (payment?.status === "confirmed") paidSlots.add(String(link.slot_id));
+    const slot = slotById.get(String(link.slot_id));
+    if (payment?.status === "confirmed" && slot &&
+        String(payment.participant_id) === String(slot.participant_id)) {
+      paidSlots.add(String(link.slot_id));
+    }
   }
   if (slots.some(slot => !paidSlots.has(String(slot.id)))) {
     throw new Error("Every game number must have a confirmed payment before the live draw.");

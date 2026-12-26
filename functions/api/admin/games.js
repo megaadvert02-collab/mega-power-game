@@ -55,7 +55,7 @@ export async function onRequestGet({ request, env }) {
 
     const games = await supabaseRequest(
       env,
-      `games?admin_telegram_user_id=eq.${encodeURIComponent(adminId)}&select=*&order=created_at.desc`
+      `games?admin_telegram_user_id=eq.${encodeURIComponent(adminId)}&deleted_at=is.null&select=*&order=created_at.desc`
     );
 
     return jsonResponse({
@@ -187,6 +187,59 @@ export async function onRequestPatch({ request, env }) {
       charge_id: result
     });
 
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+
+// MEGA POWER: Soft-delete only draft or finished games. Preserve all financial history.
+export async function onRequestDelete({ request, env }) {
+  try {
+    const adminId = await authenticateGameAdmin(request, env);
+    let body;
+    try { body = await request.json(); }
+    catch { return jsonResponse({ success: false, error: "Invalid JSON request." }, 400); }
+
+    const gameId = String(body?.game_id || "").trim();
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidPattern.test(gameId)) {
+      return jsonResponse({ success: false, error: "A valid game ID is required." }, 400);
+    }
+
+    const owned = await supabaseRequest(
+      env,
+      "games?id=eq." + encodeURIComponent(gameId) +
+        "&admin_telegram_user_id=eq." + encodeURIComponent(adminId) +
+        "&deleted_at=is.null&select=id,status&limit=1"
+    );
+    if (!owned?.length) {
+      return jsonResponse({ success: false, error: "Game not found, already removed, or you do not own it." }, 404);
+    }
+
+    const status = String(owned[0].status || "").toLowerCase();
+    if (!["draft", "closed", "completed"].includes(status)) {
+      return jsonResponse({ success: false, error: "Only a newly created draft or a closed/completed game can be deleted. Active games cannot be removed." }, 409);
+    }
+
+    const updated = await supabaseRequest(
+      env,
+      "games?id=eq." + encodeURIComponent(gameId) +
+        "&admin_telegram_user_id=eq." + encodeURIComponent(adminId) +
+        "&deleted_at=is.null",
+      {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          deleted_at: new Date().toISOString(),
+          deleted_by_telegram_user_id: adminId
+        })
+      }
+    );
+    if (!updated?.length) {
+      return jsonResponse({ success: false, error: "The game could not be removed. Refresh and try again." }, 409);
+    }
+    return jsonResponse({ success: true, message: "Game removed. Financial and audit history preserved." });
   } catch (error) {
     return errorResponse(error);
   }

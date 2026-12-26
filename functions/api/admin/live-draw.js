@@ -153,11 +153,11 @@ async function diagnoseCloudflareStream(env) {
     credentialDiagnostics: {
       tokenPrefix: apiToken.slice(0, 5),
       tokenLength: apiToken.length,
-      tokenHasWhitespace: /\\s/.test(rawApiToken),
+      tokenHasWhitespace: /\s/.test(rawApiToken),
       accountIdLength: accountId.length,
       accountIdFormatValid: /^[a-f0-9]{32}$/i.test(accountId),
       accountIdSuffix: accountId.slice(-4),
-      accountIdHasWhitespace: /\\s/.test(rawAccountId)
+      accountIdHasWhitespace: /\s/.test(rawAccountId)
     },
     token: tokenResult,
     streamAccess: streamResult

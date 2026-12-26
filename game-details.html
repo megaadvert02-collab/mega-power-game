@@ -307,6 +307,11 @@ th { color:var(--muted); font-weight:normal; }
 .number-player-name{display:block;max-width:100%;margin-top:3px;font-size:10px;font-weight:500;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e4edfa}
 .number.contactable{cursor:pointer}
 .number.no-contact{cursor:default}
+.live-draw-video{width:100%;max-height:420px;background:#02060d;border:1px solid var(--border);border-radius:12px;margin:10px 0}
+.live-draw-frame{width:100%;height:clamp(220px,55vw,420px);border:1px solid var(--border);border-radius:12px;background:#02060d;margin:10px 0}
+.live-draw-status{padding:12px;border-radius:9px;background:var(--panel2);color:var(--muted);font-size:13px;line-height:1.6;margin:12px 0}
+.live-draw-winner{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.live-draw-winner .field{flex:1;min-width:150px;margin-bottom:0}
 
 @media(max-width:650px) {
   body { padding:12px; }
@@ -383,9 +388,32 @@ th { color:var(--muted); font-weight:normal; }
     <div class="draw-controls">
       <button type="button" class="success-button" id="automaticDrawButton" onclick="startAutomaticDraw()">Automatic Draw</button>
       <button type="button" id="manualDrawButton" onclick="toggleManualDraw()">Manual Draw</button>
+      <button type="button" class="secondary" id="manualLiveDrawButton" onclick="startLiveDraw()">Manual 2 – Live Draw</button>
     </div>
-    <div class="help">Automatic: the server selects all winners and the page reveals them one by one. Manual: numbers rotate; the admin can only press STOP. The server selects and records the winner.</div>
+    <div class="help">Automatic: the server selects all winners. Manual: numbers rotate and the server selects when you press STOP. Manual 2: broadcast live, save the recording, then confirm the winning number.</div>
     <div class="draw-winners" id="drawWinnersList"></div>
+  </section>
+
+  <section class="panel" id="liveDrawPanel" hidden>
+    <h2>Manual 2 – Live Draw</h2>
+    <div class="live-draw-status" id="liveDrawStatus">Prepare your camera and microphone, then start the live draw.</div>
+    <video id="liveDrawPreview" class="live-draw-video" autoplay muted playsinline hidden></video>
+    <iframe id="liveDrawPlayer" class="live-draw-frame" title="MEGA POWER live draw recording"
+      allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen hidden></iframe>
+    <div class="form-actions">
+      <button type="button" class="danger-button" id="finishLiveDrawButton" onclick="finishLiveDraw()" hidden>End Live Stream</button>
+    </div>
+    <div id="liveWinnerEntry" hidden>
+      <div class="live-draw-status">Your recording is saved. Enter the winning number shown in your live draw.</div>
+      <div class="live-draw-winner">
+        <div class="field">
+          <label for="liveWinningNumber">Winning number</label>
+          <input id="liveWinningNumber" type="number" min="1" step="1" placeholder="Enter the winning number">
+        </div>
+        <button type="button" class="success-button" id="confirmLiveWinnerButton" onclick="confirmLiveDrawWinner()">Confirm Winner</button>
+      </div>
+      <div class="help">The server checks that the number is reserved, paid, eligible, and has not already won. Each configured winner is confirmed separately.</div>
+    </div>
   </section>
 
   <section class="panel">
@@ -602,6 +630,12 @@ let selectedNumbers = new Set();
 let reservationSubmitting = false;
 let manualRollTimer = null;
 let drawBusy = false;
+let liveDrawSession = null;
+let liveDrawPeer = null;
+let liveDrawMedia = null;
+let liveDrawWhipSessionUrl = null;
+let liveDrawPollTimer = null;
+let liveDrawPanelOpened = false;
 
 function getTelegramInitData() {
   return tg?.initData || "";
@@ -758,6 +792,7 @@ function renderGame(game, slots, participants, payments, winners = []) {
   renderPayments(payments, participants);
   renderDrawState();
   renderWinnerResults(currentWinners);
+  renderLiveDrawPanel(liveDrawSession);
   updateSelectionSummary();
 }
 
@@ -1250,6 +1285,7 @@ function renderDrawState() {
   const status = document.getElementById("drawStatus");
   const auto = document.getElementById("automaticDrawButton");
   const manual = document.getElementById("manualDrawButton");
+  const manualLive = document.getElementById("manualLiveDrawButton");
   if (complete) {
     status.textContent = "Draw completed. The official winners are shown below.";
   } else if (!filled) {
@@ -1263,9 +1299,13 @@ function renderDrawState() {
   const canDraw = filled && !complete && !drawBusy;
   auto.disabled = !canDraw || (winnersCount > 0 && mode !== "automatic");
   manual.disabled = !canDraw || (winnersCount > 0 && mode !== "manual");
+  manualLive.disabled = !canDraw ||
+    (winnersCount > 0 && mode !== "manual_live") ||
+    Boolean(liveDrawSession);
   if (complete || allDrawn) {
     auto.disabled = true;
     manual.disabled = true;
+    manualLive.disabled = true;
   }
   if (manualRollTimer) manual.textContent = "STOP";
   else manual.textContent = "Manual Draw";
@@ -1416,6 +1456,229 @@ async function toggleManualDraw() {
   document.getElementById("automaticDrawButton").disabled = true;
 }
 
+
+// MEGA POWER Manual 2: browser-native WebRTC broadcast to Cloudflare Stream.
+function renderLiveDrawPanel(session) {
+  const panel = document.getElementById("liveDrawPanel");
+  const status = document.getElementById("liveDrawStatus");
+  const preview = document.getElementById("liveDrawPreview");
+  const player = document.getElementById("liveDrawPlayer");
+  const finishButton = document.getElementById("finishLiveDrawButton");
+  const winnerEntry = document.getElementById("liveWinnerEntry");
+  if (!session && !liveDrawPanelOpened) {
+    panel.hidden = true;
+    return;
+  }
+  panel.hidden = false;
+  if (!session) {
+    status.textContent = "Allow camera and microphone access when prompted. Your live broadcast and recording will be attached to this game.";
+    preview.hidden = true;
+    player.hidden = true;
+    finishButton.hidden = true;
+    winnerEntry.hidden = true;
+    return;
+  }
+  const labels = {
+    created: "Live session created. Connecting your camera and microphone...",
+    live: "LIVE — your broadcast is running. End the stream when you have finished the draw.",
+    ending: "Stream ended. Cloudflare is preparing the recording...",
+    recording: "The stream has ended. Your recording is being processed and will appear here automatically.",
+    recorded: "Recording saved successfully. Review it below, then enter the winning number.",
+    ended_no_recording: "The stream ended without a recording. Start a new game draw only after checking the stream.",
+    failed: "The live recording could not be completed."
+  };
+  status.textContent = labels[session.status] || "Live draw status: " + session.status;
+  preview.hidden = !(liveDrawMedia && session.status === "live");
+  player.hidden = !["live", "recorded"].includes(session.status);
+  const wantedUrl = session.status === "recorded" ? session.recording_url : session.player_url;
+  if (wantedUrl && player.dataset.currentUrl !== wantedUrl) {
+    player.src = wantedUrl;
+    player.dataset.currentUrl = wantedUrl;
+  }
+  finishButton.hidden = session.status !== "live" && session.status !== "created";
+  winnerEntry.hidden = session.status !== "recorded" ||
+    String(currentGame?.status || "").toLowerCase() === "completed";
+  const nextPlace = currentWinners.length + 1;
+  document.getElementById("liveWinningNumber").placeholder = "Winner " + nextPlace + " number";
+  document.getElementById("confirmLiveWinnerButton").textContent = "Confirm Winner " + nextPlace;
+}
+
+async function negotiateLiveDraw(peer, endpoint) {
+  const offer = await peer.createOffer();
+  await peer.setLocalDescription(offer);
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/sdp" },
+    body: offer.sdp
+  });
+  if (!response.ok) throw new Error("Cloudflare could not start the live broadcast (" + response.status + ").");
+  const answer = await response.text();
+  await peer.setRemoteDescription({ type: "answer", sdp: answer });
+  const location = response.headers.get("Location");
+  return location ? new URL(location, endpoint).toString() : null;
+}
+
+async function startLiveDraw() {
+  if (liveDrawSession || drawBusy) return;
+  clearMessage();
+  liveDrawPanelOpened = true;
+  renderLiveDrawPanel(null);
+  const button = document.getElementById("manualLiveDrawButton");
+  button.disabled = true;
+  button.textContent = "Preparing camera...";
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error("This Telegram browser does not support camera access. Open the Admin Mini App in an updated Telegram app.");
+    }
+    liveDrawMedia = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user" },
+      audio: true
+    });
+    document.getElementById("liveDrawPreview").srcObject = liveDrawMedia;
+
+    const started = await apiRequest("/api/admin/live-draw", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "start", game_id: gameId })
+    });
+    liveDrawSession = started.session;
+    liveDrawPeer = new RTCPeerConnection();
+    liveDrawMedia.getTracks().forEach(track => {
+      liveDrawPeer.addTransceiver(track, { direction: "sendonly" });
+    });
+    liveDrawWhipSessionUrl = await negotiateLiveDraw(liveDrawPeer, started.publish_url);
+    liveDrawSession.status = "live";
+    renderLiveDrawPanel(liveDrawSession);
+    renderDrawState();
+    startLiveDrawPolling();
+    showSuccess("Your live draw has started. When finished, press End Live Stream.");
+  } catch (error) {
+    if (liveDrawPeer) liveDrawPeer.close();
+    liveDrawPeer = null;
+    if (liveDrawMedia) liveDrawMedia.getTracks().forEach(track => track.stop());
+    liveDrawMedia = null;
+    document.getElementById("liveDrawPreview").srcObject = null;
+    if (liveDrawSession) {
+      try {
+        await apiRequest("/api/admin/live-draw", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "finish", game_id: gameId })
+        });
+      } catch {}
+    }
+    liveDrawSession = null;
+    renderLiveDrawPanel(null);
+    showError(error.message || "Could not start the live draw.");
+  } finally {
+    button.disabled = Boolean(liveDrawSession);
+    button.textContent = "Manual 2 – Live Draw";
+    renderDrawState();
+  }
+}
+
+async function finishLiveDraw() {
+  const button = document.getElementById("finishLiveDrawButton");
+  button.disabled = true;
+  button.textContent = "Saving recording...";
+  try {
+    if (liveDrawWhipSessionUrl) {
+      try { await fetch(liveDrawWhipSessionUrl, { method: "DELETE" }); } catch {}
+    }
+    if (liveDrawPeer) liveDrawPeer.close();
+    liveDrawPeer = null;
+    if (liveDrawMedia) liveDrawMedia.getTracks().forEach(track => track.stop());
+    liveDrawMedia = null;
+    document.getElementById("liveDrawPreview").srcObject = null;
+    await apiRequest("/api/admin/live-draw", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "finish", game_id: gameId })
+    });
+    liveDrawSession = { ...(liveDrawSession || {}), status: "ending" };
+    renderLiveDrawPanel(liveDrawSession);
+    startLiveDrawPolling();
+    showSuccess("The live stream has ended. The recording will appear here when processing is complete.");
+  } catch (error) {
+    showError(error.message || "The stream ended, but the recording status could not be updated.");
+  } finally {
+    button.disabled = false;
+    button.textContent = "End Live Stream";
+  }
+}
+
+function startLiveDrawPolling() {
+  if (liveDrawPollTimer) clearInterval(liveDrawPollTimer);
+  pollLiveDrawStatus();
+  liveDrawPollTimer = setInterval(pollLiveDrawStatus, 7000);
+}
+
+async function pollLiveDrawStatus() {
+  try {
+    const result = await apiRequest("/api/admin/live-draw?game_id=" + encodeURIComponent(gameId));
+    liveDrawSession = result.session;
+    renderLiveDrawPanel(liveDrawSession);
+    renderDrawState();
+    if (!liveDrawSession || ["recorded", "failed", "ended_no_recording"].includes(liveDrawSession.status)) {
+      if (liveDrawPollTimer) clearInterval(liveDrawPollTimer);
+      liveDrawPollTimer = null;
+    }
+  } catch (error) {
+    console.warn("Live draw status check failed:", error);
+  }
+}
+
+async function confirmLiveDrawWinner() {
+  const input = document.getElementById("liveWinningNumber");
+  const number = Number(input.value);
+  if (!Number.isSafeInteger(number) || number < 1) {
+    showError("Enter a valid winning number.");
+    return;
+  }
+  if (!liveDrawSession || liveDrawSession.status !== "recorded") {
+    showError("Wait until the live recording has been saved before confirming the winner.");
+    return;
+  }
+  if (!window.confirm("Confirm number #" + number + " as the next official winner? The server will verify the number and save the result.")) return;
+  const button = document.getElementById("confirmLiveWinnerButton");
+  button.disabled = true;
+  button.textContent = "Verifying...";
+  try {
+    const result = await apiRequest("/api/admin/live-draw", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "claim",
+        game_id: gameId,
+        winning_number: number
+      })
+    });
+    input.value = "";
+    await refreshGame();
+    const winner = result.winner;
+    showSuccess("Winner " + winner.place + " confirmed: number #" + winner.winning_number + " — " + winner.winner_name + ".");
+    renderLiveDrawPanel(liveDrawSession);
+  } catch (error) {
+    showError(error.message || "The winning number could not be confirmed.");
+  } finally {
+    button.disabled = false;
+    renderLiveDrawPanel(liveDrawSession);
+  }
+}
+
+async function loadLiveDrawStatus() {
+  const result = await apiRequest("/api/admin/live-draw?game_id=" + encodeURIComponent(gameId));
+  liveDrawSession = result.session;
+  if (liveDrawSession) {
+    liveDrawPanelOpened = true;
+    renderLiveDrawPanel(liveDrawSession);
+    if (["created", "live", "ending", "recording"].includes(liveDrawSession.status)) {
+      startLiveDrawPolling();
+    }
+  }
+  renderDrawState();
+}
+
 async function initialize() {
   if (!gameId) {
     document.getElementById("loading").textContent =
@@ -1426,6 +1689,7 @@ async function initialize() {
   try {
     await ensureAdminLogin();
     await refreshGame();
+    await loadLiveDrawStatus();
 
     document.getElementById("loading").hidden = true;
     document.getElementById("content").hidden = false;

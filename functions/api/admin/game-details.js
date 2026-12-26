@@ -145,6 +145,50 @@ export async function onRequestPost({ request, env }) {
     const admin = await authenticateGameDetailsAdmin(request, env);
     const body = await request.json();
 
+    // MEGA POWER: Securely update an existing participant's Telegram username
+    // so previously reserved numbers can open the player's Telegram profile.
+    if (body?.action === "set_player_username") {
+      const usernameGameId = String(body?.game_id || "").trim();
+      const usernamePlayerId = String(body?.player_telegram_user_id || "").trim();
+      const username = String(body?.player_telegram_username || "").trim().replace(/^@/, "");
+      const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+      if (!uuidPattern.test(usernameGameId)) {
+        return json({ success: false, error: "A valid game ID is required." }, 400);
+      }
+      if (!/^[1-9]\\d*$/.test(usernamePlayerId) || !Number.isSafeInteger(Number(usernamePlayerId))) {
+        return json({ success: false, error: "A valid player Telegram ID is required." }, 400);
+      }
+      if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) {
+        return json({ success: false, error: "Enter a valid Telegram username (5–32 letters, numbers, or underscores)." }, 400);
+      }
+
+      let ownedGameQuery = "games?id=eq." + encodeURIComponent(usernameGameId);
+      if (!admin.isPlatformOwner) {
+        ownedGameQuery += "&admin_telegram_user_id=eq." + encodeURIComponent(admin.telegramUserId);
+      }
+      ownedGameQuery += "&select=id&limit=1";
+      const ownedGames = await supabaseRequest(env, ownedGameQuery);
+      if (!ownedGames || !ownedGames.length) {
+        return json({ success: false, error: "Game not found or you do not have permission to manage it." }, 404);
+      }
+
+      const updated = await supabaseRequest(
+        env,
+        "participants?game_id=eq." + encodeURIComponent(usernameGameId) +
+        "&telegram_user_id=eq." + encodeURIComponent(usernamePlayerId),
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ telegram_username: username })
+        }
+      );
+      if (!updated || !updated.length) {
+        return json({ success: false, error: "No participant with that Telegram ID was found in this game." }, 404);
+      }
+      return json({ success: true, telegram_username: username });
+    }
+
     const gameId = String(body?.game_id || "").trim();
     const playerId = String(body?.player_telegram_user_id || "").trim();
     const playerName = String(body?.player_name || "").trim();

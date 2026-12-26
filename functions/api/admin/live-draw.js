@@ -1,0 +1,302 @@
+// MEGA POWER - Secure Cloudflare live draw and recording API.
+// Admin-only actions: start, finish, status, and confirm a recorded live-draw winner.
+import { authenticateAdminRequest, supabaseRequest } from "./_auth.js";
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
+  });
+}
+
+function errorStatus(message) {
+  if (message.startsWith("401:")) return 401;
+  if (message.startsWith("403:")) return 403;
+  return 400;
+}
+
+async function getAdmin(request, env) {
+  const admin = await authenticateAdminRequest(request, env);
+  const allowed = admin.isPlatformOwner === true ||
+    admin.permissions?.some(item => item.permission_key === "games.manage");
+  if (!allowed) throw new Error("403: You do not have permission to manage this game.");
+  return admin;
+}
+
+async function getOwnedGame(env, admin, gameId) {
+  let query = "games?id=eq." + encodeURIComponent(gameId);
+  if (!admin.isPlatformOwner) {
+    query += "&admin_telegram_user_id=eq." + encodeURIComponent(admin.telegramUserId);
+  }
+  query += "&select=id,name,total_numbers,status&limit=1";
+  const games = await supabaseRequest(env, query);
+  if (!games?.length) throw new Error("403: Game not found or you cannot manage it.");
+  return games[0];
+}
+
+async function cloudflareRequest(env, path, options = {}) {
+  if (!env.CLOUDFLARE_STREAM_ACCOUNT_ID || !env.CLOUDFLARE_STREAM_API_TOKEN) {
+    throw new Error("Cloudflare Stream is not configured yet. Add the Stream Account ID and API Token to Cloudflare Pages environment variables.");
+  }
+  const response = await fetch(
+    "https://api.cloudflare.com/client/v4/accounts/" +
+      encodeURIComponent(env.CLOUDFLARE_STREAM_ACCOUNT_ID) + "/stream" + path,
+    {
+      ...options,
+      headers: {
+        Authorization: "Bearer " + env.CLOUDFLARE_STREAM_API_TOKEN,
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      }
+    }
+  );
+  let payload;
+  try { payload = await response.json(); }
+  catch { throw new Error("Cloudflare Stream returned an invalid response."); }
+  if (!response.ok || payload?.success !== true) {
+    const detail = payload?.errors?.map(item => item.message).filter(Boolean).join("; ");
+    throw new Error(detail || "Cloudflare Stream request failed (" + response.status + ").");
+  }
+  return payload.result;
+}
+
+async function getSession(env, gameId) {
+  const rows = await supabaseRequest(
+    env,
+    "mega_power_live_draw_sessions?game_id=eq." + encodeURIComponent(gameId) +
+      "&select=id,game_id,admin_telegram_user_id,stream_input_uid,player_url,recording_video_uid,status,started_at,ended_at,recorded_at&limit=1"
+  );
+  return rows?.[0] || null;
+}
+
+async function saveSession(env, gameId, patch) {
+  return await supabaseRequest(
+    env,
+    "mega_power_live_draw_sessions?game_id=eq." + encodeURIComponent(gameId),
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(patch)
+    }
+  );
+}
+
+function publicSession(row) {
+  if (!row) return null;
+  const origin = new URL(row.player_url).origin;
+  return {
+    id: row.id,
+    status: row.status,
+    player_url: row.player_url,
+    recording_url: row.recording_video_uid
+      ? origin + "/" + encodeURIComponent(row.recording_video_uid) + "/iframe"
+      : null,
+    started_at: row.started_at,
+    ended_at: row.ended_at,
+    recorded_at: row.recorded_at
+  };
+}
+
+async function updateRecordingStatus(env, row) {
+  if (!row || ["recorded", "failed", "ended_no_recording"].includes(row.status)) return row;
+  const origin = new URL(row.player_url).origin;
+  const lifecycleResponse = await fetch(
+    origin + "/" + encodeURIComponent(row.stream_input_uid) + "/lifecycle",
+    { headers: { Accept: "application/json" }, cache: "no-store" }
+  );
+  if (!lifecycleResponse.ok) return row;
+  const lifecycle = await lifecycleResponse.json();
+
+  if (lifecycle?.live === true) {
+    if (row.status !== "live") {
+      const updated = await saveSession(env, row.game_id, { status: "live" });
+      row = updated?.[0] || { ...row, status: "live" };
+    }
+    return row;
+  }
+
+  const videoUid = lifecycle?.videoUID || row.recording_video_uid;
+  if (!videoUid) return row;
+
+  if (row.status !== "recording" || row.recording_video_uid !== videoUid) {
+    const updated = await saveSession(env, row.game_id, {
+      status: "recording",
+      recording_video_uid: videoUid
+    });
+    row = updated?.[0] || { ...row, status: "recording", recording_video_uid: videoUid };
+  }
+
+  const video = await cloudflareRequest(
+    env,
+    "/" + encodeURIComponent(videoUid),
+    { method: "GET" }
+  );
+  if (video?.readyToStream === true || video?.status?.state === "ready") {
+    const updated = await saveSession(env, row.game_id, {
+      status: "recorded",
+      recording_video_uid: videoUid,
+      recorded_at: new Date().toISOString()
+    });
+    row = updated?.[0] || {
+      ...row,
+      status: "recorded",
+      recording_video_uid: videoUid,
+      recorded_at: new Date().toISOString()
+    };
+  }
+  return row;
+}
+
+async function startLiveInput(env, admin, game) {
+  const slots = await supabaseRequest(
+    env,
+    "number_slots?game_id=eq." + encodeURIComponent(game.id) +
+      "&select=id,status,participant_id"
+  );
+  if (!slots || slots.length !== Number(game.total_numbers) ||
+      slots.some(slot => !["reserved", "paid"].includes(String(slot.status || "").toLowerCase()))) {
+    throw new Error("The live draw is locked until every game number is reserved or paid.");
+  }
+
+  const existingWinners = await supabaseRequest(
+    env,
+    "mega_power_game_draw_results?game_id=eq." + encodeURIComponent(game.id) +
+      "&select=id,draw_mode&limit=100"
+  );
+  if (existingWinners?.length && existingWinners.some(item => item.draw_mode !== "manual_live")) {
+    throw new Error("This game has already started with another draw mode.");
+  }
+  if (String(game.status).toLowerCase() === "completed") {
+    throw new Error("This game has already been completed.");
+  }
+
+  const existingSession = await getSession(env, game.id);
+  if (existingSession) {
+    throw new Error("Manual 2 has already been started for this game. Use the saved session on this page.");
+  }
+
+  const input = await cloudflareRequest(env, "/live_inputs", {
+    method: "POST",
+    headers: { "Idempotency-Key": crypto.randomUUID() },
+    body: JSON.stringify({
+      enabled: true,
+      meta: { name: "MEGA POWER live draw " + game.id, game_id: game.id },
+      preferLowLatency: true,
+      recording: {
+        mode: "automatic",
+        requireSignedURLs: false,
+        hideLiveViewerCount: false,
+        timeoutSeconds: 0
+      }
+    })
+  });
+
+  const publishUrl = input?.webRTC?.url;
+  const playbackWhepUrl = input?.webRTCPlayback?.url;
+  const inputUid = input?.uid;
+  if (!publishUrl || !playbackWhepUrl || !inputUid) {
+    throw new Error("Cloudflare did not return the browser live-stream details. Check that WebRTC Live is enabled for Stream.");
+  }
+
+  const playerUrl = new URL(playbackWhepUrl).origin + "/" +
+    encodeURIComponent(inputUid) + "/iframe";
+
+  try {
+    await supabaseRequest(env, "mega_power_live_draw_sessions", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        game_id: game.id,
+        admin_telegram_user_id: admin.telegramUserId,
+        stream_input_uid: inputUid,
+        player_url: playerUrl,
+        status: "created"
+      })
+    });
+  } catch (error) {
+    try {
+      await cloudflareRequest(env, "/live_inputs/" + encodeURIComponent(inputUid), { method: "DELETE" });
+    } catch {}
+    throw error;
+  }
+
+  // The WHIP publish URL contains the stream secret. It is returned only to the
+  // authenticated admin who starts this stream and is never stored in Supabase.
+  return { publish_url: publishUrl, session: publicSession(await getSession(env, game.id)) };
+}
+
+export async function onRequestGet({ request, env }) {
+  try {
+    const admin = await getAdmin(request, env);
+    const url = new URL(request.url);
+    const gameId = String(url.searchParams.get("game_id") || "").trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(gameId)) {
+      return json({ success: false, error: "A valid game ID is required." }, 400);
+    }
+    await getOwnedGame(env, admin, gameId);
+    let row = await getSession(env, gameId);
+    if (row) row = await updateRecordingStatus(env, row);
+    return json({ success: true, session: publicSession(row) });
+  } catch (error) {
+    const message = String(error.message || "Unable to load live draw.");
+    return json({ success: false, error: message.replace(/^(401|403):\s*/, "") }, errorStatus(message));
+  }
+}
+
+export async function onRequestPost({ request, env }) {
+  try {
+    const admin = await getAdmin(request, env);
+    const body = await request.json();
+    const gameId = String(body?.game_id || "").trim();
+    const action = String(body?.action || "").trim().toLowerCase();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(gameId)) {
+      return json({ success: false, error: "A valid game ID is required." }, 400);
+    }
+    const game = await getOwnedGame(env, admin, gameId);
+
+    if (action === "start") {
+      const result = await startLiveInput(env, admin, game);
+      return json({ success: true, ...result });
+    }
+
+    const row = await getSession(env, gameId);
+    if (!row || String(row.admin_telegram_user_id) !== String(admin.telegramUserId) && !admin.isPlatformOwner) {
+      return json({ success: false, error: "No live draw session was found for this game." }, 404);
+    }
+
+    if (action === "finish") {
+      if (row.status === "recorded") {
+        return json({ success: true, session: publicSession(row) });
+      }
+      const updated = await saveSession(env, gameId, {
+        status: "ending",
+        ended_at: row.ended_at || new Date().toISOString()
+      });
+      return json({ success: true, session: publicSession(updated?.[0] || { ...row, status: "ending" }) });
+    }
+
+    if (action === "claim") {
+      const winningNumber = Number(body?.winning_number);
+      if (!Number.isSafeInteger(winningNumber) || winningNumber < 1) {
+        return json({ success: false, error: "Enter a valid winning number." }, 400);
+      }
+      const result = await supabaseRequest(env, "rpc/mega_power_record_live_draw_winner", {
+        method: "POST",
+        body: JSON.stringify({
+          p_game_id: gameId,
+          p_admin_telegram_user_id: admin.telegramUserId,
+          p_winning_number: winningNumber
+        })
+      });
+      if (!result?.success) {
+        return json({ success: false, error: "The winning number could not be confirmed." }, 400);
+      }
+      return json({ success: true, ...result });
+    }
+
+    return json({ success: false, error: "Choose a valid live-draw action." }, 400);
+  } catch (error) {
+    const message = String(error.message || "Live draw request failed.");
+    return json({ success: false, error: message.replace(/^(401|403):\s*/, "") }, errorStatus(message));
+  }
+}

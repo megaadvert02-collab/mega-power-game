@@ -38,13 +38,15 @@ async function cloudflareRequest(env, path, options = {}) {
   if (!env.CLOUDFLARE_STREAM_ACCOUNT_ID || !env.CLOUDFLARE_STREAM_API_TOKEN) {
     throw new Error("Cloudflare Stream is not configured yet. Add the Stream Account ID and API Token to Cloudflare Pages environment variables.");
   }
+  const accountId = String(env.CLOUDFLARE_STREAM_ACCOUNT_ID || "").trim();
+  const apiToken = String(env.CLOUDFLARE_STREAM_API_TOKEN || "").trim();
   const response = await fetch(
     "https://api.cloudflare.com/client/v4/accounts/" +
-      encodeURIComponent(env.CLOUDFLARE_STREAM_ACCOUNT_ID) + "/stream" + path,
+      encodeURIComponent(accountId) + "/stream" + path,
     {
       ...options,
       headers: {
-        Authorization: "Bearer " + env.CLOUDFLARE_STREAM_API_TOKEN,
+        Authorization: "Bearer " + apiToken,
         "Content-Type": "application/json",
         ...(options.headers || {})
       }
@@ -89,8 +91,13 @@ async function diagnoseCloudflareStream(env) {
     };
   }
 
+  // Normalize accidental whitespace in Pages secrets before building Cloudflare requests.
+  const accountId = String(env.CLOUDFLARE_STREAM_ACCOUNT_ID || "").trim();
+  const apiToken = String(env.CLOUDFLARE_STREAM_API_TOKEN || "").trim();
+  const rawAccountId = String(env.CLOUDFLARE_STREAM_ACCOUNT_ID || "");
+  const rawApiToken = String(env.CLOUDFLARE_STREAM_API_TOKEN || "");
   const headers = {
-    Authorization: "Bearer " + env.CLOUDFLARE_STREAM_API_TOKEN,
+    Authorization: "Bearer " + apiToken,
     Accept: "application/json"
   };
 
@@ -107,6 +114,7 @@ async function diagnoseCloudflareStream(env) {
       httpStatus: response.status,
       success: response.ok && payload?.success === true,
       status: payload?.result?.status || "unknown",
+      tokenId: payload?.result?.id || null,
       errors: (payload?.errors || []).map(item => ({
         code: item?.code ?? null,
         message: item?.message || "Cloudflare token verification failed"
@@ -120,7 +128,7 @@ async function diagnoseCloudflareStream(env) {
   try {
     const response = await fetch(
       "https://api.cloudflare.com/client/v4/accounts/" +
-        encodeURIComponent(env.CLOUDFLARE_STREAM_ACCOUNT_ID) + "/stream/live_inputs",
+        encodeURIComponent(accountId) + "/stream/live_inputs",
       { method: "GET", headers, cache: "no-store" }
     );
     const payload = await response.json();
@@ -140,7 +148,20 @@ async function diagnoseCloudflareStream(env) {
     streamResult = { checked: true, success: false, status: "request failed" };
   }
 
-  return { configured: true, token: tokenResult, streamAccess: streamResult };
+  return {
+    configured: true,
+    credentialDiagnostics: {
+      tokenPrefix: apiToken.slice(0, 5),
+      tokenLength: apiToken.length,
+      tokenHasWhitespace: /\\s/.test(rawApiToken),
+      accountIdLength: accountId.length,
+      accountIdFormatValid: /^[a-f0-9]{32}$/i.test(accountId),
+      accountIdSuffix: accountId.slice(-4),
+      accountIdHasWhitespace: /\\s/.test(rawAccountId)
+    },
+    token: tokenResult,
+    streamAccess: streamResult
+  };
 }
 
 async function getSession(env, gameId) {

@@ -754,6 +754,23 @@ function manageGame(gameId) {
     "/game-details.html?game_id=" + encodeURIComponent(gameId);
 }
 
+// MEGA_POWER: Soft-delete a draft or finished game from the manager dashboard.
+// Financial, participant, payment, winner, and audit records remain preserved.
+async function deleteGame(gameId, button) {
+  if (!confirm("Remove this game from Your Games? Only a draft or finished game can be removed. Financial and audit history will be preserved.")) return;
+  button.disabled = true;
+  button.textContent = "Removing...";
+  try {
+    await apiRequest(API, { method: "DELETE", body: JSON.stringify({ game_id: gameId }) });
+    showMessage("Game removed from your dashboard. Financial and audit history has been preserved.");
+    await loadGames();
+  } catch (error) {
+    showMessage(error.message, "error");
+    button.disabled = false;
+    button.textContent = "Delete Game";
+  }
+}
+
 // MEGA_POWER: Load games returned by the authenticated backend.
 async function loadGames() {
   if (!canManageGames) return;
@@ -828,6 +845,8 @@ async function loadGames() {
               Share on Telegram
             </button>
 
+            <button class="delete-game" data-delete-game="${gameId}">Delete Game</button>
+
             ${canStart
               ? `<button class="start" data-game-id="${gameId}">Start Game</button>`
               : ""}
@@ -864,6 +883,10 @@ async function loadGames() {
       button.addEventListener("click", () => {
         shareCustomerGame(button.dataset.shareCustomerGame);
       });
+    });
+
+    container.querySelectorAll("[data-delete-game]").forEach(button => {
+      button.addEventListener("click", () => deleteGame(button.dataset.deleteGame, button));
     });
 
   } catch (error) {

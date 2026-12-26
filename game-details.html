@@ -777,7 +777,7 @@ function renderNumberBoard(slots) {
 }
 
 function contactPlayer(telegramId) {
-  if (!/^[1-9]\\d*$/.test(String(telegramId))) {
+  if (!/^[1-9]\d*$/.test(String(telegramId))) {
     showError("This participant does not have a valid Telegram contact ID.");
     return;
   }

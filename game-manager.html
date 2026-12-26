@@ -273,22 +273,12 @@ button:disabled {
 
     <h2>Prize Configuration</h2>
 
-    <div class="grid">
-      <div class="field">
-        <label>First Prize (ETB)</label>
-        <input id="prize_1" type="number" min="0" value="500" required>
-      </div>
-
-      <div class="field">
-        <label>Second Prize (ETB)</label>
-        <input id="prize_2" type="number" min="0" value="200" required>
-      </div>
-
-      <div class="field">
-        <label>Third Prize (ETB)</label>
-        <input id="prize_3" type="number" min="0" value="100" required>
-      </div>
+    <div class="field">
+      <label for="winner_count">Number of Winners (1–100)</label>
+      <input id="winner_count" type="number" min="1" max="100" value="3" required>
+      <div class="subtitle">Set the number of winners, then enter a prize for each position.</div>
     </div>
+    <div class="grid" id="winnerPrizeFields"></div>
 
     <button class="primary" id="createButton" type="submit">
       Create Game
@@ -576,6 +566,37 @@ async function initialize() {
   }
 }
 
+// MEGA_POWER: Build one editable prize field for every configured winner.
+function renderWinnerPrizeFields(count, existingValues = []) {
+  const container = document.getElementById("winnerPrizeFields");
+  const safeCount = Math.max(1, Math.min(100, Number(count) || 1));
+  container.replaceChildren();
+  for (let place = 1; place <= safeCount; place++) {
+    const field = document.createElement("div");
+    field.className = "field";
+    const label = document.createElement("label");
+    label.htmlFor = "winnerPrize" + place;
+    label.textContent = "Winner " + place + " Prize (ETB)";
+    const input = document.createElement("input");
+    input.id = "winnerPrize" + place;
+    input.type = "number";
+    input.min = "0";
+    input.step = "1";
+    input.required = true;
+    input.dataset.winnerPrize = "true";
+    input.value = existingValues[place - 1] ?? (place === 1 ? 500 : place === 2 ? 200 : place === 3 ? 100 : 0);
+    field.append(label, input);
+    container.appendChild(field);
+  }
+}
+
+document.getElementById("winner_count").addEventListener("change", event => {
+  const values = [...document.querySelectorAll("[data-winner-prize]")].map(input => Number(input.value));
+  renderWinnerPrizeFields(Number(event.target.value), values);
+});
+
+renderWinnerPrizeFields(3, [500, 200, 100]);
+
 // MEGA_POWER: Validate and create a game.
 document.getElementById("createForm").addEventListener("submit", async event => {
   event.preventDefault();
@@ -589,14 +610,16 @@ document.getElementById("createForm").addEventListener("submit", async event => 
   button.disabled = true;
   button.textContent = "Creating...";
 
+  const winnerCount = Number(document.getElementById("winner_count").value);
+  const winnerPrizes = [...document.querySelectorAll("[data-winner-prize]")]
+    .map(input => Number(input.value));
+
   const payload = {
     name: document.getElementById("name").value.trim(),
     total_numbers: Number(document.getElementById("total_numbers").value),
     group_size: Number(document.getElementById("group_size").value),
     entry_fee: Number(document.getElementById("entry_fee").value),
-    prize_1: Number(document.getElementById("prize_1").value),
-    prize_2: Number(document.getElementById("prize_2").value),
-    prize_3: Number(document.getElementById("prize_3").value),
+    winner_prizes: winnerPrizes,
     qualifiers: Number(document.getElementById("qualifiers").value)
   };
 
@@ -640,6 +663,19 @@ document.getElementById("createForm").addEventListener("submit", async event => 
   }
 
   if (
+    !Number.isInteger(winnerCount) ||
+    winnerCount < 1 ||
+    winnerCount > 100 ||
+    winnerPrizes.length !== winnerCount ||
+    winnerPrizes.some(amount => !Number.isSafeInteger(amount) || amount < 0)
+  ) {
+    showMessage("Enter a valid prize amount for every winner.", "error");
+    button.disabled = false;
+    button.textContent = "Create Game";
+    return;
+  }
+
+  if (
     !Number.isInteger(payload.qualifiers) ||
     payload.qualifiers < 0 ||
     payload.qualifiers > 100
@@ -659,6 +695,8 @@ document.getElementById("createForm").addEventListener("submit", async event => 
     showMessage("Game created and launched successfully. Your free trial or 2% commission has been applied. Game ID: " + result.game_id);
 
     document.getElementById("createForm").reset();
+    document.getElementById("winner_count").value = "3";
+    renderWinnerPrizeFields(3, [500, 200, 100]);
 
     await loadGames();
 

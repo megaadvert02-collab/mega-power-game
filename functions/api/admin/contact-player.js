@@ -99,13 +99,18 @@ export async function onRequestPost({ request, env }) {
     const gameName = String(games[0].name || "MEGA POWER Game").slice(0, 80);
     const safeName = String(participant.full_name || "Player").slice(0, 60);
     const text = [
-      "Private message from your MEGA POWER game administrator.",
-      "Game: " + gameName,
-      "Your number: " + number,
-      "Player: " + safeName,
+      "👋 Hello " + safeName + "!",
       "",
-      message
-    ].join("\\n");
+      "You have a new message from your MEGA POWER game admin.",
+      "",
+      "🎮 Game: " + gameName,
+      "🔢 Your number: " + number,
+      "",
+      "💬 Message:",
+      message,
+      "",
+      "— MEGA POWER"
+    ].join("\n");
 
     const telegramResponse = await fetch(
       "https://api.telegram.org/bot" + botToken + "/sendMessage",

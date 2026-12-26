@@ -75,7 +75,7 @@ export async function onRequestGet({ request, env }) {
     }
 
     gameQuery +=
-      "&select=id,name,total_numbers,group_size,entry_fee,currency,reservation_policy,status,created_at&limit=1";
+      "&deleted_at=is.null&select=id,name,total_numbers,group_size,entry_fee,currency,reservation_policy,status,created_at&limit=1";
 
     const games = await supabaseRequest(env, gameQuery);
 

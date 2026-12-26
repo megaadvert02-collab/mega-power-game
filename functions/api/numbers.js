@@ -172,7 +172,22 @@ export async function onRequestGet({ request, env }) {
       }
     }
 
-    // 5. Return the game, number board and its admin's active accounts.
+    // 5. Load public winner announcement data without exposing Telegram IDs.
+    const winnerParams = new URLSearchParams({
+      select: "place,winning_number,winner_name,prize_amount,draw_mode,created_at",
+      game_id: `eq.${game.id}`,
+      order: "place.asc"
+    });
+    const winnerResponse = await fetch(
+      `${supabaseUrl}/rest/v1/mega_power_game_draw_results?${winnerParams}`,
+      { headers }
+    );
+    const winners = await readSupabaseResponse(
+      winnerResponse,
+      "Could not load winner announcements."
+    );
+
+    // 6. Return the game, number board, active accounts and public winner names.
     return Response.json(
       {
         success: true,
@@ -185,7 +200,8 @@ export async function onRequestGet({ request, env }) {
           status: game.status
         },
         numbers,
-        paymentAccounts
+        paymentAccounts,
+        winners: Array.isArray(winners) ? winners : []
       },
       {
         headers: {

@@ -508,6 +508,7 @@ th { color:var(--muted); font-weight:normal; }
             <th>Telegram ID</th>
             <th>Participant ID</th>
             <th>Joined</th>
+            <th>Telegram Username</th>
             <th>Wallet Credit</th>
           </tr>
         </thead>
@@ -870,9 +871,52 @@ function renderParticipants(participants) {
       <td>${escapeHTML(person.telegram_user_id || "Unknown")}</td>
       <td>${escapeHTML(person.id)}</td>
       <td>${escapeHTML(formatDate(person.created_at))}</td>
+      <td>
+        <input type="text" maxlength="32" autocomplete="off"
+          placeholder="@username"
+          aria-label="Telegram username for ${escapeHTML(person.full_name || "player")}"
+          value="${escapeHTML(person.telegram_username || "")}"
+          data-player-username-input="${escapeHTML(person.telegram_user_id)}">
+        <button type="button" class="secondary"
+          data-save-player-username="${escapeHTML(person.telegram_user_id)}">Save Username</button>
+      </td>
       <td><button type="button" class="secondary" data-credit-player="${escapeHTML(person.telegram_user_id)}" data-credit-name="${escapeHTML(person.full_name || "")}">Select Player</button></td>
     </tr>
   `).join("");
+
+  table.querySelectorAll("[data-save-player-username]").forEach(button => {
+    button.addEventListener("click", async () => {
+      const playerId = button.dataset.savePlayerUsername || "";
+      const input = table.querySelector('[data-player-username-input="' + playerId + '"]');
+      const username = String(input?.value || "").trim().replace(/^@/, "");
+      if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) {
+        showError("Enter a valid Telegram username (5–32 letters, numbers, or underscores).");
+        return;
+      }
+      button.disabled = true;
+      button.textContent = "Saving...";
+      try {
+        await apiRequest(API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "set_player_username",
+            game_id: gameId,
+            player_telegram_user_id: playerId,
+            player_telegram_username: username
+          })
+        });
+        input.value = username;
+        showSuccess("Telegram username saved for " + (input.getAttribute("aria-label") || "player") + ". Tap their reserved number to open the chat.");
+        await refreshGame();
+      } catch (error) {
+        showError(error.message || "Could not save Telegram username.");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Save Username";
+      }
+    });
+  });
 
   table.querySelectorAll("[data-credit-player]").forEach(button => {
     button.addEventListener("click", () => {

@@ -92,8 +92,13 @@ export async function onRequestPost({ request, env }) {
       prize_1,
       prize_2,
       prize_3,
-      qualifiers = 3
+      winner_prizes,
+      qualifiers = 0
     } = body;
+
+    const winnerPrizes = Array.isArray(winner_prizes)
+      ? winner_prizes
+      : [prize_1, prize_2, prize_3];
 
     if (
       typeof name !== "string" ||
@@ -101,9 +106,10 @@ export async function onRequestPost({ request, env }) {
       !Number.isInteger(total_numbers) ||
       !Number.isInteger(group_size) ||
       !Number.isInteger(entry_fee) ||
-      !Number.isInteger(prize_1) ||
-      !Number.isInteger(prize_2) ||
-      !Number.isInteger(prize_3) ||
+      !Array.isArray(winnerPrizes) ||
+      winnerPrizes.length < 1 ||
+      winnerPrizes.length > 100 ||
+      winnerPrizes.some(amount => !Number.isSafeInteger(amount) || amount < 0) ||
       !Number.isInteger(qualifiers)
     ) {
       return jsonResponse({
@@ -114,7 +120,7 @@ export async function onRequestPost({ request, env }) {
 
     const created = await supabaseRequest(
       env,
-      "rpc/mega_power_create_admin_game",
+      "rpc/mega_power_create_admin_game_v2",
       {
         method: "POST",
         body: JSON.stringify({
@@ -123,9 +129,7 @@ export async function onRequestPost({ request, env }) {
           p_total_numbers: total_numbers,
           p_group_size: group_size,
           p_entry_fee: entry_fee,
-          p_prize_1: prize_1,
-          p_prize_2: prize_2,
-          p_prize_3: prize_3,
+          p_winner_prizes: winnerPrizes,
           p_qualifiers: qualifiers
         })
       }

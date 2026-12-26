@@ -791,7 +791,7 @@ function renderNumberBoard(slots) {
     const click = available
       ? `onclick="toggleNumber(${number})"`
       : contactable
-        ? `onclick="contactPlayer('${escapeHTML(playerTelegramId)}','${escapeHTML(playerName)}',${number})"`
+        ? `onclick="contactPlayer('${escapeHTML(playerTelegramId)}',${number})"`
         : "disabled";
     const title = contactable
       ? `Number ${number} — ${status}. Tap to message ${playerName || "this player"}.`
@@ -811,8 +811,12 @@ function renderNumberBoard(slots) {
 let contactPlayerTelegramId = "";
 let contactPlayerNumber = null;
 
-function contactPlayer(playerTelegramId, playerName, number) {
+function contactPlayer(playerTelegramId, number) {
   const cleanId = String(playerTelegramId || "").trim();
+  const player = currentParticipants.find(person =>
+    String(person.telegram_user_id || "") === cleanId
+  );
+  const playerName = player?.full_name || "Player";
   if (!/^[1-9]\d{0,19}$/.test(cleanId)) {
     showError("This number has no valid saved Telegram player ID.");
     return;

@@ -147,8 +147,9 @@ button:disabled {
 }
 
 .number {
-  min-height:42px;
+  min-height:58px;
   display:flex;
+  flex-direction:column;
   justify-content:center;
   align-items:center;
   border-radius:7px;
@@ -303,6 +304,9 @@ th { color:var(--muted); font-weight:normal; }
 .draw-winner-number{font-size:22px;font-weight:900;color:#7af0bd}
 .number.contactable{cursor:pointer;outline:1px solid #8fc1ff}
 .number.contactable:hover{border-color:#8fc1ff;filter:brightness(1.2)}
+.number-player-name{display:block;max-width:100%;margin-top:3px;font-size:10px;font-weight:500;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e4edfa}
+.number.contactable{cursor:pointer}
+.number.no-contact{cursor:default}
 
 @media(max-width:650px) {
   body { padding:12px; }
@@ -424,6 +428,10 @@ th { color:var(--muted); font-weight:normal; }
           maxlength="60"
           placeholder="Enter player's chosen name"
         >
+      </div>
+      <div class="field">
+        <label for="playerTelegramUsername">Player Telegram Username (optional)</label>
+        <input id="playerTelegramUsername" type="text" maxlength="33" placeholder="username without @">
       </div>
     </div>
 
@@ -743,52 +751,58 @@ function renderNumberBoard(slots) {
     return;
   }
   const participantMap = new Map(
-    currentParticipants.map(person => [person.id, person])
+    currentParticipants.map(person => [String(person.id), person])
   );
   board.innerHTML = slots.map(slot => {
     const status = String(slot.status || "unknown").toLowerCase();
     const number = Number(slot.number);
     const available = status === "available";
     const selected = selectedNumbers.has(number);
-    const player = slot.participant_id ? participantMap.get(slot.participant_id) : null;
-    const contactable = !available && player && player.telegram_user_id;
+    const player = slot.participant_id
+      ? participantMap.get(String(slot.participant_id))
+      : null;
+    const username = String(player?.telegram_username || "").replace(/^@/, "");
+    const validUsername = /^[A-Za-z0-9_]{5,32}$/.test(username);
+    const contactable = !available && Boolean(player && validUsername);
     let className = "other";
     if (available) className = "available";
     if (status === "reserved") className = "reserved";
     if (status === "paid") className = "paid";
     if (selected) className += " selected";
     if (contactable) className += " contactable";
+    else if (!available && player) className += " no-contact";
+    const playerName = player?.full_name || "";
     const click = available
       ? `onclick="toggleNumber(${number})"`
       : contactable
-        ? `onclick="contactPlayer('${escapeHTML(player.telegram_user_id)}')"`
+        ? `onclick="contactPlayer('${escapeHTML(username)}')"`
         : "disabled";
     const title = contactable
-      ? `Number ${number} — ${status}. Tap to message ${escapeHTML(player.full_name || "player")}.`
-      : `Number ${number} — ${status}`;
+      ? `Number ${number} — ${status}. Tap to message @${username}.`
+      : playerName
+        ? `Number ${number} — ${status}. Reserved by ${playerName}. Telegram username not available.`
+        : `Number ${number} — ${status}`;
     return `
       <button type="button" class="number ${className}" ${click}
-        title="${title}" aria-label="${title}">
-        ${escapeHTML(number)}
+        title="${escapeHTML(title)}" aria-label="${escapeHTML(title)}">
+        <span>${escapeHTML(number)}</span>
+        ${playerName ? `<span class="number-player-name">${escapeHTML(playerName)}</span>` : ""}
       </button>
     `;
   }).join("");
 }
 
-function contactPlayer(telegramId) {
-  if (!/^[1-9]\d*$/.test(String(telegramId))) {
-    showError("This participant does not have a valid Telegram contact ID.");
+function contactPlayer(username) {
+  const cleanUsername = String(username || "").replace(/^@/, "");
+  if (!/^[A-Za-z0-9_]{5,32}$/.test(cleanUsername)) {
+    showError("This player has no saved Telegram username. A numeric ID alone cannot reliably open a private chat. Ask the player to set a Telegram username and reserve again.");
     return;
   }
-  const url = "https://t.me/user?id=" + encodeURIComponent(telegramId);
-  try {
-    if (tg && typeof tg.openTelegramLink === "function") {
-      tg.openTelegramLink(url);
-    } else {
-      window.location.href = "tg://user?id=" + encodeURIComponent(telegramId);
-    }
-  } catch (error) {
-    showError("Telegram could not open this player's chat. Their privacy settings may prevent direct messaging.");
+  const url = "https://t.me/" + cleanUsername;
+  if (tg && typeof tg.openTelegramLink === "function") {
+    tg.openTelegramLink(url);
+  } else {
+    window.location.href = url;
   }
 }
 
@@ -1080,6 +1094,7 @@ async function submitReservation() {
         game_id:gameId,
         player_telegram_user_id:playerId,
         player_name:playerName,
+        player_telegram_username:document.getElementById("playerTelegramUsername").value.trim(),
         numbers,
         payment_mode:paymentMode,
         payment_amount:total,
@@ -1092,6 +1107,7 @@ async function submitReservation() {
 
     document.getElementById("playerTelegramId").value = "";
     document.getElementById("playerName").value = "";
+    document.getElementById("playerTelegramUsername").value = "";
     document.getElementById("transactionReference").value = "";
     document.getElementById("paymentMethod").value = "";
 

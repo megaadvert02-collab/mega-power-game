@@ -28,7 +28,7 @@ async function getOwnedGame(env, admin, gameId) {
   if (!admin.isPlatformOwner) {
     query += "&admin_telegram_user_id=eq." + encodeURIComponent(admin.telegramUserId);
   }
-  query += "&select=id,name,total_numbers,status&limit=1";
+  query += "&deleted_at=is.null&select=id,name,total_numbers,status&limit=1";
   const games = await supabaseRequest(env, query);
   if (!games?.length) throw new Error("403: Game not found or you cannot manage it.");
   return games[0];

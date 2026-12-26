@@ -46,7 +46,7 @@ export async function onRequestPost({ request, env }) {
     if (!uuidPattern.test(gameId)) {
       return json({ success: false, error: "A valid game ID is required." }, 400);
     }
-    if (!/^[1-9]\\d{0,19}$/.test(playerId)) {
+    if (!/^[1-9]\d{0,19}$/.test(playerId)) {
       return json({ success: false, error: "A valid player Telegram ID is required." }, 400);
     }
     if (!Number.isSafeInteger(number) || number < 1) {
@@ -150,7 +150,7 @@ export async function onRequestPost({ request, env }) {
     const message = String(error?.message || "Unable to send player message.");
     return json({
       success: false,
-      error: message.replace(/^(401|403):\\s*/, "")
+      error: message.replace(/^(401|403):\s*/, "")
     }, errorStatus(message));
   }
 }

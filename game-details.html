@@ -291,6 +291,18 @@ th { color:var(--muted); font-weight:normal; }
   flex-wrap:wrap;
   gap:10px;
 }
+.draw-display{background:#091525;border:1px solid #315943;border-radius:14px;padding:22px;text-align:center;margin:14px 0}
+.draw-label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:1px}
+.draw-number{font-size:clamp(42px,12vw,72px);font-weight:900;color:#7af0bd;margin:8px 0}
+.draw-controls{display:flex;gap:10px;flex-wrap:wrap}
+.draw-controls button{flex:1;min-width:140px}
+.draw-winners{display:grid;gap:9px;margin-top:15px}
+.draw-winner{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px}
+.draw-winner strong{display:block}
+.draw-winner small{color:var(--muted)}
+.draw-winner-number{font-size:22px;font-weight:900;color:#7af0bd}
+.number.contactable{cursor:pointer;outline:1px solid #8fc1ff}
+.number.contactable:hover{border-color:#8fc1ff;filter:brightness(1.2)}
 
 @media(max-width:650px) {
   body { padding:12px; }
@@ -354,6 +366,22 @@ th { color:var(--muted); font-weight:normal; }
       Group size: <span id="groupSize"></span><br>
       Reservation policy: <span id="reservationPolicy"></span>
     </div>
+  </section>
+
+  <section class="panel" id="winnerDrawPanel">
+    <h2>Winner Draw & Announcement</h2>
+    <div class="meta" id="drawStatus">The draw becomes available when every number is reserved or paid and its payment is confirmed.</div>
+    <div class="draw-display">
+      <div class="draw-label" id="drawDisplayLabel">Ready for the draw</div>
+      <div class="draw-number" id="drawNumberDisplay">—</div>
+      <div class="meta" id="drawDisplaySub">The server chooses winners randomly. The admin cannot enter or send winning numbers.</div>
+    </div>
+    <div class="draw-controls">
+      <button type="button" class="success-button" id="automaticDrawButton" onclick="startAutomaticDraw()">Automatic Draw</button>
+      <button type="button" id="manualDrawButton" onclick="toggleManualDraw()">Manual Draw</button>
+    </div>
+    <div class="help">Automatic: the server selects all winners and the page reveals them one by one. Manual: numbers rotate; the admin can only press STOP. The server selects and records the winner.</div>
+    <div class="draw-winners" id="drawWinnersList"></div>
   </section>
 
   <section class="panel">
@@ -544,8 +572,12 @@ const gameId = params.get("game_id");
 
 let currentGame = null;
 let currentSlots = [];
+let currentParticipants = [];
+let currentWinners = [];
 let selectedNumbers = new Set();
 let reservationSubmitting = false;
+let manualRollTimer = null;
+let drawBusy = false;
 
 function getTelegramInitData() {
   return tg?.initData || "";
@@ -652,9 +684,11 @@ async function ensureAdminLogin() {
   await apiRequest("/api/admin/me");
 }
 
-function renderGame(game, slots, participants, payments) {
+function renderGame(game, slots, participants, payments, winners = []) {
   currentGame = game;
   currentSlots = slots;
+  currentParticipants = participants || [];
+  currentWinners = winners || [];
 
   document.getElementById("gameName").textContent =
     game.name || "Unnamed Game";
@@ -698,41 +732,65 @@ function renderGame(game, slots, participants, payments) {
   renderNumberBoard(slots);
   renderParticipants(participants);
   renderPayments(payments, participants);
+  renderDrawState();
+  renderWinnerResults(currentWinners);
   updateSelectionSummary();
 }
 
 function renderNumberBoard(slots) {
   const board = document.getElementById("numberBoard");
-
   if (!slots.length) {
     board.innerHTML = '<div class="empty">No number slots found.</div>';
     return;
   }
-
+  const participantMap = new Map(
+    currentParticipants.map(person => [person.id, person])
+  );
   board.innerHTML = slots.map(slot => {
     const status = String(slot.status || "unknown").toLowerCase();
     const number = Number(slot.number);
     const available = status === "available";
     const selected = selectedNumbers.has(number);
-
+    const player = slot.participant_id ? participantMap.get(slot.participant_id) : null;
+    const contactable = !available && player && player.telegram_user_id;
     let className = "other";
-
     if (available) className = "available";
     if (status === "reserved") className = "reserved";
     if (status === "paid") className = "paid";
     if (selected) className += " selected";
-
+    if (contactable) className += " contactable";
+    const click = available
+      ? `onclick="toggleNumber(${number})"`
+      : contactable
+        ? `onclick="contactPlayer('${escapeHTML(player.telegram_user_id)}')"`
+        : "disabled";
+    const title = contactable
+      ? `Number ${number} — ${status}. Tap to message ${escapeHTML(player.full_name || "player")}.`
+      : `Number ${number} — ${status}`;
     return `
-      <button
-        type="button"
-        class="number ${className}"
-        ${available ? `onclick="toggleNumber(${number})"` : "disabled"}
-        title="Number ${escapeHTML(number)} - ${escapeHTML(status)}"
-      >
+      <button type="button" class="number ${className}" ${click}
+        title="${title}" aria-label="${title}">
         ${escapeHTML(number)}
       </button>
     `;
   }).join("");
+}
+
+function contactPlayer(telegramId) {
+  if (!/^[1-9]\\d*$/.test(String(telegramId))) {
+    showError("This participant does not have a valid Telegram contact ID.");
+    return;
+  }
+  const url = "https://t.me/user?id=" + encodeURIComponent(telegramId);
+  try {
+    if (tg && typeof tg.openTelegramLink === "function") {
+      tg.openTelegramLink(url);
+    } else {
+      window.location.href = "tg://user?id=" + encodeURIComponent(telegramId);
+    }
+  } catch (error) {
+    showError("Telegram could not open this player's chat. Their privacy settings may prevent direct messaging.");
+  }
 }
 
 function toggleNumber(number) {
@@ -865,7 +923,8 @@ async function refreshGame() {
     result.game,
     result.slots || [],
     result.participants || [],
-    result.payments || []
+    result.payments || [],
+    result.winners || []
   );
 }
 
@@ -1051,6 +1110,169 @@ async function submitReservation() {
     button.disabled = false;
     button.textContent = "Confirm Reservation";
   }
+}
+
+function renderDrawState() {
+  const filled = currentSlots.length === Number(currentGame?.total_numbers) &&
+    currentSlots.every(slot => ["reserved", "paid"].includes(String(slot.status).toLowerCase()));
+  const complete = String(currentGame?.status || "").toLowerCase() === "completed";
+  const winnersCount = currentWinners.length;
+  const mode = currentWinners[0]?.draw_mode || "";
+  const allDrawn = complete || (winnersCount > 0 && winnersCount >= currentWinners.length &&
+    currentWinners.length > 0 && currentWinners.every((winner, index) => winner.place === index + 1));
+  const status = document.getElementById("drawStatus");
+  const auto = document.getElementById("automaticDrawButton");
+  const manual = document.getElementById("manualDrawButton");
+  if (complete) {
+    status.textContent = "Draw completed. The official winners are shown below.";
+  } else if (!filled) {
+    status.textContent = "Draw locked: " + currentSlots.filter(slot => ["reserved","paid"].includes(String(slot.status).toLowerCase())).length +
+      " of " + (currentGame?.total_numbers || currentSlots.length) + " numbers are filled. All payments must be confirmed.";
+  } else if (winnersCount) {
+    status.textContent = "Draw in progress: " + winnersCount + " winner(s) have been selected. Continue the same draw mode.";
+  } else {
+    status.textContent = "All numbers are filled. Choose Automatic Draw or Manual Draw.";
+  }
+  const canDraw = filled && !complete && !drawBusy;
+  auto.disabled = !canDraw || (winnersCount > 0 && mode !== "automatic");
+  manual.disabled = !canDraw || (winnersCount > 0 && mode !== "manual");
+  if (complete || allDrawn) {
+    auto.disabled = true;
+    manual.disabled = true;
+  }
+  if (manualRollTimer) manual.textContent = "STOP";
+  else manual.textContent = "Manual Draw";
+}
+
+function renderWinnerResults(winners) {
+  const container = document.getElementById("drawWinnersList");
+  container.replaceChildren();
+  (winners || []).forEach(winner => {
+    const card = document.createElement("div");
+    card.className = "draw-winner";
+    const left = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = "Winner " + winner.place + " — " + (winner.winner_name || "Player");
+    const detail = document.createElement("small");
+    detail.textContent = (Number(winner.prize_amount || 0).toLocaleString()) + " ETB prize";
+    left.append(title, detail);
+    const number = document.createElement("div");
+    number.className = "draw-winner-number";
+    number.textContent = "#" + winner.winning_number;
+    card.append(left, number);
+    container.appendChild(card);
+  });
+}
+
+function delay(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function eligibleDrawNumbers() {
+  return currentSlots.filter(slot =>
+    ["reserved","paid"].includes(String(slot.status || "").toLowerCase()) &&
+    !currentWinners.some(winner => winner.slot_id === slot.id)
+  ).map(slot => Number(slot.number));
+}
+
+function showDrawNumber(number, label, sub) {
+  document.getElementById("drawNumberDisplay").textContent = number;
+  document.getElementById("drawDisplayLabel").textContent = label;
+  document.getElementById("drawDisplaySub").textContent = sub || "";
+}
+
+async function revealWinnerSequence(winners, startIndex = 0) {
+  for (let i = startIndex; i < winners.length; i++) {
+    const winner = winners[i];
+    const pool = currentSlots.map(slot => Number(slot.number));
+    for (let step = 0; step < 24; step++) {
+      showDrawNumber(pool[Math.floor(Math.random() * pool.length)], "Selecting winner " + winner.place, "Secure result is already recorded by the server.");
+      await delay(Math.max(35, 150 - step * 4));
+    }
+    showDrawNumber("#" + winner.winning_number, "Winner " + winner.place + " selected", (winner.winner_name || "Player") + " · " + Number(winner.prize_amount || 0).toLocaleString() + " ETB");
+    await delay(1100);
+  }
+}
+
+async function callWinnerDraw(mode) {
+  return await apiRequest("/api/admin/draw", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ game_id: gameId, mode })
+  });
+}
+
+async function startAutomaticDraw() {
+  if (drawBusy || manualRollTimer) return;
+  if (!window.confirm("Start Automatic Draw? The server will randomly select and save every winner. The numbers shown during the animation cannot change the results.")) return;
+  drawBusy = true;
+  renderDrawState();
+  const button = document.getElementById("automaticDrawButton");
+  button.textContent = "Drawing...";
+  try {
+    const result = await callWinnerDraw("automatic");
+    await revealWinnerSequence(result.draws || []);
+    await refreshGame();
+    showSuccess("Automatic draw completed and winner results saved.");
+  } catch (error) {
+    showError(error.message || "Automatic draw failed.");
+  } finally {
+    drawBusy = false;
+    renderDrawState();
+  }
+}
+
+async function toggleManualDraw() {
+  if (drawBusy) return;
+  const button = document.getElementById("manualDrawButton");
+  if (manualRollTimer) {
+    clearInterval(manualRollTimer);
+    manualRollTimer = null;
+    drawBusy = true;
+    button.disabled = true;
+    button.textContent = "Selecting...";
+    try {
+      const result = await callWinnerDraw("manual");
+      const winner = (result.draws || []).slice(-1)[0];
+      if (!winner) throw new Error("The server did not return a new winner.");
+      const current = Number(document.getElementById("drawNumberDisplay").textContent) || 0;
+      for (let step = 0; step < 10; step++) {
+        showDrawNumber(step === 9 ? "#" + winner.winning_number :
+          (currentSlots[Math.floor(Math.random() * currentSlots.length)]?.number ?? current),
+          "Stopping on winner " + winner.place, "The server selected this result.");
+        await delay(90 + step * 25);
+      }
+      showDrawNumber("#" + winner.winning_number, "Winner " + winner.place + " selected",
+        (winner.winner_name || "Player") + " · " + Number(winner.prize_amount || 0).toLocaleString() + " ETB");
+      await refreshGame();
+      showSuccess("Winner " + winner.place + " has been securely selected and saved.");
+    } catch (error) {
+      showError(error.message || "Manual draw failed.");
+    } finally {
+      drawBusy = false;
+      renderDrawState();
+    }
+    return;
+  }
+
+  if (!currentSlots.length || !currentSlots.every(slot =>
+    ["reserved","paid"].includes(String(slot.status || "").toLowerCase())
+  )) {
+    showError("Manual Draw is locked until all numbers are filled.");
+    return;
+  }
+  const pool = eligibleDrawNumbers();
+  if (!pool.length) {
+    showError("No eligible numbers remain.");
+    return;
+  }
+  showDrawNumber("—", "Numbers are rotating", "Press STOP to let the server select the next winner.");
+  manualRollTimer = setInterval(() => {
+    const next = pool[Math.floor(Math.random() * pool.length)];
+    showDrawNumber(next, "Numbers are rotating", "Press STOP to let the server select the next winner.");
+  }, 45);
+  button.textContent = "STOP";
+  document.getElementById("automaticDrawButton").disabled = true;
 }
 
 async function initialize() {

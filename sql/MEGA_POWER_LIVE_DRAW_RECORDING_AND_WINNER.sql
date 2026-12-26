@@ -20,6 +20,13 @@ alter table public.mega_power_live_draw_sessions enable row level security;
 revoke all on public.mega_power_live_draw_sessions from anon, authenticated;
 grant all on public.mega_power_live_draw_sessions to service_role;
 
+-- Allow the separately audited Manual 2 draw mode.
+alter table public.mega_power_game_draw_results
+  drop constraint if exists mega_power_game_draw_results_draw_mode_check;
+alter table public.mega_power_game_draw_results
+  add constraint mega_power_game_draw_results_draw_mode_check
+  check (draw_mode = any (array['automatic'::text, 'manual'::text, 'manual_live'::text]));
+
 create or replace function public.mega_power_record_live_draw_winner(
   p_game_id uuid,
   p_admin_telegram_user_id bigint,

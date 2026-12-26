@@ -168,12 +168,48 @@
       line-height: 1.5;
     }
 
+    .admin-nav {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 10px 0 12px;
+      margin: 0 0 14px;
+      background: #0b1020;
+      scrollbar-width: thin;
+    }
+    .admin-nav button {
+      flex: 0 0 auto;
+      margin: 0;
+      border: 1px solid #334155;
+      background: #172338;
+      color: #cbd5e1;
+      border-radius: 999px;
+      padding: 10px 16px;
+    }
+    .admin-nav button.active-tab {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .admin-tab-panel { scroll-margin-top: 76px; }
+    .dashboard-intro {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .dashboard-intro h2 { margin: 0 0 6px; }
     @media (max-width: 600px) {
       header { padding: 14px; }
       main { padding: 12px; }
       h1 { font-size: 17px; }
       .top-actions { gap: 4px; }
       .top-actions button { padding: 9px 10px; }
+      .admin-nav { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; }
     }
   </style>
 </head>
@@ -213,8 +249,15 @@
       <div id="ownerLabel" class="brand"></div>
     </div>
 
+    <nav class="admin-nav" id="adminNav" aria-label="Admin sections">
+      <button type="button" class="active-tab" data-admin-tab="overview" onclick="switchAdminTab('overview')">Overview & Wallet</button>
+      <button type="button" data-admin-tab="deposits" onclick="switchAdminTab('deposits')">Deposit</button>
+      <button type="button" data-admin-tab="payments" onclick="switchAdminTab('payments')">Payment Setup</button>
+      <button type="button" class="hidden" id="adminsTabButton" data-admin-tab="admins" onclick="switchAdminTab('admins')">Administrators</button>
+    </nav>
+
     <!-- MEGA POWER ADMIN PERSONAL WALLET -->
-    <section class="card" id="myAdminWalletCard">
+    <section class="card admin-tab-panel" data-admin-tab="overview" id="myAdminWalletCard">
       <div class="top-actions">
         <h2 style="margin-right:auto;">My Admin Wallet</h2>
         <button type="button" class="secondary" id="refreshAdminWalletBtn"
@@ -248,7 +291,7 @@
     </section>
 
     <!-- MEGA POWER ADMIN SELF-SERVICE DEPOSIT PAGE -->
-    <section class="card" id="adminSelfDepositCard">
+    <section class="card admin-tab-panel" data-admin-tab="deposits" id="adminSelfDepositCard">
       <h2>Deposit to My Admin Wallet</h2>
       <p class="muted">Recharge your administrator wallet directly using the Platform Owner's central payment accounts. Verified Telebirr payments are credited automatically without manual approval.</p>
       <div class="notice" id="adminDepositAccountNotice">Loading central payment accounts...</div>
@@ -278,7 +321,7 @@
     </section>
 
     <!-- MEGA POWER PAYMENT DEVICE MANAGEMENT -->
-    <section class="card" id="paymentDevicesCard">
+    <section class="card admin-tab-panel" data-admin-tab="payments" id="paymentDevicesCard">
       <h2>Payment Devices</h2>
 
       <p class="muted">
@@ -360,7 +403,7 @@
     </section>
 
     <!-- MEGA POWER PAYMENT RECEIVING ACCOUNTS -->
-    <section class="card" id="paymentAccountsCard">
+    <section class="card admin-tab-panel" data-admin-tab="payments" id="paymentAccountsCard">
       <h2>Payment Receiving Accounts</h2>
 
       <p class="muted">
@@ -436,7 +479,7 @@
     </section>
 
     <!-- ADMIN CREATION -->
-    <section id="addAdminCard" class="card hidden">
+    <section id="addAdminCard" class="card hidden admin-tab-panel" data-admin-tab="admins">
       <h2>Add Administrator</h2>
 
       <form id="addAdminForm">
@@ -463,7 +506,7 @@
     </section>
 
     <!-- ADMIN MANAGEMENT -->
-    <div class="card">
+    <div id="adminManagementCard" class="card hidden admin-tab-panel" data-admin-tab="admins">
       <h2>Administrator Management</h2>
 
       <p class="muted">
@@ -642,6 +685,29 @@ async function api(url, options = {}) {
 }
 
 // -----------------------------------------------------
+// MEGA POWER ADMIN SIMPLE TOP NAVIGATION
+// -----------------------------------------------------
+function switchAdminTab(tab) {
+  const allowedTabs = ["overview", "deposits", "payments", "admins"];
+  if (!allowedTabs.includes(tab)) tab = "overview";
+
+  if (tab === "admins" && !canManageAdmins) tab = "overview";
+
+  document.querySelectorAll(".admin-tab-panel").forEach(panel => {
+    panel.classList.toggle("hidden", panel.dataset.adminTab !== tab);
+  });
+
+  document.querySelectorAll("#adminNav [data-admin-tab]").forEach(button => {
+    const selected = button.dataset.adminTab === tab;
+    button.classList.toggle("active-tab", selected);
+    button.setAttribute("aria-current", selected ? "page" : "false");
+  });
+
+  const selectedButton = document.querySelector('#adminNav [data-admin-tab="' + tab + '"]');
+  if (selectedButton) selectedButton.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+// -----------------------------------------------------
 // IDENTITY-BASED INITIALIZATION
 // -----------------------------------------------------
 
@@ -747,6 +813,8 @@ async function initialize() {
 
     if (canManageAdmins) {
       document.getElementById("addAdminCard").classList.remove("hidden");
+      document.getElementById("adminManagementCard").classList.remove("hidden");
+      document.getElementById("adminsTabButton").classList.remove("hidden");
       await loadAdmins();
     } else {
       document.getElementById("adminRows").innerHTML =
@@ -757,6 +825,7 @@ async function initialize() {
       document.getElementById("gameManagerBtn").classList.remove("hidden");
     }
 
+    switchAdminTab("overview");
     await loadAdminWallet();
     await loadAdminWalletDeposits();
     await loadPaymentDevices();

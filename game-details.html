@@ -1565,10 +1565,16 @@ async function startLiveDraw() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "finish", game_id: gameId })
         });
-      } catch {}
+        liveDrawSession.status = "ending";
+        renderLiveDrawPanel(liveDrawSession);
+        startLiveDrawPolling();
+      } catch {
+        liveDrawSession = null;
+        renderLiveDrawPanel(null);
+      }
+    } else {
+      renderLiveDrawPanel(null);
     }
-    liveDrawSession = null;
-    renderLiveDrawPanel(null);
     showError(error.message || "Could not start the live draw.");
   } finally {
     button.disabled = Boolean(liveDrawSession);

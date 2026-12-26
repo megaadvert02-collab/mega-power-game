@@ -779,7 +779,7 @@ function renderNumberBoard(slots) {
       ? participantMap.get(String(slot.participant_id))
       : null;
     const playerTelegramId = String(player?.telegram_user_id || "");
-    const contactable = !available && Boolean(player && /^[1-9]\\d{0,19}$/.test(playerTelegramId));
+    const contactable = !available && Boolean(player && /^[1-9]\d{0,19}$/.test(playerTelegramId));
     let className = "other";
     if (available) className = "available";
     if (status === "reserved") className = "reserved";
@@ -813,7 +813,7 @@ let contactPlayerNumber = null;
 
 function contactPlayer(playerTelegramId, playerName, number) {
   const cleanId = String(playerTelegramId || "").trim();
-  if (!/^[1-9]\\d{0,19}$/.test(cleanId)) {
+  if (!/^[1-9]\d{0,19}$/.test(cleanId)) {
     showError("This number has no valid saved Telegram player ID.");
     return;
   }

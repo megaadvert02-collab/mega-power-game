@@ -158,6 +158,31 @@ async function startLiveInput(env, admin, game) {
     throw new Error("The live draw is locked until every game number is reserved or paid.");
   }
 
+  const slotIds = slots.map(slot => slot.id);
+  const links = await supabaseRequest(
+    env,
+    "payment_slots?slot_id=in.(" + slotIds.map(encodeURIComponent).join(",") + ")&select=slot_id,payment_id"
+  );
+  const paymentIds = [...new Set((links || []).map(link => link.payment_id).filter(Boolean))];
+  if (!paymentIds.length) {
+    throw new Error("Every game number must have a confirmed payment before the live draw.");
+  }
+  const payments = await supabaseRequest(
+    env,
+    "payments?id=in.(" + paymentIds.map(encodeURIComponent).join(",") + ")" +
+      "&game_id=eq." + encodeURIComponent(game.id) +
+      "&select=id,status,participant_id"
+  );
+  const paymentById = new Map((payments || []).map(payment => [String(payment.id), payment]));
+  const paidSlots = new Set();
+  for (const link of links || []) {
+    const payment = paymentById.get(String(link.payment_id));
+    if (payment?.status === "confirmed") paidSlots.add(String(link.slot_id));
+  }
+  if (slots.some(slot => !paidSlots.has(String(slot.id)))) {
+    throw new Error("Every game number must have a confirmed payment before the live draw.");
+  }
+
   const existingWinners = await supabaseRequest(
     env,
     "mega_power_game_draw_results?game_id=eq." + encodeURIComponent(game.id) +

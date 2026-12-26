@@ -53,6 +53,13 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .name-box input,.deposit-box input,.deposit-box select{width:100%;background:#101e32;border:1px solid #39516e;color:#f4f7fb;border-radius:8px;padding:11px;font-size:14px}
 .name-submit{width:100%;background:#19a66a;color:white;border:0;border-radius:9px;padding:12px;font-weight:800;margin-top:12px;cursor:pointer}
 .name-submit:disabled,.deposit-submit:disabled{opacity:.5;cursor:not-allowed}
+.winner-announcement{margin:0 0 18px;border-color:#3b805f;background:linear-gradient(140deg,#142c29,#121d30)}
+.winner-list{display:grid;gap:9px;margin-top:13px}
+.winner-card{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0c1728;border:1px solid #315943;border-radius:12px;padding:12px}
+.winner-place{font-size:11px;color:#70e1ad;text-transform:uppercase;letter-spacing:1px}
+.winner-name{font-weight:800;margin-top:4px}
+.winner-number{font-size:24px;font-weight:900;color:#70e1ad;text-align:right}
+.winner-prize{font-size:12px;color:#a9bad0;text-align:right;margin-top:3px}
 .name-message,.deposit-message{font-size:12px;line-height:1.5;color:#a9bad0;margin-top:10px;overflow-wrap:anywhere}
 .deposit-account{background:#14243a;border:1px solid #2b4161;border-radius:9px;padding:10px;margin-top:10px;font-size:12px;line-height:1.6;color:#d8e3f1}
 .deposit-submit{width:100%;background:#3979dc;color:white;border:0;border-radius:9px;padding:12px;font-weight:800;margin-top:12px;cursor:pointer}
@@ -76,6 +83,13 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
     <div class="stat"><strong id="statPrice">—</strong><small>Per number</small></div>
     <div class="stat"><strong id="statGroups">—</strong><small>Groups</small></div>
   </div>
+</section>
+
+<section class="panel winner-announcement" id="winnerAnnouncement" hidden aria-live="polite">
+  <div class="eyebrow">Official game results</div>
+  <h2 style="margin:8px 0 4px">MEGA POWER Winners</h2>
+  <p class="hint" style="margin-bottom:0">Winners are selected by the secure game draw.</p>
+  <div class="winner-list" id="publicWinnerList"></div>
 </section>
 
 <div class="layout">
@@ -340,6 +354,41 @@ function updateDepositAccount() {
   depositAccount.append(method, holder, identifier, label);
 }
 
+function renderPublicWinnerAnnouncement(winners) {
+  const panel = document.getElementById("winnerAnnouncement");
+  const list = document.getElementById("publicWinnerList");
+  const safeWinners = Array.isArray(winners) ? winners : [];
+  if (!safeWinners.length) {
+    panel.hidden = true;
+    list.replaceChildren();
+    return;
+  }
+  panel.hidden = false;
+  list.replaceChildren();
+  safeWinners.forEach(winner => {
+    const card = document.createElement("div");
+    card.className = "winner-card";
+    const left = document.createElement("div");
+    const place = document.createElement("div");
+    place.className = "winner-place";
+    place.textContent = "Winner " + winner.place;
+    const name = document.createElement("div");
+    name.className = "winner-name";
+    name.textContent = winner.winner_name || "Player";
+    left.append(place, name);
+    const right = document.createElement("div");
+    const number = document.createElement("div");
+    number.className = "winner-number";
+    number.textContent = "#" + winner.winning_number;
+    const prize = document.createElement("div");
+    prize.className = "winner-prize";
+    prize.textContent = money(winner.prize_amount || 0) + " prize";
+    right.append(number, prize);
+    card.append(left, right);
+    list.appendChild(card);
+  });
+}
+
 async function loadNumbers() {
   if (!gameId) {
     notice.textContent = "This game link is missing a valid game ID. Please use the Telegram customer link shared by your game administrator.";
@@ -399,6 +448,7 @@ async function loadNumbers() {
     renderPaymentAccounts();
     renderBoard();
     update();
+    renderPublicWinnerAnnouncement(result.winners || []);
 
     if (game.status !== "open") {
       notice.textContent = "This game is not currently open for reservations.";

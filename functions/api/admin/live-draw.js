@@ -79,6 +79,70 @@ async function cloudflareRequest(env, path, options = {}) {
   return payload.result;
 }
 
+// MEGA POWER: Diagnose Cloudflare Stream token validity and account-level Stream access without exposing secrets.
+async function diagnoseCloudflareStream(env) {
+  if (!env.CLOUDFLARE_STREAM_API_TOKEN || !env.CLOUDFLARE_STREAM_ACCOUNT_ID) {
+    return {
+      configured: false,
+      token: { checked: false, status: "missing configuration" },
+      streamAccess: { checked: false, status: "missing configuration" }
+    };
+  }
+
+  const headers = {
+    Authorization: "Bearer " + env.CLOUDFLARE_STREAM_API_TOKEN,
+    Accept: "application/json"
+  };
+
+  let tokenResult;
+  try {
+    const response = await fetch("https://api.cloudflare.com/client/v4/user/tokens/verify", {
+      method: "GET",
+      headers,
+      cache: "no-store"
+    });
+    const payload = await response.json();
+    tokenResult = {
+      checked: true,
+      httpStatus: response.status,
+      success: response.ok && payload?.success === true,
+      status: payload?.result?.status || "unknown",
+      errors: (payload?.errors || []).map(item => ({
+        code: item?.code ?? null,
+        message: item?.message || "Cloudflare token verification failed"
+      }))
+    };
+  } catch {
+    tokenResult = { checked: true, success: false, status: "request failed" };
+  }
+
+  let streamResult;
+  try {
+    const response = await fetch(
+      "https://api.cloudflare.com/client/v4/accounts/" +
+        encodeURIComponent(env.CLOUDFLARE_STREAM_ACCOUNT_ID) + "/stream/live_inputs",
+      { method: "GET", headers, cache: "no-store" }
+    );
+    const payload = await response.json();
+    streamResult = {
+      checked: true,
+      httpStatus: response.status,
+      success: response.ok && payload?.success === true,
+      liveInputCount: Array.isArray(payload?.result?.liveInputs)
+        ? payload.result.liveInputs.length
+        : null,
+      errors: (payload?.errors || []).map(item => ({
+        code: item?.code ?? null,
+        message: item?.message || "Cloudflare Stream access check failed"
+      }))
+    };
+  } catch {
+    streamResult = { checked: true, success: false, status: "request failed" };
+  }
+
+  return { configured: true, token: tokenResult, streamAccess: streamResult };
+}
+
 async function getSession(env, gameId) {
   const rows = await supabaseRequest(
     env,
@@ -302,6 +366,10 @@ export async function onRequestPost({ request, env }) {
       return json({ success: false, error: "A valid game ID is required." }, 400);
     }
     const game = await getOwnedGame(env, admin, gameId);
+
+    if (action === "diagnose") {
+      return json({ success: true, diagnostic: await diagnoseCloudflareStream(env) });
+    }
 
     if (action === "start") {
       const result = await startLiveInput(env, admin, game);

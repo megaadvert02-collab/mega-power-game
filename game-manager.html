@@ -666,10 +666,11 @@ document.getElementById("createForm").addEventListener("submit", async event => 
     !Number.isInteger(winnerCount) ||
     winnerCount < 1 ||
     winnerCount > 100 ||
+    winnerCount > payload.total_numbers ||
     winnerPrizes.length !== winnerCount ||
     winnerPrizes.some(amount => !Number.isSafeInteger(amount) || amount < 0)
   ) {
-    showMessage("Enter a valid prize amount for every winner.", "error");
+    showMessage("Winner count must be between 1 and the total game numbers. Enter a valid prize for every winner.", "error");
     button.disabled = false;
     button.textContent = "Create Game";
     return;
@@ -678,7 +679,7 @@ document.getElementById("createForm").addEventListener("submit", async event => 
   if (
     !Number.isInteger(payload.qualifiers) ||
     payload.qualifiers < 0 ||
-    payload.qualifiers > 100
+    payload.qualifiers > payload.total_numbers
   ) {
     showMessage("Please enter a valid number of qualifiers.", "error");
     button.disabled = false;

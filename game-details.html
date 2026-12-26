@@ -401,8 +401,24 @@ th { color:var(--muted); font-weight:normal; }
     <div id="numberBoard" class="number-board"></div>
 
     <div class="help">
-      Select available numbers to reserve them for a player. Tap a reserved or paid number to open that player's Telegram chat.
+      Select available numbers to reserve them. Tap a reserved or paid number to send that player a private message through the MEGA POWER bot.
     </div>
+  </section>
+
+  <section class="panel" id="playerContactPanel" hidden>
+    <h2>Message Player</h2>
+    <div class="meta" id="contactPlayerDetails">Select a reserved number.</div>
+    <div class="field" style="margin-top:14px">
+      <label for="contactPlayerMessage">Your message</label>
+      <textarea id="contactPlayerMessage" maxlength="1000" rows="4"
+        placeholder="Write a private message to this player..."
+        style="width:100%;padding:12px;border-radius:8px;border:1px solid var(--border);background:#0b1728;color:white;font:14px Arial;resize:vertical"></textarea>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="success-button" id="sendPlayerMessageButton" onclick="submitPlayerMessage()">Send via MEGA POWER Bot</button>
+      <button type="button" class="secondary" onclick="closePlayerContact()">Close</button>
+    </div>
+    <div class="help">The message is delivered privately by the MEGA POWER bot. The player must have started the bot at least once. No phone number or username is needed.</div>
   </section>
 
   <section class="panel">
@@ -762,9 +778,8 @@ function renderNumberBoard(slots) {
     const player = slot.participant_id
       ? participantMap.get(String(slot.participant_id))
       : null;
-    const username = String(player?.telegram_username || "").replace(/^@/, "");
-    const validUsername = /^[A-Za-z0-9_]{5,32}$/.test(username);
-    const contactable = !available && Boolean(player && validUsername);
+    const playerTelegramId = String(player?.telegram_user_id || "");
+    const contactable = !available && Boolean(player && /^[1-9]\\d{0,19}$/.test(playerTelegramId));
     let className = "other";
     if (available) className = "available";
     if (status === "reserved") className = "reserved";
@@ -776,12 +791,12 @@ function renderNumberBoard(slots) {
     const click = available
       ? `onclick="toggleNumber(${number})"`
       : contactable
-        ? `onclick="contactPlayer('${escapeHTML(username)}')"`
+        ? `onclick="contactPlayer('${escapeHTML(playerTelegramId)}','${escapeHTML(playerName)}',${number})"`
         : "disabled";
     const title = contactable
-      ? `Number ${number} — ${status}. Tap to message @${username}.`
+      ? `Number ${number} — ${status}. Tap to message ${playerName || "this player"}.`
       : playerName
-        ? `Number ${number} — ${status}. Reserved by ${playerName}. Telegram username not available.`
+        ? `Number ${number} — ${status}. Reserved by ${playerName}.`
         : `Number ${number} — ${status}`;
     return `
       <button type="button" class="number ${className}" ${click}
@@ -793,17 +808,66 @@ function renderNumberBoard(slots) {
   }).join("");
 }
 
-function contactPlayer(username) {
-  const cleanUsername = String(username || "").replace(/^@/, "");
-  if (!/^[A-Za-z0-9_]{5,32}$/.test(cleanUsername)) {
-    showError("This player has no saved Telegram username. A numeric ID alone cannot reliably open a private chat. Ask the player to set a Telegram username and reserve again.");
+let contactPlayerTelegramId = "";
+let contactPlayerNumber = null;
+
+function contactPlayer(playerTelegramId, playerName, number) {
+  const cleanId = String(playerTelegramId || "").trim();
+  if (!/^[1-9]\\d{0,19}$/.test(cleanId)) {
+    showError("This number has no valid saved Telegram player ID.");
     return;
   }
-  const url = "https://t.me/" + cleanUsername;
-  if (tg && typeof tg.openTelegramLink === "function") {
-    tg.openTelegramLink(url);
-  } else {
-    window.location.href = url;
+  contactPlayerTelegramId = cleanId;
+  contactPlayerNumber = Number(number);
+  document.getElementById("contactPlayerDetails").textContent =
+    "Number " + contactPlayerNumber + " · " + (playerName || "Player") +
+    " · Telegram ID " + cleanId;
+  document.getElementById("contactPlayerMessage").value = "";
+  document.getElementById("playerContactPanel").hidden = false;
+  document.getElementById("playerContactPanel").scrollIntoView({
+    behavior: "smooth",
+    block: "center"
+  });
+  document.getElementById("contactPlayerMessage").focus();
+}
+
+function closePlayerContact() {
+  document.getElementById("playerContactPanel").hidden = true;
+  contactPlayerTelegramId = "";
+  contactPlayerNumber = null;
+}
+
+async function submitPlayerMessage() {
+  const message = String(document.getElementById("contactPlayerMessage").value || "").trim();
+  const button = document.getElementById("sendPlayerMessageButton");
+  if (!contactPlayerTelegramId || !contactPlayerNumber) {
+    showError("Select a reserved player first.");
+    return;
+  }
+  if (!message || message.length > 1000) {
+    showError("Enter a message between 1 and 1000 characters.");
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "Sending...";
+  try {
+    await apiRequest("/api/admin/contact-player", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        game_id: gameId,
+        player_telegram_user_id: contactPlayerTelegramId,
+        number: contactPlayerNumber,
+        message
+      })
+    });
+    showSuccess("Your message was sent privately through the MEGA POWER bot.");
+    document.getElementById("contactPlayerMessage").value = "";
+  } catch (error) {
+    showError(error.message || "The message could not be sent.");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Send via MEGA POWER Bot";
   }
 }
 

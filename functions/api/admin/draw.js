@@ -44,6 +44,6 @@ export async function onRequestPost({ request, env }) {
     const message = String(error.message || "Winner draw failed.");
     const status = message.startsWith("401:") ? 401 :
       message.startsWith("403:") ? 403 : 400;
-    return json({ success: false, error: message.replace(/^(401|403):\\s*/, "") }, status);
+    return json({ success: false, error: message.replace(/^(401|403):\s*/, "") }, status);
   }
 }

@@ -88,7 +88,7 @@ export async function onRequestGet({ request, env }) {
 
     const encodedGameId = encodeURIComponent(gameId);
 
-    const [slots, participants, payments] = await Promise.all([
+    const [slots, participants, payments, winners] = await Promise.all([
       supabaseRequest(
         env,
         "number_slots?game_id=eq." + encodedGameId +
@@ -103,6 +103,11 @@ export async function onRequestGet({ request, env }) {
         env,
         "payments?game_id=eq." + encodedGameId +
         "&select=id,game_id,participant_id,amount,payment_method,transaction_reference,status,confirmed_at,created_at&order=created_at.desc"
+      ),
+      supabaseRequest(
+        env,
+        "mega_power_game_draw_results?game_id=eq." + encodedGameId +
+        "&select=id,game_id,place,slot_id,participant_id,winning_number,winner_name,player_telegram_user_id,prize_amount,draw_mode,drawn_by_telegram_user_id,created_at&order=place.asc"
       )
     ]);
 
@@ -111,7 +116,8 @@ export async function onRequestGet({ request, env }) {
       game: games[0],
       slots: slots || [],
       participants: participants || [],
-      payments: payments || []
+      payments: payments || [],
+      winners: winners || []
     });
 
   } catch (error) {

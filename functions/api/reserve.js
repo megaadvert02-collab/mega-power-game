@@ -161,6 +161,22 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
+    // Save only the username from Telegram's verified initData user object.
+    const telegramUsername = typeof user.username === "string"
+      ? user.username.replace(/^@/, "").trim()
+      : "";
+    if (/^[A-Za-z0-9_]{5,32}$/.test(telegramUsername)) {
+      const participantParams = new URLSearchParams({
+        game_id: "eq." + gameId,
+        telegram_user_id: "eq." + String(user.id)
+      });
+      await fetch(`${supabaseUrl}/rest/v1/participants?${participantParams}`, {
+        method: "PATCH",
+        headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ telegram_username: telegramUsername })
+      });
+    }
+
     return Response.json({
       success: true,
       reservation_id: result,

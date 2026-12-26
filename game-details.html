@@ -389,6 +389,7 @@ th { color:var(--muted); font-weight:normal; }
       <button type="button" class="success-button" id="automaticDrawButton" onclick="startAutomaticDraw()">Automatic Draw</button>
       <button type="button" id="manualDrawButton" onclick="toggleManualDraw()">Manual Draw</button>
       <button type="button" class="secondary" id="manualLiveDrawButton" onclick="startLiveDraw()">Manual 2 – Live Draw</button>
+      <button type="button" class="secondary" id="diagnoseLiveStreamButton" onclick="diagnoseLiveStream()">Check Stream Setup</button>
     </div>
     <div class="help">Automatic: the server selects all winners. Manual: numbers rotate and the server selects when you press STOP. Manual 2: broadcast live, save the recording, then confirm the winning number.</div>
     <div class="draw-winners" id="drawWinnersList"></div>
@@ -1516,6 +1517,45 @@ async function negotiateLiveDraw(peer, endpoint) {
   await peer.setRemoteDescription({ type: "answer", sdp: answer });
   const location = response.headers.get("Location");
   return location ? new URL(location, endpoint).toString() : null;
+}
+
+async function diagnoseLiveStream() {
+  const button = document.getElementById("diagnoseLiveStreamButton");
+  button.disabled = true;
+  button.textContent = "Checking...";
+  clearMessage();
+  try {
+    const result = await apiRequest("/api/admin/live-draw", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "diagnose", game_id: gameId })
+    });
+    const d = result.diagnostic || {};
+    const token = d.token || {};
+    const stream = d.streamAccess || {};
+    const lines = [
+      "Cloudflare Stream configuration: " + (d.configured ? "present" : "MISSING"),
+      "API token: " + (token.success ? "VALID (" + (token.status || "active") + ")" : "FAILED"),
+      token.httpStatus ? "Token verification HTTP: " + token.httpStatus : "",
+      "Account Stream access: " + (stream.success ? "OK" : "FAILED"),
+      stream.httpStatus ? "Stream access HTTP: " + stream.httpStatus : "",
+      stream.liveInputCount !== null && stream.liveInputCount !== undefined
+        ? "Existing live inputs: " + stream.liveInputCount : "",
+      ...(token.errors || []).map(e => "Token error " + (e.code ?? "") + ": " + e.message),
+      ...(stream.errors || []).map(e => "Stream error " + (e.code ?? "") + ": " + e.message)
+    ].filter(Boolean);
+    const report = lines.join("\\n");
+    if (token.success && stream.success) {
+      showSuccess("Cloudflare checks passed.\\n" + report);
+    } else {
+      showError("Cloudflare check found a problem.\\n" + report);
+    }
+  } catch (error) {
+    showError(error.message || "Cloudflare Stream diagnostic failed.");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Check Stream Setup";
+  }
 }
 
 async function startLiveDraw() {

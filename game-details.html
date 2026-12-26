@@ -1183,13 +1183,22 @@ function showDrawNumber(number, label, sub) {
 async function revealWinnerSequence(winners, startIndex = 0) {
   for (let i = startIndex; i < winners.length; i++) {
     const winner = winners[i];
-    const pool = currentSlots.map(slot => Number(slot.number));
-    for (let step = 0; step < 24; step++) {
-      showDrawNumber(pool[Math.floor(Math.random() * pool.length)], "Selecting winner " + winner.place, "Secure result is already recorded by the server.");
-      await delay(Math.max(35, 150 - step * 4));
+    // The draw RPC currently returns the selected slot as "number";
+    // the saved-results endpoint returns it as "winning_number".
+    const winningNumber = winner.winning_number ?? winner.number;
+    if (winningNumber === undefined || winningNumber === null) {
+      throw new Error("The server did not return the winning number for place " + winner.place + ".");
     }
-    showDrawNumber("#" + winner.winning_number, "Winner " + winner.place + " selected", (winner.winner_name || "Player") + " · " + Number(winner.prize_amount || 0).toLocaleString() + " ETB");
-    await delay(1100);
+    const pool = currentSlots.map(slot => Number(slot.number));
+    // A longer, visibly decelerating reveal: about 6.5 seconds per winner.
+    for (let step = 0; step < 48; step++) {
+      showDrawNumber(pool[Math.floor(Math.random() * pool.length)], "Selecting winner " + winner.place, "The official result is securely saved by the server.");
+      await delay(Math.round(55 + step * 3.5));
+    }
+    showDrawNumber("#" + winningNumber, "Winner " + winner.place + " selected",
+      (winner.winner_name || "Player") + " · " + Number(winner.prize_amount || 0).toLocaleString() + " ETB");
+    // Leave each result on screen long enough to be read before the next draw.
+    await delay(2800);
   }
 }
 
@@ -1234,15 +1243,20 @@ async function toggleManualDraw() {
       const result = await callWinnerDraw("manual");
       const winner = (result.draws || []).slice(-1)[0];
       if (!winner) throw new Error("The server did not return a new winner.");
-      const current = Number(document.getElementById("drawNumberDisplay").textContent) || 0;
-      for (let step = 0; step < 10; step++) {
-        showDrawNumber(step === 9 ? "#" + winner.winning_number :
-          (currentSlots[Math.floor(Math.random() * currentSlots.length)]?.number ?? current),
-          "Stopping on winner " + winner.place, "The server selected this result.");
-        await delay(90 + step * 25);
+      const winningNumber = winner.winning_number ?? winner.number;
+      if (winningNumber === undefined || winningNumber === null) {
+        throw new Error("The server did not return the winning number.");
       }
-      showDrawNumber("#" + winner.winning_number, "Winner " + winner.place + " selected",
+      const current = Number(document.getElementById("drawNumberDisplay").textContent) || 0;
+      for (let step = 0; step < 20; step++) {
+        showDrawNumber(step === 19 ? "#" + winningNumber :
+          (currentSlots[Math.floor(Math.random() * currentSlots.length)]?.number ?? current),
+          "Slowing down for winner " + winner.place, "The server selected this result.");
+        await delay(Math.round(100 + step * 18));
+      }
+      showDrawNumber("#" + winningNumber, "Winner " + winner.place + " selected",
         (winner.winner_name || "Player") + " · " + Number(winner.prize_amount || 0).toLocaleString() + " ETB");
+      await delay(2800);
       await refreshGame();
       showSuccess("Winner " + winner.place + " has been securely selected and saved.");
     } catch (error) {
@@ -1269,7 +1283,7 @@ async function toggleManualDraw() {
   manualRollTimer = setInterval(() => {
     const next = pool[Math.floor(Math.random() * pool.length)];
     showDrawNumber(next, "Numbers are rotating", "Press STOP to let the server select the next winner.");
-  }, 45);
+  }, 100);
   button.textContent = "STOP";
   document.getElementById("automaticDrawButton").disabled = true;
 }

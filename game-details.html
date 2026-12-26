@@ -1118,8 +1118,8 @@ function renderDrawState() {
   const complete = String(currentGame?.status || "").toLowerCase() === "completed";
   const winnersCount = currentWinners.length;
   const mode = currentWinners[0]?.draw_mode || "";
-  const allDrawn = complete || (winnersCount > 0 && winnersCount >= currentWinners.length &&
-    currentWinners.length > 0 && currentWinners.every((winner, index) => winner.place === index + 1));
+  const configuredWinners = Number(currentGame?.winner_count || 0);
+  const allDrawn = complete || (configuredWinners > 0 && winnersCount >= configuredWinners);
   const status = document.getElementById("drawStatus");
   const auto = document.getElementById("automaticDrawButton");
   const manual = document.getElementById("manualDrawButton");

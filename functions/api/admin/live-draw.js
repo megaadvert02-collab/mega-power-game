@@ -54,8 +54,27 @@ async function cloudflareRequest(env, path, options = {}) {
   try { payload = await response.json(); }
   catch { throw new Error("Cloudflare Stream returned an invalid response."); }
   if (!response.ok || payload?.success !== true) {
-    const detail = payload?.errors?.map(item => item.message).filter(Boolean).join("; ");
-    throw new Error(detail || "Cloudflare Stream request failed (" + response.status + ").");
+    const errors = Array.isArray(payload?.errors) ? payload.errors : [];
+    const detail = errors.map(item => {
+      const code = item?.code !== undefined && item?.code !== null
+        ? " [Cloudflare error " + item.code + "]"
+        : "";
+      return (item?.message || "Unknown Cloudflare API error") + code;
+    }).join("; ");
+    // Log only upstream status and error details. Never log API tokens,
+    // Account IDs, publish URLs, or request authorization headers.
+    console.error("MEGA_POWER Cloudflare Stream API request failed", {
+      path,
+      httpStatus: response.status,
+      errors: errors.map(item => ({
+        code: item?.code ?? null,
+        message: item?.message || null
+      }))
+    });
+    throw new Error(
+      "Cloudflare Stream request failed (HTTP " + response.status + "): " +
+      (detail || "Cloudflare returned no error details.")
+    );
   }
   return payload.result;
 }

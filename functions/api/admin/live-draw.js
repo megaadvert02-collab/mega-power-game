@@ -124,6 +124,44 @@ async function diagnoseCloudflareStream(env) {
     tokenResult = { checked: true, success: false, status: "request failed" };
   }
 
+  // If this token has API Tokens Read permission, retrieve its configured policy scopes.
+  // This is optional: Stream-only tokens may correctly receive 403 from this metadata endpoint.
+  let tokenPolicyResult = { checked: false, status: "token verification did not return an ID" };
+  if (tokenResult?.success && tokenResult?.tokenId) {
+    try {
+      const response = await fetch(
+        "https://api.cloudflare.com/client/v4/user/tokens/" +
+          encodeURIComponent(tokenResult.tokenId),
+        { method: "GET", headers, cache: "no-store" }
+      );
+      const payload = await response.json();
+      tokenPolicyResult = {
+        checked: true,
+        httpStatus: response.status,
+        success: response.ok && payload?.success === true,
+        name: payload?.result?.name || null,
+        tokenPrefix: payload?.result?.token_prefix || null,
+        tokenSuffix: payload?.result?.token_suffix || null,
+        status: payload?.result?.status || null,
+        policies: Array.isArray(payload?.result?.policies)
+          ? payload.result.policies.map(policy => ({
+              effect: policy?.effect || null,
+              permissionGroups: Array.isArray(policy?.permission_groups)
+                ? policy.permission_groups.map(group => group?.name || group?.meta?.label || group?.id)
+                : [],
+              resources: policy?.resources || {}
+            }))
+          : [],
+        errors: (payload?.errors || []).map(item => ({
+          code: item?.code ?? null,
+          message: item?.message || "Cloudflare token policy lookup failed"
+        }))
+      };
+    } catch {
+      tokenPolicyResult = { checked: true, success: false, status: "request failed" };
+    }
+  }
+
   let streamResult;
   try {
     const response = await fetch(
@@ -160,6 +198,7 @@ async function diagnoseCloudflareStream(env) {
       accountIdHasWhitespace: /\s/.test(rawAccountId)
     },
     token: tokenResult,
+    tokenPolicies: tokenPolicyResult,
     streamAccess: streamResult
   };
 }

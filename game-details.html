@@ -1533,10 +1533,28 @@ async function diagnoseLiveStream() {
     const d = result.diagnostic || {};
     const token = d.token || {};
     const stream = d.streamAccess || {};
+    const credential = d.credentialDiagnostics || {};
+    const policy = d.tokenPolicies || {};
     const lines = [
       "Cloudflare Stream configuration: " + (d.configured ? "present" : "MISSING"),
       "API token: " + (token.success ? "VALID (" + (token.status || "active") + ")" : "FAILED"),
       token.httpStatus ? "Token verification HTTP: " + token.httpStatus : "",
+      credential.tokenLength !== undefined
+        ? "Token value length: " + credential.tokenLength + "; prefix: " + (credential.tokenPrefix || "unknown") : "",
+      credential.tokenHasWhitespace !== undefined
+        ? "Token contains whitespace: " + credential.tokenHasWhitespace : "",
+      credential.accountIdFormatValid !== undefined
+        ? "Account ID format valid: " + credential.accountIdFormatValid + "; length: " + credential.accountIdLength + "; last 4: " + (credential.accountIdSuffix || "") : "",
+      credential.accountIdHasWhitespace !== undefined
+        ? "Account ID contains whitespace: " + credential.accountIdHasWhitespace : "",
+      policy.checked
+        ? "Token policy lookup: HTTP " + (policy.httpStatus || "unknown") + " (" + (policy.success ? "success" : "not available") + ")" : "",
+      ...(policy.policies || []).flatMap((p, i) => [
+        "Token policy " + (i + 1) + " effect: " + (p.effect || "unknown"),
+        "Token policy " + (i + 1) + " permissions: " + (p.permissionGroups || []).join(", "),
+        "Token policy " + (i + 1) + " resources: " + JSON.stringify(p.resources || {})
+      ]),
+      ...(policy.errors || []).map(e => "Token policy error " + (e.code ?? "") + ": " + e.message),
       "Account Stream access: " + (stream.success ? "OK" : "FAILED"),
       stream.httpStatus ? "Stream access HTTP: " + stream.httpStatus : "",
       stream.liveInputCount !== null && stream.liveInputCount !== undefined

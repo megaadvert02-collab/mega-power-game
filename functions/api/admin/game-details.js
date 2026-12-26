@@ -97,7 +97,7 @@ export async function onRequestGet({ request, env }) {
       supabaseRequest(
         env,
         "participants?game_id=eq." + encodedGameId +
-        "&select=id,game_id,telegram_user_id,full_name,created_at&order=created_at.desc"
+        "&select=id,game_id,telegram_user_id,telegram_username,full_name,created_at&order=created_at.desc"
       ),
       supabaseRequest(
         env,
@@ -148,6 +148,7 @@ export async function onRequestPost({ request, env }) {
     const gameId = String(body?.game_id || "").trim();
     const playerId = String(body?.player_telegram_user_id || "").trim();
     const playerName = String(body?.player_name || "").trim();
+    const playerUsername = String(body?.player_telegram_username || "").trim().replace(/^@/, "");
     const numbers = body?.numbers;
     const paymentMode = String(body?.payment_mode || "").trim().toLowerCase();
     const paymentAmount = Number(body?.payment_amount);
@@ -231,6 +232,19 @@ export async function onRequestPost({ request, env }) {
         success: false,
         error: reservation?.error || "The reservation could not be completed."
       }, 400);
+    }
+
+    if (playerUsername && /^[A-Za-z0-9_]{5,32}$/.test(playerUsername)) {
+      await supabaseRequest(
+        env,
+        "participants?game_id=eq." + encodeURIComponent(gameId) +
+        "&telegram_user_id=eq." + encodeURIComponent(playerId),
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ telegram_username: playerUsername })
+        }
+      );
     }
 
     return json({

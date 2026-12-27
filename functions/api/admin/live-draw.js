@@ -269,6 +269,6 @@ export async function onRequestPost({ request, env }) {
     return json({ success: false, error: "Choose a valid live-draw action." }, 400);
   } catch (error) {
     const message = String(error.message || "Live draw request failed.");
-    return json({ success: false, error: message.replace(/^(401|403):\\s*/, "") }, errorStatus(message));
+    return json({ success: false, error: message.replace(/^(401|403):\s*/, "") }, errorStatus(message));
   }
 }

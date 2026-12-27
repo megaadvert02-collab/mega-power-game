@@ -168,14 +168,18 @@ async function startLiveKitDraw(env, admin, game) {
   }
 
   const existingSession = await getSession(env, game.id);
-  if (existingSession && (existingSession.status === "live" || existingWinners?.length)) {
-    throw new Error("A live draw session already exists or winners have already been confirmed for this game.");
+  const roomName = "mega-power-live-draw-" + game.id;
+  const serverUrl = String(env.LIVEKIT_URL || "").trim();
+  const existingSessionUsesLiveKit = existingSession &&
+    String(existingSession.player_url || "").replace(/\/$/, "") === serverUrl.replace(/\/$/, "") &&
+    existingSession.stream_input_uid === roomName;
+  if (existingWinners?.length ||
+      (existingSessionUsesLiveKit && existingSession.status === "live")) {
+    throw new Error("A live draw session is already active or winners have already been confirmed for this game.");
   }
 
-  const roomName = "mega-power-live-draw-" + game.id;
   const identity = "admin-" + crypto.randomUUID();
   const token = await createLiveKitToken(env, roomName, identity, true);
-  const serverUrl = String(env.LIVEKIT_URL).trim();
   const startedAt = new Date().toISOString();
   const sessionValues = {
     admin_telegram_user_id: admin.telegramUserId,

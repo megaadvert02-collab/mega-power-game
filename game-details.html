@@ -1585,9 +1585,34 @@ async function startLiveDraw() {
   button.disabled = true;
   button.textContent = "Preparing camera...";
   try {
+    // Check Cloudflare credentials before asking for camera access. This avoids
+    // opening the camera when the server already knows Stream authentication fails.
+    button.textContent = "Checking Stream setup...";
+    const preflight = await apiRequest("/api/admin/live-draw", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "diagnose", game_id: gameId })
+    });
+    const diagnostic = preflight.diagnostic || {};
+    const tokenCheck = diagnostic.token || {};
+    const streamCheck = diagnostic.streamAccess || {};
+    if (!diagnostic.configured || !tokenCheck.success || !streamCheck.success) {
+      const reasons = [
+        ...(tokenCheck.errors || []).map(item =>
+          "Token error " + (item.code ?? "") + ": " + (item.message || "verification failed")),
+        ...(streamCheck.errors || []).map(item =>
+          "Stream error " + (item.code ?? "") + ": " + (item.message || "access failed"))
+      ];
+      throw new Error(
+        "Cloudflare setup check failed before camera access. " +
+        (reasons.join("; ") || "Check the Stream Account ID and API Token.")
+      );
+    }
+
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error("This Telegram browser does not support camera access. Open the Admin Mini App in an updated Telegram app.");
     }
+    button.textContent = "Preparing camera...";
     liveDrawMedia = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: "user" },
       audio: true

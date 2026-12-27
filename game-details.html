@@ -400,6 +400,7 @@ th { color:var(--muted); font-weight:normal; }
     <h2>Manual 2 – Live Draw</h2>
     <div class="live-draw-status" id="liveDrawStatus">Prepare your camera and microphone, then start the live draw.</div>
     <video id="liveDrawPreview" class="live-draw-video" autoplay muted playsinline hidden></video>
+    <div class="live-draw-status" id="liveDrawDiagnostics" aria-live="polite">Camera diagnostics will appear when the live draw starts.</div>
     
     <div class="form-actions">
       <button type="button" class="danger-button" id="finishLiveDrawButton" onclick="finishLiveDraw()" hidden>End Live Stream</button>
@@ -636,6 +637,7 @@ let liveDrawRoom = null;
 let liveDrawMedia = null;
 let liveDrawPollTimer = null;
 let liveDrawPanelOpened = false;
+let liveDrawDiagnosticsTimer = null;
 
 function getTelegramInitData() {
   return tg?.initData || "";
@@ -1537,6 +1539,34 @@ async function connectLiveKitPublisher(serverUrl, participantToken) {
   }
 
   liveDrawMedia = { livekit: true, cameraTrack };
+  const mediaTrack = cameraTrack.mediaStreamTrack;
+  const diagnostics = document.getElementById("liveDrawDiagnostics");
+  const updateDiagnostics = () => {
+    const video = document.getElementById("liveDrawPreview");
+    const state = mediaTrack?.readyState || "unavailable";
+    const muted = mediaTrack ? String(mediaTrack.muted) : "unknown";
+    const enabled = mediaTrack ? String(mediaTrack.enabled) : "unknown";
+    const dimensions = video.videoWidth && video.videoHeight
+      ? video.videoWidth + " × " + video.videoHeight
+      : "not receiving frames yet";
+    const publicationState = publication?.track ? "camera track published locally" : "no published camera track";
+    diagnostics.textContent =
+      "Camera track: " + state +
+      " · enabled: " + enabled +
+      " · muted: " + muted +
+      "\\nVideo preview: " + dimensions +
+      "\\nLiveKit: " + (liveDrawRoom?.state || "connected") +
+      " · " + publicationState;
+  };
+  ["loadedmetadata", "playing", "resize", "stalled", "waiting"].forEach(eventName => {
+    preview.addEventListener(eventName, updateDiagnostics);
+  });
+  mediaTrack?.addEventListener("mute", updateDiagnostics);
+  mediaTrack?.addEventListener("unmute", updateDiagnostics);
+  mediaTrack?.addEventListener("ended", updateDiagnostics);
+  updateDiagnostics();
+  if (liveDrawDiagnosticsTimer) clearInterval(liveDrawDiagnosticsTimer);
+  liveDrawDiagnosticsTimer = setInterval(updateDiagnostics, 1500);
 }
 
 async function startLiveDraw() {

@@ -749,6 +749,13 @@ async function checkLiveBroadcast() {
     });
     room.on(LivekitClient.RoomEvent.TrackUnsubscribed, track => {
       track.detach();
+      if (track.kind === LivekitClient.Track.Kind.Video) {
+        video.hidden = true;
+        status.textContent = "The administrator's live video has ended.";
+      }
+      if (track.kind === LivekitClient.Track.Kind.Audio) {
+        audioHost.replaceChildren();
+      }
     });
     room.on(LivekitClient.RoomEvent.Disconnected, () => {
       try { room.removeAllListeners(); } catch {}

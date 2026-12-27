@@ -403,6 +403,7 @@ th { color:var(--muted); font-weight:normal; }
     <div class="live-draw-status" id="liveDrawDiagnostics" aria-live="polite">Camera diagnostics will appear when the live draw starts.</div>
     
     <div class="form-actions">
+      <button type="button" class="secondary" id="flipLiveCameraButton" onclick="flipLiveCamera()" hidden>Switch Camera</button>
       <button type="button" class="danger-button" id="finishLiveDrawButton" onclick="finishLiveDraw()" hidden>End Live Stream</button>
     </div>
     <div id="liveWinnerEntry" hidden>
@@ -447,8 +448,7 @@ th { color:var(--muted); font-weight:normal; }
     <div class="form-actions">
       <button type="button" class="success-button" id="sendPlayerMessageButton" onclick="submitPlayerMessage()">Send via MEGA POWER Bot</button>
       <button type="button" class="secondary" onclick="closePlayerContact()">Close</button>
-    </div>    <div class="help">The message is delivered privately by the MEGA POWER bot. The player must have started the bot at least once. No phone number or username is needed.</div>
-  </section>
+    </div>    <div class="help">The message is delivered privately by the MEGA POWER bot. The player must have started the bot at least once. No phone number or username is needed.</div>  </section>
 
   <section class="panel">
     <h2>Administrator Reservation</h2>
@@ -635,6 +635,8 @@ let liveDrawSession = null;
 let liveDrawRoom = null;
 let liveDrawMedia = null;
 let liveDrawCameraStream = null;
+let liveDrawFacingMode = "user";
+let liveDrawCameraSwitchBusy = false;
 let liveDrawPollTimer = null;
 let liveDrawPanelOpened = false;
 let liveDrawDiagnosticsTimer = null;
@@ -897,8 +899,7 @@ async function submitPlayerMessage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         game_id: gameId,
-        player_telegram_user_id: contactPlayerTelegramId,        number: contactPlayerNumber,
-        message
+        player_telegram_user_id: contactPlayerTelegramId,        number: contactPlayerNumber,        message
       })
     });
     showSuccess("Your message was sent privately through the MEGA POWER bot.");
@@ -1347,7 +1348,6 @@ function showDrawNumber(number, label, sub) {
   document.getElementById("drawNumberDisplay").textContent = number;
   document.getElementById("drawDisplayLabel").textContent = label;
   document.getElementById("drawDisplaySub").textContent = sub || "";}
-
 async function revealWinnerSequence(winners, startIndex = 0) {
   for (let i = startIndex; i < winners.length; i++) {
     const winner = winners[i];
@@ -1463,6 +1463,7 @@ function renderLiveDrawPanel(session) {
   const status = document.getElementById("liveDrawStatus");
   const preview = document.getElementById("liveDrawPreview");
   const finishButton = document.getElementById("finishLiveDrawButton");
+  const flipButton = document.getElementById("flipLiveCameraButton");
   const winnerEntry = document.getElementById("liveWinnerEntry");
   if (!session && !liveDrawPanelOpened) {
     panel.hidden = true;
@@ -1473,6 +1474,7 @@ function renderLiveDrawPanel(session) {
     status.textContent = "Allow camera and microphone access when prompted, then start the live draw. No recording will be saved.";
     preview.hidden = true;
     finishButton.hidden = true;
+    flipButton.hidden = true;
     winnerEntry.hidden = true;
     return;
   }
@@ -1485,6 +1487,8 @@ function renderLiveDrawPanel(session) {
   status.textContent = labels[session.status] || "Live draw status: " + session.status;
   preview.hidden = !(liveDrawMedia && session.status === "live");
   finishButton.hidden = session.status !== "live";
+  flipButton.hidden = session.status !== "live" || !liveDrawRoom;
+  flipButton.disabled = liveDrawCameraSwitchBusy;
   winnerEntry.hidden = session.status !== "ended_no_recording" ||
     String(currentGame?.status || "").toLowerCase() === "completed";
   const nextPlace = currentWinners.length + 1;
@@ -1527,7 +1531,7 @@ async function connectLiveKitPublisher(serverUrl, participantToken, cameraTrack)
   const publication = await liveDrawRoom.localParticipant.publishTrack(cameraTrack, {
     source: LivekitClient.Track.Source.Camera
   });
-  liveDrawMedia = { livekit: true, cameraTrack };
+  liveDrawMedia = { livekit: true, cameraTrack, publication };
 
   // Microphone is optional: a microphone permission failure must not stop video.
   try {
@@ -1586,10 +1590,11 @@ async function startLiveDraw() {
     // MEGA POWER Manual 2 alternate capture: acquire the native browser camera
     // directly, then hand that exact MediaStreamTrack to LiveKit for transport.
     // This bypasses LiveKit's camera-acquisition helper, which was ending the track.
+    liveDrawFacingMode = "user";
     liveDrawCameraStream = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: {
-        facingMode: { ideal: "user" },
+        facingMode: { ideal: liveDrawFacingMode },
         width: { ideal: 1280 },
         height: { ideal: 720 },
         frameRate: { ideal: 24, max: 30 }
@@ -1658,6 +1663,59 @@ async function startLiveDraw() {
     button.disabled = Boolean(liveDrawSession);
     button.textContent = "Manual 2 – Live Draw";
     renderDrawState();
+  }
+}
+
+async function flipLiveCamera() {
+  if (!liveDrawRoom || !liveDrawMedia?.cameraTrack || liveDrawCameraSwitchBusy) return;
+  liveDrawCameraSwitchBusy = true;
+  const button = document.getElementById("flipLiveCameraButton");
+  button.disabled = true;
+  button.textContent = "Switching...";
+  let nextStream = null;
+  try {
+    const nextFacingMode = liveDrawFacingMode === "user" ? "environment" : "user";
+    nextStream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: { exact: nextFacingMode },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+        frameRate: { ideal: 24, max: 30 }
+      }
+    });
+    const nextTrack = nextStream.getVideoTracks()[0];
+    if (!nextTrack || nextTrack.readyState !== "live" || !nextTrack.enabled) {
+      throw new Error("The other camera could not be started.");
+    }
+
+    const oldStream = liveDrawCameraStream;
+    await liveDrawMedia.cameraTrack.replaceTrack(nextTrack);
+    liveDrawCameraStream = nextStream;
+    liveDrawFacingMode = nextFacingMode;
+
+    const preview = document.getElementById("liveDrawPreview");
+    liveDrawMedia.cameraTrack.attach(preview);
+    await preview.play().catch(() => {});
+    oldStream?.getTracks().forEach(track => {
+      try { track.stop(); } catch {}
+    });
+
+    const diagnostics = document.getElementById("liveDrawDiagnostics");
+    diagnostics.textContent = "Camera switched to " +
+      (liveDrawFacingMode === "user" ? "front camera" : "rear camera") +
+      ". Video remains connected to the live draw.";
+    button.textContent = liveDrawFacingMode === "user" ? "Switch to Rear Camera" : "Switch to Front Camera";
+  } catch (error) {
+    if (nextStream) nextStream.getTracks().forEach(track => {
+      try { track.stop(); } catch {}
+    });
+    showError(error.message || "Could not switch cameras. The current camera is still active.");
+    button.textContent = "Switch Camera";
+  } finally {
+    liveDrawCameraSwitchBusy = false;
+    button.disabled = false;
+    renderLiveDrawPanel(liveDrawSession);
   }
 }
 
@@ -1798,8 +1856,3 @@ async function initialize() {
     showError(message);
   }
 }
-
-initialize();
-</script>
-</body>
-</html>

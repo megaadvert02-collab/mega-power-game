@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MEGA POWER - Manage Game</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
 
 <style>
 :root {
@@ -389,9 +390,9 @@ th { color:var(--muted); font-weight:normal; }
       <button type="button" class="success-button" id="automaticDrawButton" onclick="startAutomaticDraw()">Automatic Draw</button>
       <button type="button" id="manualDrawButton" onclick="toggleManualDraw()">Manual Draw</button>
       <button type="button" class="secondary" id="manualLiveDrawButton" onclick="startLiveDraw()">Manual 2 – Live Draw</button>
-      <button type="button" class="secondary" id="diagnoseLiveStreamButton" onclick="diagnoseLiveStream()">Check Stream Setup</button>
+      
     </div>
-    <div class="help">Automatic: the server selects all winners. Manual: numbers rotate and the server selects when you press STOP. Manual 2: broadcast live, save the recording, then confirm the winning number.</div>
+    <div class="help">Automatic: the server selects all winners. Manual: numbers rotate and the server selects when you press STOP. Manual 2: broadcast live, end the stream, then confirm the winning number.</div>
     <div class="draw-winners" id="drawWinnersList"></div>
   </section>
 
@@ -399,13 +400,12 @@ th { color:var(--muted); font-weight:normal; }
     <h2>Manual 2 – Live Draw</h2>
     <div class="live-draw-status" id="liveDrawStatus">Prepare your camera and microphone, then start the live draw.</div>
     <video id="liveDrawPreview" class="live-draw-video" autoplay muted playsinline hidden></video>
-    <iframe id="liveDrawPlayer" class="live-draw-frame" title="MEGA POWER live draw recording"
-      allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen hidden></iframe>
+    
     <div class="form-actions">
       <button type="button" class="danger-button" id="finishLiveDrawButton" onclick="finishLiveDraw()" hidden>End Live Stream</button>
     </div>
     <div id="liveWinnerEntry" hidden>
-      <div class="live-draw-status">Your recording is saved. Enter the winning number shown in your live draw.</div>
+      <div class="live-draw-status">The live stream has ended. Enter the winning number shown during your draw.</div>
       <div class="live-draw-winner">
         <div class="field">
           <label for="liveWinningNumber">Winning number</label>
@@ -632,9 +632,8 @@ let reservationSubmitting = false;
 let manualRollTimer = null;
 let drawBusy = false;
 let liveDrawSession = null;
-let liveDrawPeer = null;
+let liveDrawRoom = null;
 let liveDrawMedia = null;
-let liveDrawWhipSessionUrl = null;
 let liveDrawPollTimer = null;
 let liveDrawPanelOpened = false;
 
@@ -1463,7 +1462,6 @@ function renderLiveDrawPanel(session) {
   const panel = document.getElementById("liveDrawPanel");
   const status = document.getElementById("liveDrawStatus");
   const preview = document.getElementById("liveDrawPreview");
-  const player = document.getElementById("liveDrawPlayer");
   const finishButton = document.getElementById("finishLiveDrawButton");
   const winnerEntry = document.getElementById("liveWinnerEntry");
   if (!session && !liveDrawPanelOpened) {
@@ -1472,107 +1470,43 @@ function renderLiveDrawPanel(session) {
   }
   panel.hidden = false;
   if (!session) {
-    status.textContent = "Allow camera and microphone access when prompted. Your live broadcast and recording will be attached to this game.";
+    status.textContent = "Allow camera and microphone access when prompted, then start the live draw. No recording will be saved.";
     preview.hidden = true;
-    player.hidden = true;
     finishButton.hidden = true;
     winnerEntry.hidden = true;
     return;
   }
   const labels = {
-    created: "Live session created. Connecting your camera and microphone...",
-    live: "LIVE — your broadcast is running. End the stream when you have finished the draw.",
-    ending: "Stream ended. Cloudflare is preparing the recording...",
-    recording: "The stream has ended. Your recording is being processed and will appear here automatically.",
-    recorded: "Recording saved successfully. Review it below, then enter the winning number.",
-    ended_no_recording: "The stream ended without a recording. Start a new game draw only after checking the stream.",
-    failed: "The live recording could not be completed."
+    live: liveDrawRoom
+      ? "LIVE — your camera is broadcasting to players."
+      : "A live session is active. Reconnect the camera from the device that started the stream.",
+    ended_no_recording: "Live stream ended. You can now confirm the winning numbers.",
   };
   status.textContent = labels[session.status] || "Live draw status: " + session.status;
   preview.hidden = !(liveDrawMedia && session.status === "live");
-  player.hidden = !["live", "recorded"].includes(session.status);
-  const wantedUrl = session.status === "recorded" ? session.recording_url : session.player_url;
-  if (wantedUrl && player.dataset.currentUrl !== wantedUrl) {
-    player.src = wantedUrl;
-    player.dataset.currentUrl = wantedUrl;
-  }
-  finishButton.hidden = session.status !== "live" && session.status !== "created";
-  winnerEntry.hidden = session.status !== "recorded" ||
+  finishButton.hidden = session.status !== "live";
+  winnerEntry.hidden = session.status !== "ended_no_recording" ||
     String(currentGame?.status || "").toLowerCase() === "completed";
   const nextPlace = currentWinners.length + 1;
   document.getElementById("liveWinningNumber").placeholder = "Winner " + nextPlace + " number";
   document.getElementById("confirmLiveWinnerButton").textContent = "Confirm Winner " + nextPlace;
 }
 
-async function negotiateLiveDraw(peer, endpoint) {
-  const offer = await peer.createOffer();
-  await peer.setLocalDescription(offer);
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/sdp" },
-    body: offer.sdp
-  });
-  if (!response.ok) throw new Error("Cloudflare could not start the live broadcast (" + response.status + ").");
-  const answer = await response.text();
-  await peer.setRemoteDescription({ type: "answer", sdp: answer });
-  const location = response.headers.get("Location");
-  return location ? new URL(location, endpoint).toString() : null;
-}
-
-async function diagnoseLiveStream() {
-  const button = document.getElementById("diagnoseLiveStreamButton");
-  button.disabled = true;
-  button.textContent = "Checking...";
-  clearMessage();
-  try {
-    const result = await apiRequest("/api/admin/live-draw", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "diagnose", game_id: gameId })
-    });
-    const d = result.diagnostic || {};
-    const token = d.token || {};
-    const stream = d.streamAccess || {};
-    const credential = d.credentialDiagnostics || {};
-    const policy = d.tokenPolicies || {};
-    const lines = [
-      "Cloudflare Stream configuration: " + (d.configured ? "present" : "MISSING"),
-      "API token: " + (token.success ? "VALID (" + (token.status || "active") + ")" : "FAILED"),
-      token.httpStatus ? "Token verification HTTP: " + token.httpStatus : "",
-      credential.tokenLength !== undefined
-        ? "Token value length: " + credential.tokenLength + "; prefix: " + (credential.tokenPrefix || "unknown") : "",
-      credential.tokenHasWhitespace !== undefined
-        ? "Token contains whitespace: " + credential.tokenHasWhitespace : "",
-      credential.accountIdFormatValid !== undefined
-        ? "Account ID format valid: " + credential.accountIdFormatValid + "; length: " + credential.accountIdLength + "; last 4: " + (credential.accountIdSuffix || "") : "",
-      credential.accountIdHasWhitespace !== undefined
-        ? "Account ID contains whitespace: " + credential.accountIdHasWhitespace : "",
-      policy.checked
-        ? "Token policy lookup: HTTP " + (policy.httpStatus || "unknown") + " (" + (policy.success ? "success" : "not available") + ")" : "",
-      ...(policy.policies || []).flatMap((p, i) => [
-        "Token policy " + (i + 1) + " effect: " + (p.effect || "unknown"),
-        "Token policy " + (i + 1) + " permissions: " + (p.permissionGroups || []).join(", "),
-        "Token policy " + (i + 1) + " resources: " + JSON.stringify(p.resources || {})
-      ]),
-      ...(policy.errors || []).map(e => "Token policy error " + (e.code ?? "") + ": " + e.message),
-      "Account Stream access: " + (stream.success ? "OK" : "FAILED"),
-      stream.httpStatus ? "Stream access HTTP: " + stream.httpStatus : "",
-      stream.liveInputCount !== null && stream.liveInputCount !== undefined
-        ? "Existing live inputs: " + stream.liveInputCount : "",
-      ...(token.errors || []).map(e => "Token error " + (e.code ?? "") + ": " + e.message),
-      ...(stream.errors || []).map(e => "Stream error " + (e.code ?? "") + ": " + e.message)
-    ].filter(Boolean);
-    const report = lines.join("\\n");
-    if (token.success && stream.success) {
-      showSuccess("Cloudflare checks passed.\\n" + report);
-    } else {
-      showError("Cloudflare check found a problem.\\n" + report);
-    }
-  } catch (error) {
-    showError(error.message || "Cloudflare Stream diagnostic failed.");
-  } finally {
-    button.disabled = false;
-    button.textContent = "Check Stream Setup";
+async function connectLiveKitPublisher(serverUrl, participantToken) {
+  if (!window.LivekitClient?.Room) {
+    throw new Error("Live video library could not load. Check your internet connection and reopen the Admin Mini App.");
+  }
+  liveDrawRoom = new LivekitClient.Room({ adaptiveStream: true, dynacast: true });
+  await liveDrawRoom.connect(serverUrl, participantToken);
+  await liveDrawRoom.localParticipant.enableCameraAndMicrophone();
+  const cameraPublication = liveDrawRoom.localParticipant.getTrackPublication(
+    LivekitClient.Track.Source.Camera
+  );
+  if (cameraPublication?.track) {
+    const preview = document.getElementById("liveDrawPreview");
+    cameraPublication.track.attach(preview);
+    preview.hidden = false;
+    liveDrawMedia = { livekit: true };
   }
 }
 
@@ -1585,62 +1519,32 @@ async function startLiveDraw() {
   button.disabled = true;
   button.textContent = "Preparing camera...";
   try {
-    // Check Cloudflare credentials before asking for camera access. This avoids
-    // opening the camera when the server already knows Stream authentication fails.
-    button.textContent = "Checking Stream setup...";
-    const preflight = await apiRequest("/api/admin/live-draw", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "diagnose", game_id: gameId })
-    });
-    const diagnostic = preflight.diagnostic || {};
-    const tokenCheck = diagnostic.token || {};
-    const streamCheck = diagnostic.streamAccess || {};
-    if (!diagnostic.configured || !tokenCheck.success || !streamCheck.success) {
-      const reasons = [
-        ...(tokenCheck.errors || []).map(item =>
-          "Token error " + (item.code ?? "") + ": " + (item.message || "verification failed")),
-        ...(streamCheck.errors || []).map(item =>
-          "Stream error " + (item.code ?? "") + ": " + (item.message || "access failed"))
-      ];
-      throw new Error(
-        "Cloudflare setup check failed before camera access. " +
-        (reasons.join("; ") || "Check the Stream Account ID and API Token.")
-      );
-    }
-
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error("This Telegram browser does not support camera access. Open the Admin Mini App in an updated Telegram app.");
     }
-    button.textContent = "Preparing camera...";
-    liveDrawMedia = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user" },
-      audio: true
-    });
-    document.getElementById("liveDrawPreview").srcObject = liveDrawMedia;
-
+    if (!window.LivekitClient?.Room) {
+      throw new Error("Live video library could not load. Check your internet connection and try again.");
+    }
     const started = await apiRequest("/api/admin/live-draw", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "start", game_id: gameId })
     });
     liveDrawSession = started.session;
-    liveDrawPeer = new RTCPeerConnection();
-    liveDrawMedia.getTracks().forEach(track => {
-      liveDrawPeer.addTransceiver(track, { direction: "sendonly" });
-    });
-    liveDrawWhipSessionUrl = await negotiateLiveDraw(liveDrawPeer, started.publish_url);
-    liveDrawSession.status = "live";
+    await connectLiveKitPublisher(started.server_url, started.participant_token);
     renderLiveDrawPanel(liveDrawSession);
     renderDrawState();
     startLiveDrawPolling();
-    showSuccess("Your live draw has started. When finished, press End Live Stream.");
+    showSuccess("Your live draw has started. Players can now watch. Press End Live Stream when finished.");
   } catch (error) {
-    if (liveDrawPeer) liveDrawPeer.close();
-    liveDrawPeer = null;
-    if (liveDrawMedia) liveDrawMedia.getTracks().forEach(track => track.stop());
+    if (liveDrawRoom) {
+      try { liveDrawRoom.disconnect(); } catch {}
+    }
+    liveDrawRoom = null;
     liveDrawMedia = null;
-    document.getElementById("liveDrawPreview").srcObject = null;
+    const preview = document.getElementById("liveDrawPreview");
+    preview.srcObject = null;
+    preview.hidden = true;
     if (liveDrawSession) {
       try {
         await apiRequest("/api/admin/live-draw", {
@@ -1648,9 +1552,8 @@ async function startLiveDraw() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "finish", game_id: gameId })
         });
-        liveDrawSession.status = "ending";
+        liveDrawSession.status = "ended_no_recording";
         renderLiveDrawPanel(liveDrawSession);
-        startLiveDrawPolling();
       } catch {
         liveDrawSession = null;
         renderLiveDrawPanel(null);
@@ -1669,27 +1572,31 @@ async function startLiveDraw() {
 async function finishLiveDraw() {
   const button = document.getElementById("finishLiveDrawButton");
   button.disabled = true;
-  button.textContent = "Saving recording...";
+  button.textContent = "Ending stream...";
   try {
-    if (liveDrawWhipSessionUrl) {
-      try { await fetch(liveDrawWhipSessionUrl, { method: "DELETE" }); } catch {}
+    if (liveDrawRoom) {
+      liveDrawRoom.localParticipant.getTrackPublications().forEach(publication => {
+        try { publication.track?.stop(); } catch {}
+      });
+      liveDrawRoom.disconnect();
     }
-    if (liveDrawPeer) liveDrawPeer.close();
-    liveDrawPeer = null;
-    if (liveDrawMedia) liveDrawMedia.getTracks().forEach(track => track.stop());
+    liveDrawRoom = null;
     liveDrawMedia = null;
-    document.getElementById("liveDrawPreview").srcObject = null;
-    await apiRequest("/api/admin/live-draw", {
+    const preview = document.getElementById("liveDrawPreview");
+    preview.srcObject = null;
+    preview.hidden = true;
+    const result = await apiRequest("/api/admin/live-draw", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "finish", game_id: gameId })
     });
-    liveDrawSession = { ...(liveDrawSession || {}), status: "ending" };
+    liveDrawSession = result.session;
     renderLiveDrawPanel(liveDrawSession);
-    startLiveDrawPolling();
-    showSuccess("The live stream has ended. The recording will appear here when processing is complete.");
+    if (liveDrawPollTimer) clearInterval(liveDrawPollTimer);
+    liveDrawPollTimer = null;
+    showSuccess("The live stream has ended. You can now confirm the winning numbers.");
   } catch (error) {
-    showError(error.message || "The stream ended, but the recording status could not be updated.");
+    showError(error.message || "The live stream could not be ended cleanly.");
   } finally {
     button.disabled = false;
     button.textContent = "End Live Stream";
@@ -1699,7 +1606,7 @@ async function finishLiveDraw() {
 function startLiveDrawPolling() {
   if (liveDrawPollTimer) clearInterval(liveDrawPollTimer);
   pollLiveDrawStatus();
-  liveDrawPollTimer = setInterval(pollLiveDrawStatus, 7000);
+  liveDrawPollTimer = setInterval(pollLiveDrawStatus, 10000);
 }
 
 async function pollLiveDrawStatus() {
@@ -1708,7 +1615,7 @@ async function pollLiveDrawStatus() {
     liveDrawSession = result.session;
     renderLiveDrawPanel(liveDrawSession);
     renderDrawState();
-    if (!liveDrawSession || ["recorded", "failed", "ended_no_recording"].includes(liveDrawSession.status)) {
+    if (!liveDrawSession || liveDrawSession.status === "ended_no_recording") {
       if (liveDrawPollTimer) clearInterval(liveDrawPollTimer);
       liveDrawPollTimer = null;
     }
@@ -1724,8 +1631,8 @@ async function confirmLiveDrawWinner() {
     showError("Enter a valid winning number.");
     return;
   }
-  if (!liveDrawSession || liveDrawSession.status !== "recorded") {
-    showError("Wait until the live recording has been saved before confirming the winner.");
+  if (!liveDrawSession || liveDrawSession.status !== "ended_no_recording") {
+    showError("End the live stream before confirming the winner.");
     return;
   }
   if (!window.confirm("Confirm number #" + number + " as the next official winner? The server will verify the number and save the result.")) return;
@@ -1761,7 +1668,7 @@ async function loadLiveDrawStatus() {
   if (liveDrawSession) {
     liveDrawPanelOpened = true;
     renderLiveDrawPanel(liveDrawSession);
-    if (["created", "live", "ending", "recording"].includes(liveDrawSession.status)) {
+    if (liveDrawSession.status === "live") {
       startLiveDrawPolling();
     }
   }

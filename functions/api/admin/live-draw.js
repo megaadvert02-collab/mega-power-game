@@ -209,7 +209,7 @@ export async function onRequestGet({ request, env }) {
     return json({ success: true, session: publicSession(await getSession(env, gameId)) });
   } catch (error) {
     const message = String(error.message || "Unable to load live draw.");
-    return json({ success: false, error: message.replace(/^(401|403):\\s*/, "") }, errorStatus(message));
+    return json({ success: false, error: message.replace(/^(401|403):\s*/, "") }, errorStatus(message));
   }
 }
 
@@ -234,18 +234,18 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (action === "finish") {
-      if (row.status === "ended") {
+      if (row.status === "ended_no_recording") {
         return json({ success: true, session: publicSession(row) });
       }
       const updated = await saveSession(env, gameId, {
-        status: "ended",
+        status: "ended_no_recording",
         ended_at: row.ended_at || new Date().toISOString()
       });
-      return json({ success: true, session: publicSession(updated?.[0] || { ...row, status: "ended" }) });
+      return json({ success: true, session: publicSession(updated?.[0] || { ...row, status: "ended_no_recording" }) });
     }
 
     if (action === "claim") {
-      if (row.status !== "ended") {
+      if (row.status !== "ended_no_recording") {
         return json({ success: false, error: "End the live stream before confirming winners." }, 400);
       }
       const winningNumber = Number(body?.winning_number);

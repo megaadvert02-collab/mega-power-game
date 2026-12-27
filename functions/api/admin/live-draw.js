@@ -100,10 +100,19 @@ async function diagnoseCloudflareStream(env) {
     Authorization: "Bearer " + apiToken,
     Accept: "application/json"
   };
+  // Account-owned tokens (cfat_) must use the account-scoped verification
+  // endpoint. The user-scoped endpoint only verifies user tokens (cfut_).
+  const isAccountToken = apiToken.startsWith("cfat_");
+  const tokenApiBase = isAccountToken
+    ? "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(accountId) + "/tokens"
+    : "https://api.cloudflare.com/client/v4/user/tokens";
 
   let tokenResult;
   try {
-    const response = await fetch("https://api.cloudflare.com/client/v4/user/tokens/verify", {
+    const verifyUrl = isAccountToken
+      ? tokenApiBase + "/verify"
+      : tokenApiBase + "/verify";
+    const response = await fetch(verifyUrl, {
       method: "GET",
       headers,
       cache: "no-store"
@@ -130,8 +139,7 @@ async function diagnoseCloudflareStream(env) {
   if (tokenResult?.success && tokenResult?.tokenId) {
     try {
       const response = await fetch(
-        "https://api.cloudflare.com/client/v4/user/tokens/" +
-          encodeURIComponent(tokenResult.tokenId),
+        tokenApiBase + "/" + encodeURIComponent(tokenResult.tokenId),
         { method: "GET", headers, cache: "no-store" }
       );
       const payload = await response.json();

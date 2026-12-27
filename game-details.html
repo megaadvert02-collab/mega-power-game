@@ -1554,8 +1554,8 @@ async function connectLiveKitPublisher(serverUrl, participantToken) {
       "Camera track: " + state +
       " · enabled: " + enabled +
       " · muted: " + muted +
-      "\\nVideo preview: " + dimensions +
-      "\\nLiveKit: " + (liveDrawRoom?.state || "connected") +
+      "\nVideo preview: " + dimensions +
+      "\nLiveKit: " + (liveDrawRoom?.state || "connected") +
       " · " + publicationState;
   };
   ["loadedmetadata", "playing", "resize", "stalled", "waiting"].forEach(eventName => {

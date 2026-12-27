@@ -1479,7 +1479,7 @@ function renderLiveDrawPanel(session) {
   const labels = {
     live: liveDrawRoom
       ? "LIVE — your camera is broadcasting to players."
-      : "A live session is active. Reconnect the camera from the device that started the stream.",
+      : "A live session is already active. End it before starting another broadcast.",
     ended_no_recording: "Live stream ended. You can now confirm the winning numbers.",
   };
   status.textContent = labels[session.status] || "Live draw status: " + session.status;

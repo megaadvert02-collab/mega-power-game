@@ -168,27 +168,35 @@ async function startLiveKitDraw(env, admin, game) {
   }
 
   const existingSession = await getSession(env, game.id);
-  if (existingSession) {
-    throw new Error("A live draw session already exists for this game. Use that saved session.");
+  if (existingSession && (existingSession.status === "live" || existingWinners?.length)) {
+    throw new Error("A live draw session already exists or winners have already been confirmed for this game.");
   }
 
   const roomName = "mega-power-live-draw-" + game.id;
   const identity = "admin-" + crypto.randomUUID();
   const token = await createLiveKitToken(env, roomName, identity, true);
   const serverUrl = String(env.LIVEKIT_URL).trim();
+  const startedAt = new Date().toISOString();
+  const sessionValues = {
+    admin_telegram_user_id: admin.telegramUserId,
+    stream_input_uid: roomName,
+    player_url: serverUrl,
+    status: "live",
+    started_at: startedAt,
+    ended_at: null,
+    recording_video_uid: null,
+    recorded_at: null
+  };
 
-  await supabaseRequest(env, "mega_power_live_draw_sessions", {
-    method: "POST",
-    headers: { Prefer: "return=representation" },
-    body: JSON.stringify({
-      game_id: game.id,
-      admin_telegram_user_id: admin.telegramUserId,
-      stream_input_uid: roomName,
-      player_url: serverUrl,
-      status: "live",
-      started_at: new Date().toISOString()
-    })
-  });
+  if (existingSession) {
+    await saveSession(env, game.id, sessionValues);
+  } else {
+    await supabaseRequest(env, "mega_power_live_draw_sessions", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ game_id: game.id, ...sessionValues })
+    });
+  }
 
   return {
     server_url: serverUrl,

@@ -1496,18 +1496,47 @@ async function connectLiveKitPublisher(serverUrl, participantToken) {
   if (!window.LivekitClient?.Room) {
     throw new Error("Live video library could not load. Check your internet connection and reopen the Admin Mini App.");
   }
-  liveDrawRoom = new LivekitClient.Room({ adaptiveStream: true, dynacast: true });
+
+  liveDrawRoom = new LivekitClient.Room({
+    adaptiveStream: true,
+    dynacast: true,
+    videoCaptureDefaults: {
+      resolution: LivekitClient.VideoPresets?.h720?.resolution
+    }
+  });
+
   await liveDrawRoom.connect(serverUrl, participantToken);
-  await liveDrawRoom.localParticipant.enableCameraAndMicrophone();
-  const cameraPublication = liveDrawRoom.localParticipant.getTrackPublication(
-    LivekitClient.Track.Source.Camera
-  );
-  if (cameraPublication?.track) {
-    const preview = document.getElementById("liveDrawPreview");
-    cameraPublication.track.attach(preview);
-    preview.hidden = false;
-    liveDrawMedia = { livekit: true };
+
+  // LiveKit JS v2 exposes camera and microphone controls separately.
+  const cameraPublication = await liveDrawRoom.localParticipant.setCameraEnabled(true);
+  await liveDrawRoom.localParticipant.setMicrophoneEnabled(true);
+
+  const publication = cameraPublication ||
+    liveDrawRoom.localParticipant.getTrackPublication(LivekitClient.Track.Source.Camera);
+  const cameraTrack = publication?.track;
+
+  if (!cameraTrack) {
+    throw new Error("LiveKit connected, but the camera did not publish a video track. Check camera permission and try again.");
   }
+
+  const preview = document.getElementById("liveDrawPreview");
+  preview.muted = true;
+  preview.autoplay = true;
+  preview.playsInline = true;
+  preview.hidden = false;
+  preview.style.display = "block";
+  preview.style.width = "100%";
+  preview.style.minHeight = "240px";
+  preview.style.objectFit = "cover";
+
+  cameraTrack.attach(preview);
+  try {
+    await preview.play();
+  } catch (error) {
+    console.warn("Local camera preview autoplay was blocked:", error);
+  }
+
+  liveDrawMedia = { livekit: true, cameraTrack };
 }
 
 async function startLiveDraw() {

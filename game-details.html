@@ -703,12 +703,25 @@ async function apiRequest(url, options = {}) {
   headers.set("Accept", "application/json");
   headers.set("X-Telegram-Init-Data", initData);
 
-  const response = await fetch(url, {
-    ...options,
-    credentials:"same-origin",
-    headers,
-    cache:"no-store"
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 20000);
+  let response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      credentials:"same-origin",
+      headers,
+      cache:"no-store",
+      signal: controller.signal
+    });
+  } catch (fetchError) {
+    if (fetchError.name === "AbortError") {
+      throw new Error("The server took too long to respond. Check your connection and tap Back, then reopen this game.");
+    }
+    throw fetchError;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   let data;
 
@@ -1835,10 +1848,19 @@ async function initialize() {
   try {
     await ensureAdminLogin();
     await refreshGame();
-    await loadLiveDrawStatus();
 
+    // Show the game as soon as its core data is ready. Live-draw status is
+    // secondary and must never keep the entire game page stuck on loading.
     document.getElementById("loading").hidden = true;
     document.getElementById("content").hidden = false;
+
+    try {
+      await loadLiveDrawStatus();
+    } catch (liveDrawError) {
+      console.warn("Live-draw status could not be loaded:", liveDrawError);
+      showError("Game loaded, but live-draw status could not be checked: " +
+        (liveDrawError.message || "Please refresh to try again."));
+    }
 
   } catch (error) {
     document.getElementById("loading").hidden = true;

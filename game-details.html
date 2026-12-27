@@ -1494,31 +1494,12 @@ function renderLiveDrawPanel(session) {
   document.getElementById("confirmLiveWinnerButton").textContent = "Confirm Winner " + nextPlace;
 }
 
-async function connectLiveKitPublisher(serverUrl, participantToken) {
+async function connectLiveKitPublisher(serverUrl, participantToken, cameraTrack) {
   if (!window.LivekitClient?.Room) {
     throw new Error("Live video library could not load. Check your internet connection and reopen the Admin Mini App.");
   }
-
-  liveDrawRoom = new LivekitClient.Room({
-    adaptiveStream: true,
-    dynacast: true,
-    videoCaptureDefaults: {
-      resolution: LivekitClient.VideoPresets?.h720?.resolution
-    }
-  });
-
-  await liveDrawRoom.connect(serverUrl, participantToken);
-
-  // LiveKit JS v2 exposes camera and microphone controls separately.
-  const cameraPublication = await liveDrawRoom.localParticipant.setCameraEnabled(true);
-  await liveDrawRoom.localParticipant.setMicrophoneEnabled(true);
-
-  const publication = cameraPublication ||
-    liveDrawRoom.localParticipant.getTrackPublication(LivekitClient.Track.Source.Camera);
-  const cameraTrack = publication?.track;
-
-  if (!cameraTrack) {
-    throw new Error("LiveKit connected, but the camera did not publish a video track. Check camera permission and try again.");
+  if (!cameraTrack || cameraTrack.mediaStreamTrack?.readyState !== "live") {
+    throw new Error("The phone camera stopped before the live room connected. Reopen the Admin Mini App and allow camera access.");
   }
 
   const preview = document.getElementById("liveDrawPreview");
@@ -1530,7 +1511,6 @@ async function connectLiveKitPublisher(serverUrl, participantToken) {
   preview.style.width = "100%";
   preview.style.minHeight = "240px";
   preview.style.objectFit = "cover";
-
   cameraTrack.attach(preview);
   try {
     await preview.play();
@@ -1538,7 +1518,26 @@ async function connectLiveKitPublisher(serverUrl, participantToken) {
     console.warn("Local camera preview autoplay was blocked:", error);
   }
 
+  liveDrawRoom = new LivekitClient.Room({
+    adaptiveStream: true,
+    dynacast: true
+  });
+  await liveDrawRoom.connect(serverUrl, participantToken);
+
+  // Publish the already-open camera track instead of asking the WebView
+  // to acquire a second camera track after the room connects.
+  const publication = await liveDrawRoom.localParticipant.publishTrack(cameraTrack, {
+    source: LivekitClient.Track.Source.Camera
+  });
   liveDrawMedia = { livekit: true, cameraTrack };
+
+  // Microphone is optional: a microphone permission failure must not stop video.
+  try {
+    await liveDrawRoom.localParticipant.setMicrophoneEnabled(true);
+  } catch (error) {
+    console.warn("Live draw microphone is unavailable; video will continue:", error);
+  }
+
   const mediaTrack = cameraTrack.mediaStreamTrack;
   const diagnostics = document.getElementById("liveDrawDiagnostics");
   const updateDiagnostics = () => {
@@ -1576,21 +1575,35 @@ async function startLiveDraw() {
   renderLiveDrawPanel(null);
   const button = document.getElementById("manualLiveDrawButton");
   button.disabled = true;
-  button.textContent = "Preparing camera...";
+  button.textContent = "Opening camera...";
+  let cameraTrack = null;
   try {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error("This Telegram browser does not support camera access. Open the Admin Mini App in an updated Telegram app.");
+    if (!navigator.mediaDevices?.getUserMedia || !window.LivekitClient?.createLocalVideoTrack) {
+      throw new Error("This Telegram browser cannot open the camera. Update Telegram and allow Camera permission for the app.");
     }
     if (!window.LivekitClient?.Room) {
       throw new Error("Live video library could not load. Check your internet connection and try again.");
     }
+
+    // Acquire and validate the camera before creating a server-side live session.
+    // This exposes Android/Telegram camera permission errors before the draw starts.
+    cameraTrack = await LivekitClient.createLocalVideoTrack({
+      facingMode: "user",
+      resolution: LivekitClient.VideoPresets?.h720?.resolution
+    });
+    if (cameraTrack.mediaStreamTrack?.readyState !== "live" ||
+        cameraTrack.mediaStreamTrack?.enabled !== true) {
+      throw new Error("The phone camera did not remain active. Check Android camera permission and close other apps using the camera.");
+    }
+
+    button.textContent = "Connecting live video...";
     const started = await apiRequest("/api/admin/live-draw", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "start", game_id: gameId })
     });
     liveDrawSession = started.session;
-    await connectLiveKitPublisher(started.server_url, started.participant_token);
+    await connectLiveKitPublisher(started.server_url, started.participant_token, cameraTrack);
     renderLiveDrawPanel(liveDrawSession);
     renderDrawState();
     startLiveDrawPolling();
@@ -1598,6 +1611,9 @@ async function startLiveDraw() {
   } catch (error) {
     if (liveDrawRoom) {
       try { liveDrawRoom.disconnect(); } catch {}
+    }
+    if (cameraTrack) {
+      try { cameraTrack.stop(); } catch {}
     }
     liveDrawRoom = null;
     liveDrawMedia = null;

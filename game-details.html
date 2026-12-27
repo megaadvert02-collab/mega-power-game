@@ -1303,7 +1303,7 @@ function renderDrawState() {
   manual.disabled = !canDraw || (winnersCount > 0 && mode !== "manual");
   manualLive.disabled = !canDraw ||
     (winnersCount > 0 && mode !== "manual_live") ||
-    Boolean(liveDrawSession);
+    liveDrawSession?.status === "live";
   if (complete || allDrawn) {
     auto.disabled = true;
     manual.disabled = true;
@@ -1569,7 +1569,7 @@ async function connectLiveKitPublisher(serverUrl, participantToken, cameraTrack)
 }
 
 async function startLiveDraw() {
-  if (liveDrawSession || drawBusy) return;
+  if (liveDrawSession?.status === "live" || drawBusy) return;
   clearMessage();
   liveDrawPanelOpened = true;
   renderLiveDrawPanel(null);

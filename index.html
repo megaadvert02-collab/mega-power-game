@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MEGA POWER — Number Game</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
 <style>
 :root{--bg:#0b1220;--panel:#121d30;--muted:#91a2bb;--text:#f4f7fb;--green:#19a66a;--yellow:#e5ad32;--blue:#3979dc;--line:#263650}
 *{box-sizing:border-box}
@@ -150,6 +151,12 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
   <p class="notice" id="notice">Loading game and wallet...</p>
 </aside>
 </div>
+<section class="panel" id="liveBroadcastPanel" hidden style="margin-top:18px">
+  <h2>MEGA POWER Live Draw</h2>
+  <p class="hint" id="liveBroadcastStatus">Connecting to the administrator's live stream...</p>
+  <video id="liveViewerVideo" autoplay playsinline controls style="width:100%;max-height:65vh;background:#050a12;border-radius:12px" hidden></video>
+  <div id="liveViewerAudio"></div>
+</section>
 <footer>MEGA POWER · Built for a simple, clear game experience</footer>
 </div>
 
@@ -696,6 +703,88 @@ continueButton.addEventListener("click", async () => {
   }
 });
 
+// MEGA_POWER: Join the active LiveKit broadcast as a receive-only player.
+let liveViewerRoom = null;
+let liveViewerPollTimer = null;
+let liveViewerJoining = false;
+
+async function checkLiveBroadcast() {
+  if (!gameId || liveViewerRoom || liveViewerJoining || !window.LivekitClient?.Room) return;
+  liveViewerJoining = true;
+  try {
+    const identity = "viewer-" + crypto.randomUUID();
+    const response = await fetch("/api/live-draw-token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ game_id: gameId, identity }),
+      cache: "no-store"
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) {
+      if (response.status !== 404) {
+        document.getElementById("liveBroadcastStatus").textContent =
+          result.error || "Live video is temporarily unavailable.";
+      }
+      return;
+    }
+
+    const room = new LivekitClient.Room({ adaptiveStream: true, dynacast: true });
+    liveViewerRoom = room;
+    const panel = document.getElementById("liveBroadcastPanel");
+    const status = document.getElementById("liveBroadcastStatus");
+    const video = document.getElementById("liveViewerVideo");
+    const audioHost = document.getElementById("liveViewerAudio");
+    panel.hidden = false;
+    status.textContent = "Joining the live draw...";
+    room.on(LivekitClient.RoomEvent.TrackSubscribed, (track) => {
+      if (track.kind === LivekitClient.Track.Kind.Video) {
+        track.attach(video);
+        video.hidden = false;
+        status.textContent = "LIVE — watching the administrator's draw.";
+      } else if (track.kind === LivekitClient.Track.Kind.Audio) {
+        const audioElement = track.attach();
+        audioElement.autoplay = true;
+        audioHost.appendChild(audioElement);
+      }
+    });
+    room.on(LivekitClient.RoomEvent.TrackUnsubscribed, track => {
+      track.detach();
+    });
+    room.on(LivekitClient.RoomEvent.Disconnected, () => {
+      try { room.removeAllListeners(); } catch {}
+      if (liveViewerRoom === room) liveViewerRoom = null;
+      video.srcObject = null;
+      video.hidden = true;
+      audioHost.replaceChildren();
+      status.textContent = "The live stream has ended. This page will check again.";
+      if (liveViewerPollTimer) clearInterval(liveViewerPollTimer);
+      liveViewerPollTimer = setInterval(checkLiveBroadcast, 8000);
+    });
+    await room.connect(result.server_url, result.participant_token);
+    status.textContent = "Connected. Waiting for the administrator's camera...";
+  } catch (error) {
+    if (liveViewerRoom) {
+      try { liveViewerRoom.disconnect(); } catch {}
+      liveViewerRoom = null;
+    }
+    document.getElementById("liveBroadcastStatus").textContent =
+      "Unable to join the live stream. Retrying shortly.";
+  } finally {
+    liveViewerJoining = false;
+  }
+}
+
+function startLiveBroadcastChecks() {
+  if (!window.LivekitClient?.Room) {
+    document.getElementById("liveBroadcastStatus").textContent =
+      "Live video is unavailable because the video player library did not load.";
+    return;
+  }
+  checkLiveBroadcast();
+  if (liveViewerPollTimer) clearInterval(liveViewerPollTimer);
+  liveViewerPollTimer = setInterval(checkLiveBroadcast, 8000);
+}
+
 // MEGA_POWER: Start customer game loading.
 if (!gameId) {
   notice.textContent = "Invalid game link. Please open the Telegram customer link shared by your game administrator.";
@@ -704,6 +793,7 @@ if (!gameId) {
   loadNumbers();
   loadWallet();
   loadPlayerProfile();
+  startLiveBroadcastChecks();
 }
 </script>
 </body>

@@ -1553,10 +1553,10 @@ async function connectLiveKitPublisher(serverUrl, participantToken, cameraTrack)
     console.warn("Live draw microphone is unavailable; video will continue:", error);
   }
 
-  const mediaTrack = cameraTrack.mediaStreamTrack;
   const diagnostics = document.getElementById("liveDrawDiagnostics");
   const updateDiagnostics = () => {
     const video = document.getElementById("liveDrawPreview");
+    const mediaTrack = liveDrawMedia?.cameraTrack?.mediaStreamTrack || cameraTrack.mediaStreamTrack;
     const state = mediaTrack?.readyState || "unavailable";
     const muted = mediaTrack ? String(mediaTrack.muted) : "unknown";
     const enabled = mediaTrack ? String(mediaTrack.enabled) : "unknown";
@@ -1575,9 +1575,10 @@ async function connectLiveKitPublisher(serverUrl, participantToken, cameraTrack)
   ["loadedmetadata", "playing", "resize", "stalled", "waiting"].forEach(eventName => {
     preview.addEventListener(eventName, updateDiagnostics);
   });
-  mediaTrack?.addEventListener("mute", updateDiagnostics);
-  mediaTrack?.addEventListener("unmute", updateDiagnostics);
-  mediaTrack?.addEventListener("ended", updateDiagnostics);
+  const initialMediaTrack = cameraTrack.mediaStreamTrack;
+  initialMediaTrack?.addEventListener("mute", updateDiagnostics);
+  initialMediaTrack?.addEventListener("unmute", updateDiagnostics);
+  initialMediaTrack?.addEventListener("ended", updateDiagnostics);
   updateDiagnostics();
   if (liveDrawDiagnosticsTimer) clearInterval(liveDrawDiagnosticsTimer);
   liveDrawDiagnosticsTimer = setInterval(updateDiagnostics, 1500);
@@ -1681,57 +1682,129 @@ async function startLiveDraw() {
 
 async function flipLiveCamera() {
   if (!liveDrawRoom || !liveDrawMedia?.cameraTrack || liveDrawCameraSwitchBusy) return;
+
   liveDrawCameraSwitchBusy = true;
   const button = document.getElementById("flipLiveCameraButton");
+  const preview = document.getElementById("liveDrawPreview");
+  const diagnostics = document.getElementById("liveDrawDiagnostics");
+  const previousFacingMode = liveDrawFacingMode;
+  const nextFacingMode = previousFacingMode === "user" ? "environment" : "user";
+  const oldStream = liveDrawCameraStream;
+  const oldNativeTrack = oldStream?.getVideoTracks?.()[0] || null;
+  let nextStream = null;
+  let switched = false;
+
   button.disabled = true;
   button.textContent = "Switching...";
-  let nextStream = null;
+  diagnostics.textContent = "Releasing current camera before opening the other camera...";
+
+  // Android WebViews often cannot open the second camera while the first
+  // MediaStreamTrack is active. Release it first, then acquire the new camera.
   try {
-    const nextFacingMode = liveDrawFacingMode === "user" ? "environment" : "user";
-    nextStream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: {
-        facingMode: { exact: nextFacingMode },
+    if (oldNativeTrack && oldNativeTrack.readyState === "live") {
+      oldNativeTrack.stop();
+    }
+    if (oldStream) {
+      oldStream.getAudioTracks().forEach(track => {
+        try { track.stop(); } catch {}
+      });
+    }
+
+    preview.pause();
+    preview.srcObject = null;
+
+    const openCamera = async facingMode => {
+      const baseVideo = {
         width: { ideal: 1280 },
         height: { ideal: 720 },
         frameRate: { ideal: 24, max: 30 }
+      };
+      try {
+        return await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { ...baseVideo, facingMode: { exact: facingMode } }
+        });
+      } catch (exactError) {
+        // Some Android camera providers reject exact facingMode even when
+        // that camera is available. Retry with an ideal facingMode request.
+        return await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { ...baseVideo, facingMode: { ideal: facingMode } }
+        });
       }
-    });
+    };
+
+    nextStream = await openCamera(nextFacingMode);
     const nextTrack = nextStream.getVideoTracks()[0];
     if (!nextTrack || nextTrack.readyState !== "live" || !nextTrack.enabled) {
-      throw new Error("The other camera could not be started.");
+      throw new Error("The other camera did not start. Try switching again.");
     }
 
-    const oldStream = liveDrawCameraStream;
     await liveDrawMedia.cameraTrack.replaceTrack(nextTrack);
     liveDrawCameraStream = nextStream;
     liveDrawFacingMode = nextFacingMode;
+    switched = true;
 
-    const preview = document.getElementById("liveDrawPreview");
     liveDrawMedia.cameraTrack.attach(preview);
+    preview.hidden = false;
     await preview.play().catch(() => {});
-    oldStream?.getTracks().forEach(track => {
-      try { track.stop(); } catch {}
-    });
 
-    const diagnostics = document.getElementById("liveDrawDiagnostics");
-    diagnostics.textContent = "Camera switched to " +
+    diagnostics.textContent =
+      "Camera switched to " +
       (liveDrawFacingMode === "user" ? "front camera" : "rear camera") +
-      ". Video remains connected to the live draw.";
-    button.textContent = liveDrawFacingMode === "user" ? "Switch to Rear Camera" : "Switch to Front Camera";
+      ". Live video is still connected.";
+    button.textContent =
+      liveDrawFacingMode === "user" ? "Switch to Rear Camera" : "Switch to Front Camera";
   } catch (error) {
-    if (nextStream) nextStream.getTracks().forEach(track => {
-      try { track.stop(); } catch {}
-    });
-    showError(error.message || "Could not switch cameras. The current camera is still active.");
+    if (nextStream) {
+      nextStream.getTracks().forEach(track => {
+        try { track.stop(); } catch {}
+      });
+    }
+
+    // Best-effort recovery: reopen the camera that was active before the
+    // switch, because its original MediaStreamTrack has already been stopped.
+    try {
+      const recoveryStream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: { ideal: previousFacingMode },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          frameRate: { ideal: 24, max: 30 }
+        }
+      });
+      const recoveryTrack = recoveryStream.getVideoTracks()[0];
+      if (!recoveryTrack || recoveryTrack.readyState !== "live") {
+        throw new Error("Previous camera did not restart.");
+      }
+      await liveDrawMedia.cameraTrack.replaceTrack(recoveryTrack);
+      liveDrawCameraStream = recoveryStream;
+      liveDrawFacingMode = previousFacingMode;
+      liveDrawMedia.cameraTrack.attach(preview);
+      preview.hidden = false;
+      await preview.play().catch(() => {});
+      diagnostics.textContent =
+        "Could not switch cameras. The previous camera has been restarted.";
+    } catch (recoveryError) {
+      liveDrawCameraStream = null;
+      diagnostics.textContent =
+        "Camera switch failed and the previous camera could not restart. End the live stream and start it again.";
+    }
+
+    showError(error.message || "Could not switch cameras.");
     button.textContent = "Switch Camera";
   } finally {
+    if (switched && oldStream) {
+      oldStream.getTracks().forEach(track => {
+        try { track.stop(); } catch {}
+      });
+    }
     liveDrawCameraSwitchBusy = false;
     button.disabled = false;
     renderLiveDrawPanel(liveDrawSession);
   }
 }
-
 async function finishLiveDraw() {
   const button = document.getElementById("finishLiveDrawButton");
   button.disabled = true;

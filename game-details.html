@@ -447,8 +447,7 @@ th { color:var(--muted); font-weight:normal; }
     <div class="form-actions">
       <button type="button" class="success-button" id="sendPlayerMessageButton" onclick="submitPlayerMessage()">Send via MEGA POWER Bot</button>
       <button type="button" class="secondary" onclick="closePlayerContact()">Close</button>
-    </div>
-    <div class="help">The message is delivered privately by the MEGA POWER bot. The player must have started the bot at least once. No phone number or username is needed.</div>
+    </div>    <div class="help">The message is delivered privately by the MEGA POWER bot. The player must have started the bot at least once. No phone number or username is needed.</div>
   </section>
 
   <section class="panel">
@@ -635,6 +634,7 @@ let drawBusy = false;
 let liveDrawSession = null;
 let liveDrawRoom = null;
 let liveDrawMedia = null;
+let liveDrawCameraStream = null;
 let liveDrawPollTimer = null;
 let liveDrawPanelOpened = false;
 let liveDrawDiagnosticsTimer = null;
@@ -897,8 +897,7 @@ async function submitPlayerMessage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         game_id: gameId,
-        player_telegram_user_id: contactPlayerTelegramId,
-        number: contactPlayerNumber,
+        player_telegram_user_id: contactPlayerTelegramId,        number: contactPlayerNumber,
         message
       })
     });
@@ -1347,8 +1346,7 @@ function eligibleDrawNumbers() {
 function showDrawNumber(number, label, sub) {
   document.getElementById("drawNumberDisplay").textContent = number;
   document.getElementById("drawDisplayLabel").textContent = label;
-  document.getElementById("drawDisplaySub").textContent = sub || "";
-}
+  document.getElementById("drawDisplaySub").textContent = sub || "";}
 
 async function revealWinnerSequence(winners, startIndex = 0) {
   for (let i = startIndex; i < winners.length; i++) {
@@ -1578,23 +1576,30 @@ async function startLiveDraw() {
   button.textContent = "Opening camera...";
   let cameraTrack = null;
   try {
-    if (!navigator.mediaDevices?.getUserMedia || !window.LivekitClient?.createLocalVideoTrack) {
-      throw new Error("This Telegram browser cannot open the camera. Update Telegram and allow Camera permission for the app.");
+    if (!navigator.mediaDevices?.getUserMedia || !window.LivekitClient?.LocalVideoTrack) {
+      throw new Error("This browser cannot open the phone camera. Allow Camera permission for MEGA POWER and try again.");
     }
     if (!window.LivekitClient?.Room) {
       throw new Error("Live video library could not load. Check your internet connection and try again.");
     }
 
-    // Acquire and validate the camera before creating a server-side live session.
-    // This exposes Android/Telegram camera permission errors before the draw starts.
-    cameraTrack = await LivekitClient.createLocalVideoTrack({
-      facingMode: "user",
-      resolution: LivekitClient.VideoPresets?.h720?.resolution
+    // MEGA POWER Manual 2 alternate capture: acquire the native browser camera
+    // directly, then hand that exact MediaStreamTrack to LiveKit for transport.
+    // This bypasses LiveKit's camera-acquisition helper, which was ending the track.
+    liveDrawCameraStream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: { ideal: "user" },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+        frameRate: { ideal: 24, max: 30 }
+      }
     });
-    if (cameraTrack.mediaStreamTrack?.readyState !== "live" ||
-        cameraTrack.mediaStreamTrack?.enabled !== true) {
-      throw new Error("The phone camera did not remain active. Check Android camera permission and close other apps using the camera.");
+    const nativeVideoTrack = liveDrawCameraStream.getVideoTracks()[0];
+    if (!nativeVideoTrack || nativeVideoTrack.readyState !== "live" || !nativeVideoTrack.enabled) {
+      throw new Error("The phone camera did not stay active. Check Camera permission and close other apps using the camera.");
     }
+    cameraTrack = new LivekitClient.LocalVideoTrack(nativeVideoTrack);
 
     button.textContent = "Connecting live video...";
     const started = await apiRequest("/api/admin/live-draw", {
@@ -1615,8 +1620,20 @@ async function startLiveDraw() {
     if (cameraTrack) {
       try { cameraTrack.stop(); } catch {}
     }
+    if (liveDrawCameraStream) {
+      liveDrawCameraStream.getTracks().forEach(track => {
+        try { track.stop(); } catch {}
+      });
+      liveDrawCameraStream = null;
+    }
     liveDrawRoom = null;
     liveDrawMedia = null;
+    if (liveDrawCameraStream) {
+      liveDrawCameraStream.getTracks().forEach(track => {
+        try { track.stop(); } catch {}
+      });
+      liveDrawCameraStream = null;
+    }
     const preview = document.getElementById("liveDrawPreview");
     preview.srcObject = null;
     preview.hidden = true;

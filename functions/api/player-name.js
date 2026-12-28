@@ -30,7 +30,6 @@ export async function onRequestGet({ request, env }) {
     }
 
     const user = await verifyMegaPowerTelegramUser(initData, env);
-    const user = await verifyMegaPowerTelegramUser(initData, env);
     const headers = {
       apikey: env.SUPABASE_SERVICE_ROLE_KEY,
       Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY
@@ -217,8 +216,7 @@ export async function onRequestPost({ request, env }) {
       success: true,
       message: "Your player name has been saved.",
       displayName: playerName,
-      phoneNumber: normalizedPhone,
-      participant_id: result[0].id
+      phoneNumber: normalizedPhone
     });
 
   } catch (error) {

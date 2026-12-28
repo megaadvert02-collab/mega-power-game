@@ -47,6 +47,13 @@ export async function onRequestPost({ request, env }) {
       }, 400);
     }
 
+    if (String(targetTelegramUserId) === String(admin.telegramUserId)) {
+      return jsonResponse({
+        success: false,
+        error: "The Super Admin does not have an admin wallet to fund."
+      }, 403);
+    }
+
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000 ||
         Math.round(amount * 100) !== amount * 100) {
       return jsonResponse({

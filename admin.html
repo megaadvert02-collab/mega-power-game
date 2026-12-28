@@ -1349,66 +1349,6 @@ document.getElementById("paymentAccountForm").addEventListener(
   }
 );
 
-function editPaymentAccount(account) {
-  document.getElementById("paymentAccountId").value = account.id;
-  document.getElementById("paymentMethod").value = account.payment_method;
-  document.getElementById("accountHolderName").value = account.account_holder_name;
-  document.getElementById("accountIdentifier").value = account.account_identifier;
-  document.getElementById("accountLabel").value = account.account_label || "";
-
-  document.getElementById("savePaymentAccountBtn").textContent =
-    "Update Receiving Account";
-
-  document.getElementById("cancelPaymentAccountEditBtn")
-    .classList.remove("hidden");
-
-  document.getElementById("paymentAccountsCard").scrollIntoView({
-    behavior: "smooth",
-    block: "start"
-  });
-}
-
-function cancelPaymentAccountEdit() {
-  document.getElementById("paymentAccountForm").reset();
-  document.getElementById("paymentAccountId").value = "";
-
-  document.getElementById("savePaymentAccountBtn").textContent =
-    "Save Receiving Account";
-
-  document.getElementById("cancelPaymentAccountEditBtn")
-    .classList.add("hidden");
-}
-
-async function togglePaymentAccount(account) {
-  const nextStatus = !account.is_active;
-
-  const confirmed = confirm(
-    `Are you sure you want to ${nextStatus ? "activate" : "deactivate"} this ${account.payment_method} account?`
-  );
-
-  if (!confirmed) return;
-
-  try {
-    const result = await api("/api/admin/payment-accounts", {
-      method: "POST",
-      body: JSON.stringify({
-        action: "toggle",
-        account_id: account.id,
-        is_active: nextStatus
-      })
-    });
-
-    showMessage(
-      result.message ||
-      `Receiving account ${nextStatus ? "activated" : "deactivated"}.`
-    );
-
-    await loadPaymentAccounts();
-  } catch (error) {
-    showMessage(error.message, true);
-  }
-}
-
 // -----------------------------------------------------
 // ADMINISTRATOR MANAGEMENT
 // -----------------------------------------------------

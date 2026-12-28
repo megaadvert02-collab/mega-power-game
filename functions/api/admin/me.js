@@ -97,6 +97,7 @@ export async function onRequestGet({ request, env }) {
           telegram_user_id: admin.telegramUserId,
           first_name: admin.telegramUser?.first_name || "",
           display_name: displayName,
+          has_custom_display_name: savedProfiles.length > 0,
           username: admin.telegramUser?.username || null,
           is_platform_owner: admin.isPlatformOwner,
           roles,

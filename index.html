@@ -579,6 +579,32 @@ function renderPublicWinnerAnnouncement(winners) {
   });
 }
 
+let publicWinnerPollTimer = null;
+let publicWinnerPollBusy = false;
+
+// Keep the public winner board synchronized with the Admin draw results.
+function startPublicWinnerPolling() {
+  if (!gameId || publicWinnerPollTimer) return;
+  publicWinnerPollTimer = setInterval(async () => {
+    if (publicWinnerPollBusy || document.visibilityState === "hidden") return;
+    publicWinnerPollBusy = true;
+    try {
+      const response = await fetch(
+        "/api/numbers?game_id=" + encodeURIComponent(gameId),
+        { method: "GET", cache: "no-store" }
+      );
+      const result = await response.json();
+      if (response.ok && result.success) {
+        renderPublicWinnerAnnouncement(result.winners || []);
+      }
+    } catch (_) {
+      // Keep the last confirmed public results visible if a refresh temporarily fails.
+    } finally {
+      publicWinnerPollBusy = false;
+    }
+  }, 4000);
+}
+
 async function loadNumbers() {
   if (!gameId) {
     notice.textContent = "This game link is missing a valid game ID. Please use the Telegram customer link shared by your game administrator.";
@@ -1318,6 +1344,7 @@ if (!gameId) {
   walletBalance.textContent = "Unavailable";
 } else {
   loadNumbers();
+  startPublicWinnerPolling();
   loadWallet();
   loadExchangeRate();
   loadPlayerProfile();

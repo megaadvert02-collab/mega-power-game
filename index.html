@@ -53,6 +53,15 @@ button.primary{width:100%;background:#21b779;color:#062417;border:0;border-radiu
 button.primary:disabled{opacity:.45;cursor:not-allowed}
 .notice{font-size:11px;line-height:1.5;color:#8294ad;margin-top:13px;overflow-wrap:anywhere}
 .wallet-box,.name-box,.deposit-box{background:#0c1728;border:1px solid #293b55;border-radius:14px;padding:15px;margin:0 0 20px}
+.currency-toggle{display:flex;align-items:center;gap:6px;margin-top:9px}
+.currency-toggle button{flex:1;background:#101e32;border:1px solid #39516e;color:#b8c6d8;border-radius:8px;padding:8px;font-weight:700;cursor:pointer}
+.currency-toggle button.active{background:#1b7658;border-color:#35c98d;color:#fff}
+.exchange-note{font-size:10px;color:#8294ad;line-height:1.4;margin-top:8px}
+.prize-plan{margin:0 0 18px}
+.prize-plan-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px;margin-top:12px}
+.prize-plan-item{background:#0c1728;border:1px solid #315943;border-radius:12px;padding:12px}
+.prize-plan-place{font-size:11px;color:#70e1ad;text-transform:uppercase;font-weight:800}
+.prize-plan-amount{font-size:19px;font-weight:900;margin-top:5px}
 .wallet-label{font-size:12px;color:#91a2bb}
 .wallet-value{font-size:25px;font-weight:800;color:#55dca7;margin-top:6px}
 .refresh-wallet{background:transparent;border:1px solid #39516e;color:#b8c6d8;border-radius:8px;padding:7px 10px;margin-top:10px;cursor:pointer;font-size:12px}
@@ -103,6 +112,13 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
   </div>
 </section>
 
+<section class="panel prize-plan" id="prizePlan" hidden>
+  <div class="eyebrow">PRIZE BREAKDOWN</div>
+  <h2 style="margin:8px 0 4px">Game prizes</h2>
+  <p class="hint" style="margin-bottom:0">See the prizes for each winning place.</p>
+  <div class="prize-plan-list" id="prizePlanList"></div>
+</section>
+
 <section class="panel winner-announcement" id="winnerAnnouncement" hidden aria-live="polite">
   <div class="eyebrow">Official game results</div>
   <h2 style="margin:8px 0 4px">MEGA POWER Winners</h2>
@@ -130,6 +146,11 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
   <div class="wallet-box">
     <div class="wallet-label">AVAILABLE WALLET BALANCE</div>
     <div class="wallet-value" id="walletBalance">Loading...</div>
+    <div class="currency-toggle" role="group" aria-label="Display currency">
+      <button type="button" id="currencyETB" class="active" aria-pressed="true">ETB · Birr</button>
+      <button type="button" id="currencyUSD" aria-pressed="false">USD · Dollar</button>
+    </div>
+    <div class="exchange-note" id="exchangeRateNote">USD conversion uses the latest NBE indicative reference rate.</div>
     <button class="refresh-wallet" id="refreshWallet" type="button">Refresh balance</button>
   </div>
 
@@ -214,6 +235,11 @@ let price = 0;
 let capacity = 0;
 let groupSize = 10;
 let paymentAccounts = [];
+let winnerPrizes = [];
+let walletBalanceEtb = null;
+let exchangeRateEtbPerUsd = null;
+let exchangeRateDate = null;
+let displayCurrency = localStorage.getItem("mega_power_customer_currency") === "USD" ? "USD" : "ETB";
 
 const groups = document.getElementById("groups");
 const continueButton = document.getElementById("continue");
@@ -235,7 +261,80 @@ function initData() {
 }
 
 function money(value) {
-  return Number(value).toLocaleString() + " ETB";
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return "—";
+  if (displayCurrency === "USD" && exchangeRateEtbPerUsd) {
+    return "$" + (amount / exchangeRateEtbPerUsd).toLocaleString(undefined, {
+      minimumFractionDigits: 2, maximumFractionDigits: 2
+    });
+  }
+  return amount.toLocaleString() + " ETB";
+}
+
+function refreshCurrencyDisplay() {
+  document.getElementById("currencyETB").classList.toggle("active", displayCurrency === "ETB");
+  document.getElementById("currencyUSD").classList.toggle("active", displayCurrency === "USD");
+  document.getElementById("currencyETB").setAttribute("aria-pressed", String(displayCurrency === "ETB"));
+  document.getElementById("currencyUSD").setAttribute("aria-pressed", String(displayCurrency === "USD"));
+  if (walletBalanceEtb !== null) walletBalance.textContent = money(walletBalanceEtb);
+  if (game) {
+    document.getElementById("statPrice").textContent = money(price);
+    document.getElementById("unitPrice").textContent = money(price);
+  }
+  update();
+  renderPrizePlan();
+  if (document.getElementById("winnerAnnouncement").hidden === false) {
+    renderPublicWinnerAnnouncement(window.megaPowerPublicWinners || []);
+  }
+  const note = document.getElementById("exchangeRateNote");
+  if (displayCurrency === "USD") {
+    note.textContent = exchangeRateEtbPerUsd
+      ? "1 USD = " + exchangeRateEtbPerUsd.toFixed(4) + " ETB · NBE reference rate · " + exchangeRateDate
+      : "Loading the latest NBE USD/ETB reference rate...";
+  } else {
+    note.textContent = "Wallet and payments are held in ETB. Currency selection changes display only.";
+  }
+}
+
+async function loadExchangeRate() {
+  try {
+    const response = await fetch("/api/exchange-rate", { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok || !result.success || !(Number(result.etb_per_usd) > 0)) {
+      throw new Error(result.error || "Exchange rate unavailable.");
+    }
+    exchangeRateEtbPerUsd = Number(result.etb_per_usd);
+    exchangeRateDate = result.rate_date || "";
+    refreshCurrencyDisplay();
+  } catch (error) {
+    document.getElementById("exchangeRateNote").textContent =
+      "USD conversion is temporarily unavailable. Switch to ETB to see exact wallet amounts.";
+  }
+}
+
+function renderPrizePlan() {
+  const panel = document.getElementById("prizePlan");
+  const list = document.getElementById("prizePlanList");
+  list.replaceChildren();
+  if (!Array.isArray(winnerPrizes) || winnerPrizes.length === 0) {
+    panel.hidden = true;
+    return;
+  }
+  panel.hidden = false;
+  winnerPrizes.forEach(item => {
+    const card = document.createElement("div");
+    card.className = "prize-plan-item";
+    const place = document.createElement("div");
+    place.className = "prize-plan-place";
+    place.textContent = Number(item.place) === 1 ? "1st Prize" :
+      Number(item.place) === 2 ? "2nd Prize" :
+      Number(item.place) === 3 ? "3rd Prize" : "Prize " + item.place;
+    const amount = document.createElement("div");
+    amount.className = "prize-plan-amount";
+    amount.textContent = money(item.prize_amount);
+    card.append(place, amount);
+    list.appendChild(card);
+  });
 }
 
 function update() {
@@ -382,6 +481,7 @@ function renderPublicWinnerAnnouncement(winners) {
   const panel = document.getElementById("winnerAnnouncement");
   const list = document.getElementById("publicWinnerList");
   const safeWinners = Array.isArray(winners) ? winners : [];
+  window.megaPowerPublicWinners = safeWinners;
   if (!safeWinners.length) {
     panel.hidden = true;
     list.replaceChildren();
@@ -470,9 +570,12 @@ async function loadNumbers() {
       ? result.paymentAccounts : [];
 
     renderPaymentAccounts();
+    winnerPrizes = Array.isArray(result.winnerPrizes) ? result.winnerPrizes : [];
+    renderPrizePlan();
     renderBoard();
     update();
     renderPublicWinnerAnnouncement(result.winners || []);
+    refreshCurrencyDisplay();
 
     if (game.status !== "open") {
       notice.textContent = "This game is not currently open for reservations.";
@@ -539,7 +642,8 @@ async function loadWallet() {
       throw new Error(result.error || "Could not load wallet.");
     }
 
-    walletBalance.textContent = money(result.balance);
+    walletBalanceEtb = Number(result.balance);
+    refreshCurrencyDisplay();
   } catch (error) {
     walletBalance.textContent = "Unavailable";
     notice.textContent = "Wallet error: " + error.message;
@@ -664,6 +768,17 @@ submitDepositButton.addEventListener("click", async () => {
 });
 
 document.getElementById("refreshWallet").addEventListener("click", loadWallet);
+document.getElementById("currencyETB").addEventListener("click", () => {
+  displayCurrency = "ETB";
+  localStorage.setItem("mega_power_customer_currency", displayCurrency);
+  refreshCurrencyDisplay();
+});
+document.getElementById("currencyUSD").addEventListener("click", () => {
+  displayCurrency = "USD";
+  localStorage.setItem("mega_power_customer_currency", displayCurrency);
+  if (!exchangeRateEtbPerUsd) loadExchangeRate();
+  refreshCurrencyDisplay();
+});
 
 continueButton.addEventListener("click", async () => {
   if (!selected.size || !game || game.status !== "open") return;
@@ -900,6 +1015,30 @@ const MEGA_POWER_CUSTOMER_TRANSLATIONS = {
     "Paste the receipt link from CBE. MEGA POWER will retrieve the official receipt and extract the reference number.":"الصق رابط الإيصال من CBE. سيسترجع MEGA POWER الإيصال الرسمي ويستخرج رقم المرجع."
   }
 };
+Object.assign(MEGA_POWER_CUSTOMER_TRANSLATIONS.am, {
+  "PRIZE BREAKDOWN":"የሽልማት ዝርዝር","Game prizes":"የጨዋታ ሽልማቶች",
+  "See the prizes for each winning place.":"ለእያንዳንዱ አሸናፊ ደረጃ የሚሰጠውን ሽልማት ይመልከቱ።",
+  "1st Prize":"1ኛ ሽልማት","2nd Prize":"2ኛ ሽልማት","3rd Prize":"3ኛ ሽልማት",
+  "Wallet and payments are held in ETB. Currency selection changes display only.":"የዋሌት እና ክፍያዎች በETB ይቀመጣሉ። የምንዛሬ ምርጫው ማሳያውን ብቻ ይቀይራል။"
+});
+Object.assign(MEGA_POWER_CUSTOMER_TRANSLATIONS.zh, {
+  "PRIZE BREAKDOWN":"奖项明细","Game prizes":"游戏奖项",
+  "See the prizes for each winning place.":"查看每个获奖名次对应的奖项。",
+  "1st Prize":"一等奖","2nd Prize":"二等奖","3rd Prize":"三等奖",
+  "Wallet and payments are held in ETB. Currency selection changes display only.":"钱包和付款均以 ETB 保存。切换货币只会更改显示方式。"
+});
+Object.assign(MEGA_POWER_CUSTOMER_TRANSLATIONS.fr, {
+  "PRIZE BREAKDOWN":"DÉTAIL DES PRIX","Game prizes":"Prix du jeu",
+  "See the prizes for each winning place.":"Consultez les prix attribués à chaque place gagnante.",
+  "1st Prize":"1er prix","2nd Prize":"2e prix","3rd Prize":"3e prix",
+  "Wallet and payments are held in ETB. Currency selection changes display only.":"Le portefeuille et les paiements restent en ETB. Le choix de devise modifie uniquement l'affichage."
+});
+Object.assign(MEGA_POWER_CUSTOMER_TRANSLATIONS.ar, {
+  "PRIZE BREAKDOWN":"تفاصيل الجوائز","Game prizes":"جوائز اللعبة",
+  "See the prizes for each winning place.":"اطّلع على جوائز كل مركز فائز.",
+  "1st Prize":"الجائزة الأولى","2nd Prize":"الجائزة الثانية","3rd Prize":"الجائزة الثالثة",
+  "Wallet and payments are held in ETB. Currency selection changes display only.":"تُحفظ المحفظة والمدفوعات بالبر الإثيوبي. تغيير العملة يغيّر طريقة العرض فقط."
+});
 let megaPowerCustomerLanguage = localStorage.getItem("mega_power_customer_language") || "en";
 const megaPowerLanguageSelect = document.getElementById("customerLanguage");
 const megaPowerOriginalText = new WeakMap();
@@ -976,6 +1115,7 @@ if (!gameId) {
 } else {
   loadNumbers();
   loadWallet();
+  loadExchangeRate();
   loadPlayerProfile();
   startLiveBroadcastChecks();
 }

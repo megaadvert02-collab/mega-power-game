@@ -31,7 +31,7 @@ export async function onRequestGet({ request, env }) {
 
     const user = await verifyMegaPowerTelegramUser(initData, env);
     const query = new URLSearchParams({
-      select: "id,full_name",
+      select: "id,full_name,phone_number",
       game_id: "eq." + gameId,
       telegram_user_id: "eq." + String(user.id),
       limit: "1"
@@ -64,7 +64,8 @@ export async function onRequestGet({ request, env }) {
     return Response.json({
       success: true,
       exists: Boolean(profile),
-      displayName: profile?.full_name || ""
+      displayName: profile?.full_name || "",
+      phoneNumber: profile?.phone_number || ""
     });
   } catch (error) {
     const message = error.message || "Unable to load your player profile.";
@@ -79,7 +80,7 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPost({ request, env }) {
   try {
     const body = await request.json();
-    const { initData, displayName } = body;
+    const { initData, displayName, phoneNumber } = body;
     const gameId = body.game_id || body.gameId;
 
     if (!initData || typeof initData !== "string" || !gameId) {
@@ -109,6 +110,9 @@ export async function onRequestPost({ request, env }) {
     }
 
     const playerName = displayName.trim();
+    const normalizedPhone = typeof phoneNumber === "string"
+      ? phoneNumber.replace(/[\s()\-]/g, "")
+      : "";
 
     if (
       playerName.length < 2 ||
@@ -120,6 +124,13 @@ export async function onRequestPost({ request, env }) {
           success: false,
           error: "Name must contain 2–20 valid characters."
         },
+        { status: 400 }
+      );
+    }
+
+    if (!/^\+?[0-9]{7,15}$/.test(normalizedPhone)) {
+      return Response.json(
+        { success: false, error: "Enter a valid phone number with country code." },
         { status: 400 }
       );
     }
@@ -150,7 +161,8 @@ export async function onRequestPost({ request, env }) {
         body: JSON.stringify({
           game_id: gameId,
           telegram_user_id: String(user.id),
-          full_name: playerName
+          full_name: playerName,
+          phone_number: normalizedPhone
         })
       }
     );
@@ -181,6 +193,7 @@ export async function onRequestPost({ request, env }) {
       success: true,
       message: "Your player name has been saved.",
       displayName: playerName,
+      phoneNumber: normalizedPhone,
       participant_id: result[0].id
     });
 

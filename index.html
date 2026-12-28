@@ -160,7 +160,7 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
     </div>
     <div class="exchange-note" id="exchangeRateNote">USD conversion uses the latest NBE indicative reference rate.</div>
     <button class="refresh-wallet" id="refreshWallet" type="button">Refresh balance</button>
-    <div class="wallet-action-row"><button class="deposit-open" id="openDeposit" type="button" disabled>Deposit</button><button class="transactions-open" id="openTransactions" type="button">Transactions</button></div>
+    <div class="wallet-action-row"><button class="deposit-open" id="openDeposit" type="button">Deposit</button><button class="transactions-open" id="openTransactions" type="button">Transactions</button></div>
   </div>
 </section>
 
@@ -989,7 +989,7 @@ async function loadPlayerProfile() {
       profileSaved = false;
       document.getElementById("profileModalTitle").textContent = result.exists ? "Complete your player profile" : "Create your player profile";
       document.getElementById("profileModalHint").textContent = "Enter your name and phone number once to join games.";
-      document.getElementById("openDeposit").disabled = true;
+      document.getElementById("openDeposit").disabled = false;
       document.getElementById("profileOverlay").hidden = false;
       document.getElementById("openProfile").hidden = true;
     }

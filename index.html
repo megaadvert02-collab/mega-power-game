@@ -103,7 +103,14 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .winner-number{font-size:24px;font-weight:900;color:#70e1ad;text-align:right}
 .winner-prize{font-size:12px;color:#a9bad0;text-align:right;margin-top:3px}
 .name-message,.deposit-message{font-size:12px;line-height:1.5;color:#a9bad0;margin-top:10px;overflow-wrap:anywhere}
-.deposit-account{background:#14243a;border:1px solid #2b4161;border-radius:9px;padding:10px;margin-top:10px;font-size:12px;line-height:1.6;color:#d8e3f1}
+.deposit-account{background:#14243a;border:1px solid #2b4161;border-radius:9px;padding:12px;margin-top:10px;font-size:12px;line-height:1.6;color:#d8e3f1}
+.deposit-account .deposit-account-title{display:block;font-size:15px;margin-bottom:9px;color:#f4f7fb}
+.deposit-detail-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,1fr);gap:10px;align-items:center;padding:7px 0;border-top:1px solid #2b4161}
+.deposit-detail-copy{min-width:0;overflow-wrap:anywhere}
+.deposit-detail-field label{display:block;color:#b6c6d9;font-size:11px;margin:0 0 4px}
+.deposit-detail-field input{width:100%;min-width:0;background:#0b1727;border:1px solid #39516e;color:#f4f7fb;border-radius:8px;padding:10px;font-size:13px}
+.deposit-account .deposit-reference-hint{margin:7px 0 0;color:#b6c6d9;font-size:11px}
+@media(max-width:390px){.deposit-detail-row{grid-template-columns:1fr;gap:6px}}
 .deposit-submit{width:100%;background:#3979dc;color:white;border:0;border-radius:9px;padding:12px;font-weight:800;margin-top:12px;cursor:pointer}
 .payment-country{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:linear-gradient(120deg,#142d48,#102238);border:1px solid #3b5878;border-radius:12px;margin:12px 0}
 .payment-country strong{display:block;font-size:14px}.payment-country small{display:block;color:#9fb2ca;font-size:11px;margin-top:4px}
@@ -282,11 +289,7 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
       </div>
       <p class="payment-country-note" id="paymentCountryMessage" aria-live="polite">For Ethiopia, choose Telebirr or CBE when your game administrator has enabled the account. The other ten international and crypto options are display-only for now; they do not accept payments.</p>
       <select id="depositMethod" disabled hidden aria-hidden="true"><option value="">Loading payment accounts...</option></select>
-      <label for="depositAmount">Amount (ETB)</label>
-      <input id="depositAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter amount">
-      <label for="depositReference" id="depositReferenceLabel">Transaction reference / ID</label>
-      <input id="depositReference" type="text" maxlength="500" autocomplete="off" placeholder="Enter transaction reference">
-      <div class="hint" id="depositReferenceHint">Enter the transaction reference from your receipt.</div>
+      <!-- MEGA_POWER amount and receipt inputs are placed beside account details. -->
       <button class="deposit-submit" id="submitDeposit" type="button" disabled>Submit deposit</button>
       <div class="deposit-message" id="depositMessage" aria-live="polite">Payment accounts will appear when the game loads.</div>
     </div>
@@ -621,18 +624,46 @@ function updateDepositAccount() {
   depositAccount.replaceChildren();
 
   const method = document.createElement("strong");
+  method.className = "deposit-account-title";
   method.textContent = account.payment_method;
 
+  const holderRow = document.createElement("div");
+  holderRow.className = "deposit-detail-row";
   const holder = document.createElement("div");
+  holder.className = "deposit-detail-copy";
   holder.textContent = "Name: " + (account.account_holder_name || "Not provided");
+  const amountField = document.createElement("div");
+  amountField.className = "deposit-detail-field";
+  const amountLabel = document.createElement("label");
+  amountLabel.htmlFor = "depositAmount";
+  amountLabel.textContent = "Amount (ETB)";
+  amountField.append(amountLabel, depositAmount);
+  holderRow.append(holder, amountField);
 
+  const identifierRow = document.createElement("div");
+  identifierRow.className = "deposit-detail-row";
   const identifier = document.createElement("div");
+  identifier.className = "deposit-detail-copy";
   identifier.textContent = "Account: " + (account.account_identifier || "Not provided");
+  const referenceField = document.createElement("div");
+  referenceField.className = "deposit-detail-field";
+  const referenceLabel = document.createElement("label");
+  referenceLabel.htmlFor = "depositReference";
+  referenceLabel.id = "depositReferenceLabel";
+  referenceLabel.textContent = isCbe ? "Receipt link" : "Receipt / reference";
+  referenceField.append(referenceLabel, depositReference);
+  identifierRow.append(identifier, referenceField);
 
   const label = document.createElement("div");
   label.textContent = account.account_label || "";
+  const referenceHint = document.createElement("div");
+  referenceHint.className = "deposit-reference-hint";
+  referenceHint.id = "depositReferenceHint";
+  referenceHint.textContent = isCbe
+    ? "Paste the official CBE receipt link here."
+    : "Enter the transaction reference from your receipt.";
 
-  depositAccount.append(method, holder, identifier, label);
+  depositAccount.append(method, holderRow, identifierRow, label, referenceHint);
 }
 
 function renderPublicWinnerAnnouncement(winners) {

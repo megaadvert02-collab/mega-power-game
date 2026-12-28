@@ -18,7 +18,9 @@ function findUsdRate(value, seen = new Set()) {
   if (code === "USD") {
     const rate = Number(
       value.weighted_average ?? value.weightedAverage ??
-      value.indicative_rate ?? value.rate ?? value.mid
+      value.weighted_average_rate ?? value.weightedAverageRate ??
+      value.WeightedAverage ?? value.indicative_rate ?? value.indicativeRate ??
+      value.rate ?? value.mid
     );
     if (Number.isFinite(rate) && rate > 0) return rate;
   }

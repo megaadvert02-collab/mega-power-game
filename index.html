@@ -13,6 +13,13 @@
 body{margin:0;background:linear-gradient(160deg,#101d33,#080e19 65%);color:var(--text);font-family:Arial,sans-serif;min-height:100vh}
 .wrap{max-width:1050px;margin:auto;padding:24px 16px 48px}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+.language-control{display:flex;align-items:center;gap:7px;color:#a9bad0;font-size:14px}
+.language-control select{background:#101e32;border:1px solid #39516e;color:#f4f7fb;border-radius:9px;padding:9px 10px;font-size:13px;max-width:190px}
+body[dir="rtl"]{direction:rtl}
+body[dir="rtl"] .summary-row{flex-direction:row}
+body[dir="rtl"] .winner-card{direction:rtl}
+body[dir="rtl"] .winner-number,body[dir="rtl"] .winner-prize{text-align:left}
+
 .brand{font-weight:900;letter-spacing:1.5px;font-size:22px}.brand span{color:#45d49a}
 .tag{font-size:12px;color:#a9bad0;border:1px solid var(--line);padding:7px 10px;border-radius:99px}
 .hero{background:linear-gradient(120deg,#172b47,#132039);border:1px solid #2b4161;border-radius:22px;padding:26px;margin-bottom:18px}
@@ -73,6 +80,16 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 <header>
   <div class="brand">MEGA <span>POWER</span></div>
   <div class="tag">NUMBER GAME</div>
+  <label class="language-control" for="customerLanguage" aria-label="Choose language">
+    <span aria-hidden="true">🌐</span>
+    <select id="customerLanguage" aria-label="Choose language">
+      <option value="en">🇬🇧 English</option>
+      <option value="am">🇪🇹 አማርኛ</option>
+      <option value="zh">🇨🇳 简体中文</option>
+      <option value="fr">🇫🇷 Français</option>
+      <option value="ar">🇸🇦 العربية</option>
+    </select>
+  </label>
 </header>
 
 <section class="hero">
@@ -791,6 +808,161 @@ function startLiveBroadcastChecks() {
   if (liveViewerPollTimer) clearInterval(liveViewerPollTimer);
   liveViewerPollTimer = setInterval(checkLiveBroadcast, 8000);
 }
+
+
+// MEGA_POWER_CUSTOMER_I18N: Customer-page-only five-language interface.
+const MEGA_POWER_CUSTOMER_TRANSLATIONS = {
+  am: {
+    "NUMBER GAME":"የቁጥር ጨዋታ","Your chance starts here":"እድልዎ እዚህ ይጀምራል",
+    "Choose your numbers.":"ቁጥሮችዎን ይምረጡ።","Select available numbers from the board. Review your selection before continuing.":"ከሰሌዳው ላይ ያሉ ቁጥሮችን ይምረጡ። ከመቀጠልዎ በፊት ምርጫዎን ይመልከቱ።",
+    "Total numbers":"ጠቅላላ ቁጥሮች","Per number":"የእያንዳንዱ ቁጥር ዋጋ","Groups":"ቡድኖች","Official game results":"ይፋዊ የጨዋታ ውጤቶች",
+    "MEGA POWER Winners":"የMEGA POWER አሸናፊዎች","Winners are selected by the secure game draw.":"አሸናፊዎች በደህንነቱ በተጠበቀ የጨዋታ ዕጣ ይመረጣሉ።",
+    "Number board":"የቁጥር ሰሌዳ","Choose one or more green numbers.":"አንድ ወይም ከዚያ በላይ አረንጓዴ ቁጥሮችን ይምረጡ።",
+    "Available":"ይገኛል","Reserved":"ተይዟል","Paid":"ተከፍሏል","Selected":"ተመርጧል",
+    "Your account":"መለያዎ","Your balance works across all games.":"ቀሪ ሂሳብዎን በሁሉም ጨዋታዎች መጠቀም ይችላሉ።",
+    "AVAILABLE WALLET BALANCE":"ያለው የዋሌት ቀሪ ሂሳብ","Refresh balance":"ቀሪ ሂሳብን አድስ",
+    "Your player name":"የተጫዋች ስምዎ","Choose a short name to display under your numbers. You can change it later.":"በቁጥሮችዎ ስር የሚታይ አጭር ስም ይምረጡ። በኋላ መቀየር ይችላሉ።",
+    "Display name (2–20 characters)":"የሚታይ ስም (2–20 ቁምፊዎች)","Enter your player name":"የተጫዋች ስምዎን ያስገቡ",
+    "Save / Update Name":"ስም አስቀምጥ / አዘምን","Choose your name before purchasing numbers.":"ቁጥሮችን ከመግዛትዎ በፊት ስምዎን ይምረጡ።",
+    "Deposit to your wallet":"ወደ ዋሌትዎ ገንዘብ ያስገቡ","Send money to this game's admin account, then submit your transaction reference.":"ገንዘቡን ወደዚህ ጨዋታ አስተዳዳሪ ሂሳብ ይላኩ፣ ከዚያ የግብይት ማጣቀሻዎን ያስገቡ።",
+    "Payment method":"የክፍያ ዘዴ","Loading payment accounts...":"የክፍያ ሂሳቦች በመጫን ላይ...",
+    "Amount (ETB)":"መጠን (ETB)","Enter amount":"መጠኑን ያስገቡ","Transaction reference / ID":"የግብይት ማጣቀሻ / ID",
+    "Enter the transaction reference from your receipt.":"ከደረሰኝዎ የግብይት ማጣቀሻውን ያስገቡ።","Submit deposit":"የገንዘብ ግብዣ ያስገቡ",
+    "Payment accounts will appear when the game loads.":"ጨዋታው ሲጫን የክፍያ ሂሳቦች ይታያሉ።","Your selection":"ምርጫዎ","Review before purchasing.":"ከመግዛትዎ በፊት ይመልከቱ።",
+    "Selected numbers":"የተመረጡ ቁጥሮች","Price per number":"የአንድ ቁጥር ዋጋ","Total amount":"ጠቅላላ መጠን","Continue":"ቀጥል",
+    "Loading game and wallet...":"ጨዋታውና ዋሌቱ በመጫን ላይ...","MEGA POWER Live Draw":"የMEGA POWER ቀጥታ ዕጣ",
+    "Connecting to the administrator's live stream...":"ከአስተዳዳሪው ቀጥታ ስርጭት ጋር በመገናኘት ላይ...",
+    "MEGA POWER · Built for a simple, clear game experience":"MEGA POWER · ቀላልና ግልጽ የጨዋታ ተሞክሮ",
+    "CBE official receipt link":"የCBE ይፋዊ ደረሰኝ አገናኝ","Paste the CBE receipt URL (https://mbreciept.cbe.com.et/v2-...)":"የCBE ደረሰኝ አገናኝን ይለጥፉ",
+    "Paste the receipt link from CBE. MEGA POWER will retrieve the official receipt and extract the reference number.":"ከCBE የደረሰኝ አገናኙን ይለጥፉ። MEGA POWER ይፋዊ ደረሰኙን አግኝቶ የማጣቀሻ ቁጥሩን ያወጣል።"
+  },
+  zh: {
+    "NUMBER GAME":"数字游戏","Your chance starts here":"您的机会从这里开始","Choose your numbers.":"选择您的号码。",
+    "Select available numbers from the board. Review your selection before continuing.":"从号码板中选择可用号码。继续前请检查您的选择。",
+    "Total numbers":"号码总数","Per number":"每个号码价格","Groups":"分组","Official game results":"官方游戏结果",
+    "MEGA POWER Winners":"MEGA POWER 获奖者","Winners are selected by the secure game draw.":"获奖者通过安全抽奖选出。",
+    "Number board":"号码板","Choose one or more green numbers.":"选择一个或多个绿色号码。","Available":"可选","Reserved":"已预留","Paid":"已付款","Selected":"已选择",
+    "Your account":"您的账户","Your balance works across all games.":"您的余额可用于所有游戏。","AVAILABLE WALLET BALANCE":"钱包可用余额","Refresh balance":"刷新余额",
+    "Your player name":"您的玩家名称","Choose a short name to display under your numbers. You can change it later.":"设置一个显示在号码下方的昵称。之后可以修改。",
+    "Display name (2–20 characters)":"显示名称（2–20 个字符）","Enter your player name":"输入玩家名称","Save / Update Name":"保存 / 更新名称",
+    "Choose your name before purchasing numbers.":"购买号码前请先设置名称。","Deposit to your wallet":"充值到您的钱包",
+    "Send money to this game's admin account, then submit your transaction reference.":"请向本游戏管理员账户转账，然后提交交易参考编号。",
+    "Payment method":"支付方式","Loading payment accounts...":"正在加载收款账户...","Amount (ETB)":"金额（ETB）","Enter amount":"输入金额",
+    "Transaction reference / ID":"交易参考编号 / ID","Enter the transaction reference from your receipt.":"输入收据上的交易参考编号。",
+    "Submit deposit":"提交充值","Payment accounts will appear when the game loads.":"游戏加载后将显示收款账户。",
+    "Your selection":"您的选择","Review before purchasing.":"购买前请检查。","Selected numbers":"已选号码","Price per number":"每个号码价格",
+    "Total amount":"总金额","Continue":"继续","Loading game and wallet...":"正在加载游戏和钱包...",
+    "MEGA POWER Live Draw":"MEGA POWER 现场直播抽奖","Connecting to the administrator's live stream...":"正在连接管理员直播...",
+    "MEGA POWER · Built for a simple, clear game experience":"MEGA POWER · 简单清晰的游戏体验",
+    "CBE official receipt link":"CBE 官方收据链接","Paste the CBE receipt URL (https://mbreciept.cbe.com.et/v2-...)":"粘贴 CBE 收据链接",
+    "Paste the receipt link from CBE. MEGA POWER will retrieve the official receipt and extract the reference number.":"粘贴 CBE 收据链接。MEGA POWER 将获取官方收据并提取参考编号。"
+  },
+  fr: {
+    "NUMBER GAME":"JEU DE NUMÉROS","Your chance starts here":"Votre chance commence ici","Choose your numbers.":"Choisissez vos numéros.",
+    "Select available numbers from the board. Review your selection before continuing.":"Sélectionnez les numéros disponibles sur le tableau. Vérifiez votre sélection avant de continuer.",
+    "Total numbers":"Nombre total","Per number":"Prix par numéro","Groups":"Groupes","Official game results":"Résultats officiels du jeu",
+    "MEGA POWER Winners":"Gagnants MEGA POWER","Winners are selected by the secure game draw.":"Les gagnants sont désignés par le tirage sécurisé.",
+    "Number board":"Tableau des numéros","Choose one or more green numbers.":"Choisissez un ou plusieurs numéros verts.","Available":"Disponible","Reserved":"Réservé","Paid":"Payé","Selected":"Sélectionné",
+    "Your account":"Votre compte","Your balance works across all games.":"Votre solde est utilisable dans tous les jeux.","AVAILABLE WALLET BALANCE":"SOLDE DISPONIBLE DU PORTEFEUILLE","Refresh balance":"Actualiser le solde",
+    "Your player name":"Votre nom de joueur","Choose a short name to display under your numbers. You can change it later.":"Choisissez un nom court à afficher sous vos numéros. Vous pourrez le modifier plus tard.",
+    "Display name (2–20 characters)":"Nom affiché (2 à 20 caractères)","Enter your player name":"Saisissez votre nom de joueur","Save / Update Name":"Enregistrer / Modifier le nom",
+    "Choose your name before purchasing numbers.":"Choisissez votre nom avant d'acheter des numéros.","Deposit to your wallet":"Déposer sur votre portefeuille",
+    "Send money to this game's admin account, then submit your transaction reference.":"Envoyez l'argent au compte de l'administrateur du jeu, puis indiquez la référence de transaction.",
+    "Payment method":"Mode de paiement","Loading payment accounts...":"Chargement des comptes de paiement...","Amount (ETB)":"Montant (ETB)","Enter amount":"Saisissez le montant",
+    "Transaction reference / ID":"Référence de transaction / ID","Enter the transaction reference from your receipt.":"Saisissez la référence de transaction figurant sur votre reçu.",
+    "Submit deposit":"Soumettre le dépôt","Payment accounts will appear when the game loads.":"Les comptes de paiement apparaîtront au chargement du jeu.",
+    "Your selection":"Votre sélection","Review before purchasing.":"Vérifiez avant l'achat.","Selected numbers":"Numéros sélectionnés","Price per number":"Prix par numéro",
+    "Total amount":"Montant total","Continue":"Continuer","Loading game and wallet...":"Chargement du jeu et du portefeuille...",
+    "MEGA POWER Live Draw":"Tirage en direct MEGA POWER","Connecting to the administrator's live stream...":"Connexion au direct de l'administrateur...",
+    "MEGA POWER · Built for a simple, clear game experience":"MEGA POWER · Une expérience de jeu simple et claire",
+    "CBE official receipt link":"Lien du reçu officiel CBE","Paste the CBE receipt URL (https://mbreciept.cbe.com.et/v2-...)":"Collez le lien du reçu CBE",
+    "Paste the receipt link from CBE. MEGA POWER will retrieve the official receipt and extract the reference number.":"Collez le lien du reçu CBE. MEGA POWER récupérera le reçu officiel et en extraira la référence."
+  },
+  ar: {
+    "NUMBER GAME":"لعبة الأرقام","Your chance starts here":"فرصتك تبدأ هنا","Choose your numbers.":"اختر أرقامك.",
+    "Select available numbers from the board. Review your selection before continuing.":"اختر الأرقام المتاحة من اللوحة وراجع اختيارك قبل المتابعة.",
+    "Total numbers":"إجمالي الأرقام","Per number":"سعر الرقم","Groups":"المجموعات","Official game results":"نتائج اللعبة الرسمية",
+    "MEGA POWER Winners":"الفائزون في MEGA POWER","Winners are selected by the secure game draw.":"يتم اختيار الفائزين عبر سحب آمن.",
+    "Number board":"لوحة الأرقام","Choose one or more green numbers.":"اختر رقمًا أخضر واحدًا أو أكثر.","Available":"متاح","Reserved":"محجوز","Paid":"مدفوع","Selected":"محدد",
+    "Your account":"حسابك","Your balance works across all games.":"يمكنك استخدام رصيدك في جميع الألعاب.","AVAILABLE WALLET BALANCE":"رصيد المحفظة المتاح","Refresh balance":"تحديث الرصيد",
+    "Your player name":"اسم اللاعب","Choose a short name to display under your numbers. You can change it later.":"اختر اسمًا قصيرًا ليظهر أسفل أرقامك. يمكنك تغييره لاحقًا.",
+    "Display name (2–20 characters)":"الاسم الظاهر (2–20 حرفًا)","Enter your player name":"أدخل اسم اللاعب","Save / Update Name":"حفظ / تحديث الاسم",
+    "Choose your name before purchasing numbers.":"اختر اسمك قبل شراء الأرقام.","Deposit to your wallet":"إيداع في محفظتك",
+    "Send money to this game's admin account, then submit your transaction reference.":"أرسل الأموال إلى حساب مسؤول هذه اللعبة، ثم أرسل مرجع المعاملة.",
+    "Payment method":"طريقة الدفع","Loading payment accounts...":"جارٍ تحميل حسابات الدفع...","Amount (ETB)":"المبلغ (ETB)","Enter amount":"أدخل المبلغ",
+    "Transaction reference / ID":"مرجع المعاملة / المعرف","Enter the transaction reference from your receipt.":"أدخل مرجع المعاملة الموجود في الإيصال.",
+    "Submit deposit":"إرسال الإيداع","Payment accounts will appear when the game loads.":"ستظهر حسابات الدفع عند تحميل اللعبة.",
+    "Your selection":"اختياراتك","Review before purchasing.":"راجع قبل الشراء.","Selected numbers":"الأرقام المحددة","Price per number":"سعر الرقم",
+    "Total amount":"المبلغ الإجمالي","Continue":"متابعة","Loading game and wallet...":"جارٍ تحميل اللعبة والمحفظة...",
+    "MEGA POWER Live Draw":"السحب المباشر MEGA POWER","Connecting to the administrator's live stream...":"جارٍ الاتصال بالبث المباشر للمسؤول...",
+    "MEGA POWER · Built for a simple, clear game experience":"MEGA POWER · تجربة لعب بسيطة وواضحة",
+    "CBE official receipt link":"رابط إيصال CBE الرسمي","Paste the CBE receipt URL (https://mbreciept.cbe.com.et/v2-...)":"الصق رابط إيصال CBE",
+    "Paste the receipt link from CBE. MEGA POWER will retrieve the official receipt and extract the reference number.":"الصق رابط الإيصال من CBE. سيسترجع MEGA POWER الإيصال الرسمي ويستخرج رقم المرجع."
+  }
+};
+let megaPowerCustomerLanguage = localStorage.getItem("mega_power_customer_language") || "en";
+const megaPowerLanguageSelect = document.getElementById("customerLanguage");
+const megaPowerOriginalText = new WeakMap();
+const megaPowerOriginalAttributes = new WeakMap();
+
+function megaPowerSourceText(value) {
+  let source = value;
+  for (const language of Object.keys(MEGA_POWER_CUSTOMER_TRANSLATIONS)) {
+    const entries = MEGA_POWER_CUSTOMER_TRANSLATIONS[language];
+    const match = Object.keys(entries).find(key => entries[key] === value);
+    if (match) { source = match; break; }
+  }
+  return source;
+}
+function megaPowerTranslate(value) {
+  const source = megaPowerSourceText(value);
+  const dictionary = MEGA_POWER_CUSTOMER_TRANSLATIONS[megaPowerCustomerLanguage] || {};
+  if (dictionary[source]) return dictionary[source];
+  const groupMatch = source.match(/^Group (\\d+) · Numbers (\\d+)–(\\d+)$/);
+  if (groupMatch) {
+    const labels = {am:"ቡድን",zh:"组",fr:"Groupe",ar:"المجموعة"};
+    return (labels[megaPowerCustomerLanguage] || "Group") + " " + groupMatch[1] + " · " +
+      (megaPowerCustomerLanguage === "am" ? "ቁጥሮች" : megaPowerCustomerLanguage === "zh" ? "号码" : megaPowerCustomerLanguage === "fr" ? "Numéros" : "الأرقام") +
+      " " + groupMatch[2] + "–" + groupMatch[3];
+  }
+  const winnerMatch = source.match(/^Winner (\\d+)$/);
+  if (winnerMatch) {
+    const labels = {am:"አሸናፊ",zh:"获奖者",fr:"Gagnant",ar:"الفائز"};
+    return (labels[megaPowerCustomerLanguage] || "Winner") + " " + winnerMatch[1];
+  }
+  return source;
+}
+function megaPowerTranslatePage() {
+  document.documentElement.lang = megaPowerCustomerLanguage;
+  document.documentElement.dir = megaPowerCustomerLanguage === "ar" ? "rtl" : "ltr";
+  document.body.dir = megaPowerCustomerLanguage === "ar" ? "rtl" : "ltr";
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    if (node.parentElement?.closest("script,style,option")) continue;
+    if (!megaPowerOriginalText.has(node)) megaPowerOriginalText.set(node, megaPowerSourceText(node.nodeValue));
+    const source = megaPowerOriginalText.get(node);
+    node.nodeValue = megaPowerTranslate(source);
+  }
+  document.querySelectorAll("input[placeholder], select[aria-label], label[aria-label]").forEach(element => {
+    let saved = megaPowerOriginalAttributes.get(element);
+    if (!saved) {
+      saved = {};
+      for (const attr of ["placeholder","aria-label"]) if (element.hasAttribute(attr)) saved[attr] = megaPowerSourceText(element.getAttribute(attr));
+      megaPowerOriginalAttributes.set(element,saved);
+    }
+    for (const attr of Object.keys(saved)) element.setAttribute(attr, megaPowerTranslate(saved[attr]));
+  });
+  if (megaPowerLanguageSelect) megaPowerLanguageSelect.value = megaPowerCustomerLanguage;
+}
+megaPowerLanguageSelect.addEventListener("change", () => {
+  megaPowerCustomerLanguage = megaPowerLanguageSelect.value;
+  localStorage.setItem("mega_power_customer_language", megaPowerCustomerLanguage);
+  megaPowerTranslatePage();
+});
+const megaPowerTranslationObserver = new MutationObserver(() => megaPowerTranslatePage());
+megaPowerTranslationObserver.observe(document.body,{childList:true,subtree:true,characterData:true});
+megaPowerTranslatePage();
 
 // MEGA_POWER: Start customer game loading.
 if (!gameId) {

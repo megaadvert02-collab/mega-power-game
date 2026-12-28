@@ -544,6 +544,7 @@ let liveDrawCameraStream = null;
 let liveDrawFacingMode = "user";
 let liveDrawCameraSwitchBusy = false;
 let liveDrawPollTimer = null;
+let liveDrawNumberTimer = null;
 let liveDrawPanelOpened = false;
 let liveDrawDiagnosticsTimer = null;
 
@@ -1207,6 +1208,22 @@ async function toggleManualDraw() {
 
 
 // MEGA POWER Manual 2: LiveKit camera broadcast; recording is intentionally disabled.
+function startLiveDrawNumberRoll() {
+  if (liveDrawNumberTimer || !currentSlots.length) return;
+  const pool = currentSlots.map(slot => Number(slot.number)).filter(Number.isSafeInteger);
+  if (!pool.length) return;
+  showDrawNumber("—", "Manual 2 — Live draw in progress", "Players can watch the live camera and number display.");
+  liveDrawNumberTimer = setInterval(() => {
+    const next = pool[Math.floor(Math.random() * pool.length)];
+    showDrawNumber(next, "Manual 2 — Live draw in progress", "The administrator will confirm the winning number after ending the stream.");
+  }, 110);
+}
+
+function stopLiveDrawNumberRoll() {
+  if (liveDrawNumberTimer) clearInterval(liveDrawNumberTimer);
+  liveDrawNumberTimer = null;
+}
+
 function renderLiveDrawPanel(session) {
   const panel = document.getElementById("liveDrawPanel");
   const status = document.getElementById("liveDrawStatus");
@@ -1366,6 +1383,7 @@ async function startLiveDraw() {
     await connectLiveKitPublisher(started.server_url, started.participant_token, cameraTrack);
     renderLiveDrawPanel(liveDrawSession);
     renderDrawState();
+    startLiveDrawNumberRoll();
     startLiveDrawPolling();
     showSuccess("Your live draw has started. Players can now watch. Press End Live Stream when finished.");
   } catch (error) {
@@ -1542,6 +1560,7 @@ async function flipLiveCamera() {
   }
 }
 async function finishLiveDraw() {
+  stopLiveDrawNumberRoll();
   const button = document.getElementById("finishLiveDrawButton");
   button.disabled = true;
   button.textContent = "Ending stream...";
@@ -1563,6 +1582,7 @@ async function finishLiveDraw() {
       body: JSON.stringify({ action: "finish", game_id: gameId })
     });
     liveDrawSession = result.session;
+    showDrawNumber("—", "Live stream ended", "Confirm the next winning number to reveal it to players.");
     renderLiveDrawPanel(liveDrawSession);
     if (liveDrawPollTimer) clearInterval(liveDrawPollTimer);
     liveDrawPollTimer = null;
@@ -1587,6 +1607,8 @@ async function pollLiveDrawStatus() {
     liveDrawSession = result.session;
     renderLiveDrawPanel(liveDrawSession);
     renderDrawState();
+    if (liveDrawSession?.status === "live") startLiveDrawNumberRoll();
+    else stopLiveDrawNumberRoll();
     if (!liveDrawSession || liveDrawSession.status === "ended_no_recording") {
       if (liveDrawPollTimer) clearInterval(liveDrawPollTimer);
       liveDrawPollTimer = null;

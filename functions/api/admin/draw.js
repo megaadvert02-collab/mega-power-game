@@ -1,3 +1,4 @@
+import { notifyMegaPowerWinners } from "./_winner-notifications.js";
 // MEGA POWER - Server-authoritative automatic and manual winner draw API.
 import { authenticateAdminRequest, supabaseRequest } from "./_auth.js";
 
@@ -39,7 +40,12 @@ export async function onRequestPost({ request, env }) {
     if (!result?.success) {
       return json({ success: false, error: "The draw could not be completed." }, 400);
     }
-    return json({ success: true, ...result });
+    const winnerNotifications = await notifyMegaPowerWinners(
+      env,
+      gameId,
+      result.draws || result.winners || []
+    );
+    return json({ success: true, ...result, winner_notifications: winnerNotifications });
   } catch (error) {
     const message = String(error.message || "Winner draw failed.");
     const status = message.startsWith("401:") ? 401 :

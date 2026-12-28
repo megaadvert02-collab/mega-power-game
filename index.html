@@ -155,6 +155,25 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
   <div class="prize-plan-list" id="prizePlanList"></div>
 </section>
 
+<section class="panel" id="publicDrawPanel" hidden aria-live="polite" style="margin:0 0 16px;padding:16px;background:#0c1728;border:1px solid #315943;border-radius:14px">
+  <div class="eyebrow">LIVE GAME DRAW</div>
+  <h2 style="margin:7px 0 12px">MEGA POWER Winner Draw</h2>
+  <div id="publicDrawModes" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+    <span data-mode="automatic" style="padding:7px 10px;border:1px solid #39516e;border-radius:8px;color:#b8c5d8">Automatic Draw</span>
+    <span data-mode="manual" style="padding:7px 10px;border:1px solid #39516e;border-radius:8px;color:#b8c5d8">Manual Draw</span>
+    <span data-mode="manual_live" style="padding:7px 10px;border:1px solid #39516e;border-radius:8px;color:#b8c5d8">Manual 2 – Live Draw</span>
+  </div>
+  <div id="publicDrawStatus" class="hint" style="margin-bottom:8px">Waiting for the administrator to start the draw.</div>
+  <div id="publicDrawNumber" style="font-size:clamp(42px,12vw,72px);font-weight:900;line-height:1.1;text-align:center;padding:18px 8px;color:#70e1ad">—</div>
+  <div id="publicDrawSub" class="hint" style="text-align:center">Players can watch the draw here. Only the administrator controls it.</div>
+</section>
+<section class="panel" id="liveBroadcastPanel" hidden style="margin-top:18px">
+  <h2>MEGA POWER Live Draw</h2>
+  <p class="hint" id="liveBroadcastStatus">Connecting to the administrator's live stream...</p>
+  <video id="liveViewerVideo" autoplay playsinline controls style="width:100%;max-height:65vh;background:#050a12;border-radius:12px" hidden></video>
+  <div id="liveViewerAudio"></div>
+</section>
+
 <section class="panel winner-announcement" id="winnerAnnouncement" hidden aria-live="polite">
   <div class="eyebrow">Official game results</div>
   <h2 style="margin:8px 0 4px">MEGA POWER Winners</h2>
@@ -188,12 +207,6 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
   <p class="notice" id="notice">Loading game and wallet...</p>
 </aside>
 </div>
-<section class="panel" id="liveBroadcastPanel" hidden style="margin-top:18px">
-  <h2>MEGA POWER Live Draw</h2>
-  <p class="hint" id="liveBroadcastStatus">Connecting to the administrator's live stream...</p>
-  <video id="liveViewerVideo" autoplay playsinline controls style="width:100%;max-height:65vh;background:#050a12;border-radius:12px" hidden></video>
-  <div id="liveViewerAudio"></div>
-</section>
 <footer>MEGA POWER · Built for a simple, clear game experience</footer>
 </div>
 
@@ -581,6 +594,77 @@ function renderPublicWinnerAnnouncement(winners) {
 
 let publicWinnerPollTimer = null;
 let publicWinnerPollBusy = false;
+let publicDrawRollTimer = null;
+let publicDrawRevealKey = "";
+let publicDrawRollPool = [];
+let publicDrawLastState = null;
+
+function renderPublicDrawState(state, numbers) {
+  const panel = document.getElementById("publicDrawPanel");
+  const status = document.getElementById("publicDrawStatus");
+  const number = document.getElementById("publicDrawNumber");
+  const sub = document.getElementById("publicDrawSub");
+  const modes = document.querySelectorAll("#publicDrawModes [data-mode]");
+  if (!state || state.status === "idle") {
+    if (!window.megaPowerPublicDrawWasStarted) panel.hidden = true;
+    return;
+  }
+  panel.hidden = false;
+  window.megaPowerPublicDrawWasStarted = true;
+  modes.forEach(item => {
+    const active = item.dataset.mode === state.mode;
+    item.style.borderColor = active ? "#21b779" : "#39516e";
+    item.style.background = active ? "#123b2b" : "transparent";
+    item.style.color = active ? "#70e1ad" : "#b8c5d8";
+    item.style.fontWeight = active ? "800" : "500";
+  });
+  const labels = {
+    automatic: "Automatic Draw",
+    manual: "Manual Draw",
+    manual_live: "Manual 2 – Live Draw"
+  };
+  if (state.status === "rolling") {
+    status.textContent = labels[state.mode] + " is running — watch the numbers.";
+    sub.textContent = "The administrator is controlling the draw. Results are confirmed by the game server.";
+    const pool = (numbers || []).map(item => Number(item.number)).filter(n => Number.isSafeInteger(n) && n > 0);
+    if (pool.length) publicDrawRollPool = pool;
+    if (!publicDrawRollTimer && publicDrawRollPool.length) {
+      publicDrawRollTimer = setInterval(() => {
+        const next = publicDrawRollPool[Math.floor(Math.random() * publicDrawRollPool.length)];
+        number.textContent = "#" + next;
+      }, 110);
+    }
+    return;
+  }
+  if (publicDrawRollTimer) {
+    clearInterval(publicDrawRollTimer);
+    publicDrawRollTimer = null;
+  }
+  if (state.status === "live") {
+    status.textContent = "MANUAL 2 — LIVE DRAW IN PROGRESS";
+    number.textContent = "LIVE";
+    sub.textContent = "Watch the administrator's live camera below. The number reveal will appear here.";
+    return;
+  }
+  if (state.status === "awaiting_winner") {
+    status.textContent = "Live stream ended — waiting for the administrator to confirm the next winner.";
+    number.textContent = "—";
+    sub.textContent = "The confirmed winning number will appear here automatically.";
+    return;
+  }
+  const winners = Array.isArray(state.winners) ? state.winners : [];
+  if (winners.length) {
+    const latest = winners[winners.length - 1];
+    number.textContent = "#" + (latest.winning_number ?? "—");
+    status.textContent = "Winner " + latest.place + " confirmed";
+    sub.textContent = (latest.winner_name || "Player") + " · " + money(latest.prize_amount || 0) + " prize";
+  } else if (state.status === "completed") {
+    status.textContent = "The draw is complete.";
+    number.textContent = "DONE";
+    sub.textContent = "Official winners are listed below.";
+  }
+  publicDrawLastState = state;
+}
 
 // Keep the public winner board synchronized with the Admin draw results.
 function startPublicWinnerPolling() {
@@ -596,6 +680,7 @@ function startPublicWinnerPolling() {
       const result = await response.json();
       if (response.ok && result.success) {
         renderPublicWinnerAnnouncement(result.winners || []);
+        renderPublicDrawState(result.drawState || null, result.numbers || []);
       }
     } catch (_) {
       // Keep the last confirmed public results visible if a refresh temporarily fails.

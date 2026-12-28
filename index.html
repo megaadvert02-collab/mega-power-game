@@ -266,17 +266,22 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
       <div class="payment-method-grid" id="localPaymentMethods" aria-label="Available Ethiopian payment methods">
         <div class="payment-country-note">Loading Telebirr and CBE availability…</div>
       </div>
+      <div class="deposit-account" id="depositAccount">Select Telebirr or CBE above to view its payment details here.</div>
       <div class="payment-section-title">International payment options</div>
       <div class="payment-method-grid" id="internationalPaymentMethods">
-        <button class="payment-method-card demo" type="button" data-demo-method="Binance Pay"><span class="payment-logo">₿</span><span><strong>Binance Pay</strong><small>Not enabled in Ethiopia</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="Bybit Pay"><span class="payment-logo">B</span><span><strong>Bybit Pay</strong><small>Display option only</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="Solana"><span class="payment-logo">◎</span><span><strong>Solana</strong><small>Display option only</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="PayPal"><span class="payment-logo">P</span><span><strong>PayPal</strong><small>Display option only</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="Visa / Mastercard"><span class="payment-logo">💳</span><span><strong>Visa / Mastercard</strong><small>Display option only</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Binance Pay"><span class="payment-logo">₿</span><span><strong>Binance Pay</strong><small>Display only · Not connected</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Bybit Pay"><span class="payment-logo">B</span><span><strong>Bybit Pay</strong><small>Display only · Not connected</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Solana (SOL)"><span class="payment-logo">◎</span><span><strong>Solana (SOL)</strong><small>Display only · Not connected</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Ethereum (ETH)"><span class="payment-logo">◆</span><span><strong>Ethereum (ETH)</strong><small>Display only · Not connected</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Bitcoin (BTC)"><span class="payment-logo">₿</span><span><strong>Bitcoin (BTC)</strong><small>Display only · Not connected</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="USDT (Tether)"><span class="payment-logo">₮</span><span><strong>USDT (Tether)</strong><small>Display only · Not connected</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="USDC"><span class="payment-logo">$</span><span><strong>USDC</strong><small>Display only · Not connected</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="PayPal"><span class="payment-logo">P</span><span><strong>PayPal</strong><small>Display only · Not connected</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Visa"><span class="payment-logo">V</span><span><strong>Visa</strong><small>Display only · Not connected</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Mastercard"><span class="payment-logo">MC</span><span><strong>Mastercard</strong><small>Display only · Not connected</small></span></button>
       </div>
-      <p class="payment-country-note" id="paymentCountryMessage" aria-live="polite">For Ethiopia, choose Telebirr or CBE when your game administrator has enabled the account. International methods are shown for display only and do not accept payments.</p>
+      <p class="payment-country-note" id="paymentCountryMessage" aria-live="polite">For Ethiopia, choose Telebirr or CBE when your game administrator has enabled the account. The other ten international and crypto options are display-only for now; they do not accept payments.</p>
       <select id="depositMethod" disabled hidden aria-hidden="true"><option value="">Loading payment accounts...</option></select>
-      <div class="deposit-account" id="depositAccount">Loading payment accounts...</div>
       <label for="depositAmount">Amount (ETB)</label>
       <input id="depositAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter amount">
       <label for="depositReference" id="depositReferenceLabel">Transaction reference / ID</label>
@@ -562,6 +567,10 @@ function renderPaymentAccounts() {
     card.append(logo,copy);
     card.addEventListener("click", () => {
       depositMethod.value = account.payment_method;
+      document.querySelectorAll("#internationalPaymentMethods [data-demo-method]").forEach(item => {
+        item.classList.remove("active");
+        item.setAttribute("aria-pressed", "false");
+      });
       updateDepositAccount();
       document.getElementById("paymentCountryMessage").textContent =
         account.payment_method + " selected. Follow the account details below, then submit your transaction reference.";
@@ -1078,8 +1087,16 @@ document.querySelectorAll("#internationalPaymentMethods [data-demo-method]").for
   card.addEventListener("click", () => {
     const method = card.dataset.demoMethod;
     document.getElementById("paymentCountryMessage").textContent =
-      method + " is shown as an international payment option, but it is not connected and cannot accept deposits. For Ethiopia, please select Telebirr or CBE.";
-    document.querySelectorAll("#internationalPaymentMethods [data-demo-method]").forEach(item => item.classList.remove("active"));
+      method + " is a display-only option for now. It is not connected, cannot receive money, and cannot credit your wallet. Choose Telebirr or CBE for deposits.";
+    document.querySelectorAll("#internationalPaymentMethods [data-demo-method]").forEach(item => {
+      const active = item === card;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-pressed", String(active));
+    });
+    document.querySelectorAll("#localPaymentMethods [data-real-method]").forEach(item => {
+      item.classList.remove("active");
+      item.setAttribute("aria-pressed", "false");
+    });
   });
 });
 

@@ -30,41 +30,54 @@ export async function onRequestGet({ request, env }) {
     }
 
     const user = await verifyMegaPowerTelegramUser(initData, env);
-    const query = new URLSearchParams({
-      select: "id,full_name,phone_number",
-      game_id: "eq." + gameId,
+    const user = await verifyMegaPowerTelegramUser(initData, env);
+    const headers = {
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY
+    };
+    const profileQuery = new URLSearchParams({
+      select: "display_name,phone_number",
       telegram_user_id: "eq." + String(user.id),
       limit: "1"
     });
-
-    const response = await fetch(
-      env.SUPABASE_URL + "/rest/v1/participants?" + query.toString(),
-      {
-        method: "GET",
-        headers: {
-          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-          Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY
-        }
-      }
+    const profileResponse = await fetch(
+      env.SUPABASE_URL + "/rest/v1/mega_power_customer_profiles?" + profileQuery.toString(),
+      { headers }
     );
+    const profileRows = await profileResponse.json().catch(() => null);
+    if (!profileResponse.ok) {
+      throw new Error(profileRows?.message || "Could not load your saved customer profile.");
+    }
+    let profile = Array.isArray(profileRows) && profileRows.length ? profileRows[0] : null;
 
-    const responseText = await response.text();
-    let rows = [];
-    try {
-      rows = responseText ? JSON.parse(responseText) : [];
-    } catch {
-      throw new Error("Unexpected response from Supabase.");
+    // Pre-fill an older per-game name if this customer has not yet created a global profile.
+    if (!profile) {
+      const legacyQuery = new URLSearchParams({
+        select: "full_name,phone_number",
+        game_id: "eq." + gameId,
+        telegram_user_id: "eq." + String(user.id),
+        limit: "1"
+      });
+      const legacyResponse = await fetch(
+        env.SUPABASE_URL + "/rest/v1/participants?" + legacyQuery.toString(),
+        { headers }
+      );
+      const legacyRows = await legacyResponse.json().catch(() => null);
+      if (!legacyResponse.ok) {
+        throw new Error(legacyRows?.message || "Could not load your saved player name.");
+      }
+      if (Array.isArray(legacyRows) && legacyRows.length) {
+        profile = {
+          display_name: legacyRows[0].full_name || "",
+          phone_number: legacyRows[0].phone_number || ""
+        };
+      }
     }
 
-    if (!response.ok) {
-      throw new Error(rows?.message || rows?.details || "Could not load your saved player profile.");
-    }
-
-    const profile = Array.isArray(rows) && rows.length ? rows[0] : null;
     return Response.json({
       success: true,
-      exists: Boolean(profile),
-      displayName: profile?.full_name || "",
+      exists: Boolean(profile?.display_name && profile?.phone_number),
+      displayName: profile?.display_name || "",
       phoneNumber: profile?.phone_number || ""
     });
   } catch (error) {
@@ -145,11 +158,9 @@ export async function onRequestPost({ request, env }) {
     // Authenticate the player using either configured Telegram bot.
     const user = await verifyMegaPowerTelegramUser(initData, env);
 
-    // Upsert the participant profile by its existing unique identity:
-    // (game_id, telegram_user_id). This does not reserve numbers or charge
-    // the player's wallet. A later reserve_numbers call reuses this row.
-    const response = await fetch(
-      `${supabaseUrl}/rest/v1/participants?on_conflict=game_id,telegram_user_id`,
+    // Save one global profile so customers do not repeat registration for each game.
+    const profileResponse = await fetch(
+      `${supabaseUrl}/rest/v1/mega_power_customer_profiles?on_conflict=telegram_user_id`,
       {
         method: "POST",
         headers: {
@@ -159,34 +170,47 @@ export async function onRequestPost({ request, env }) {
           Prefer: "resolution=merge-duplicates,return=representation"
         },
         body: JSON.stringify({
-          game_id: gameId,
           telegram_user_id: String(user.id),
+          display_name: playerName,
+          phone_number: normalizedPhone
+        })
+      }
+    );
+    const profileText = await profileResponse.text();
+    let savedProfile = null;
+    try {
+      savedProfile = profileText ? JSON.parse(profileText) : null;
+    } catch {
+      throw new Error("Unexpected response while saving your customer profile.");
+    }
+    if (!profileResponse.ok || !Array.isArray(savedProfile) || !savedProfile.length) {
+      throw new Error(
+        savedProfile?.message ||
+        savedProfile?.details ||
+        "Could not save your customer profile."
+      );
+    }
+
+    // Keep every existing game participant row in sync with the customer's chosen name.
+    const participantUpdate = await fetch(
+      `${supabaseUrl}/rest/v1/participants?telegram_user_id=eq.${encodeURIComponent(String(user.id))}`,
+      {
+        method: "PATCH",
+        headers: {
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+          "Content-Type": "application/json",
+          Prefer: "return=minimal"
+        },
+        body: JSON.stringify({
           full_name: playerName,
           phone_number: normalizedPhone
         })
       }
     );
-
-    const responseText = await response.text();
-    let result = null;
-
-    try {
-      result = responseText ? JSON.parse(responseText) : null;
-    } catch {
-      throw new Error("Unexpected response from Supabase.");
-    }
-
-    if (!response.ok) {
-      throw new Error(
-        result?.message ||
-        result?.details ||
-        result?.hint ||
-        "Could not save your player name."
-      );
-    }
-
-    if (!Array.isArray(result) || result.length === 0) {
-      throw new Error("Your player name could not be saved. Please try again.");
+    if (!participantUpdate.ok) {
+      const updateError = await participantUpdate.json().catch(() => null);
+      throw new Error(updateError?.message || "Profile saved, but existing game names could not be synchronized.");
     }
 
     return Response.json({

@@ -903,6 +903,7 @@ const MEGA_POWER_CUSTOMER_TRANSLATIONS = {
 let megaPowerCustomerLanguage = localStorage.getItem("mega_power_customer_language") || "en";
 const megaPowerLanguageSelect = document.getElementById("customerLanguage");
 const megaPowerOriginalText = new WeakMap();
+const megaPowerLastRenderedText = new WeakMap();
 const megaPowerOriginalAttributes = new WeakMap();
 
 function megaPowerSourceText(value) {
@@ -940,9 +941,13 @@ function megaPowerTranslatePage() {
   let node;
   while ((node = walker.nextNode())) {
     if (node.parentElement?.closest("script,style,option")) continue;
-    if (!megaPowerOriginalText.has(node)) megaPowerOriginalText.set(node, megaPowerSourceText(node.nodeValue));
-    const source = megaPowerOriginalText.get(node);
-    node.nodeValue = megaPowerTranslate(source);
+    const lastRendered = megaPowerLastRenderedText.get(node);
+    if (!megaPowerOriginalText.has(node) || (lastRendered !== undefined && node.nodeValue !== lastRendered)) {
+      megaPowerOriginalText.set(node, megaPowerSourceText(node.nodeValue));
+    }
+    const translated = megaPowerTranslate(megaPowerOriginalText.get(node));
+    if (node.nodeValue !== translated) node.nodeValue = translated;
+    megaPowerLastRenderedText.set(node, translated);
   }
   document.querySelectorAll("input[placeholder], select[aria-label], label[aria-label]").forEach(element => {
     let saved = megaPowerOriginalAttributes.get(element);

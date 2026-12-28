@@ -35,21 +35,33 @@ export async function onRequestPost({ request, env }) {
       env
     );
 
-    const walletUrl =
-      `${supabaseUrl}/rest/v1/wallets` +
-      `?select=balance,currency` +
-      `&telegram_user_id=eq.${user.id}` +
-      `&currency=eq.ETB`;
+    const gameId = String(body.game_id || body.gameId || "").trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(gameId)) {
+      return Response.json({ success: false, error: "A valid game ID is required." }, { status: 400 });
+    }
 
-    const response = await fetch(walletUrl, {
-      method: "GET",
-      headers: {
-        apikey: supabaseKey,
-        Authorization: `Bearer ${supabaseKey}`,
-        "Content-Type": "application/json"
-      }
+    // Resolve the wallet owner from the selected game; never trust a client-supplied admin ID.
+    const gameResponse = await fetch(
+      `${supabaseUrl}/rest/v1/games?select=id,admin_telegram_user_id&id=eq.${encodeURIComponent(gameId)}&limit=1`,
+      { headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` } }
+    );
+    const games = await gameResponse.json();
+    if (!gameResponse.ok) throw new Error(games?.message || "Could not load game.");
+    if (!Array.isArray(games) || !games[0]?.admin_telegram_user_id) {
+      return Response.json({ success: false, error: "Game or administrator wallet owner not found." }, { status: 404 });
+    }
+
+    const walletParams = new URLSearchParams({
+      select: "balance,currency",
+      admin_telegram_user_id: "eq." + String(games[0].admin_telegram_user_id),
+      telegram_user_id: "eq." + String(user.id),
+      currency: "eq.ETB",
+      limit: "1"
     });
-
+    const response = await fetch(
+      `${supabaseUrl}/rest/v1/mega_power_player_wallets?${walletParams}`,
+      { method: "GET", headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}`, "Content-Type": "application/json" } }
+    );
     const result = await response.json();
 
     if (!response.ok) {

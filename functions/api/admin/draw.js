@@ -60,16 +60,23 @@ export async function onRequestPost({ request, env }) {
       await publishState("rolling", [], new Date().toISOString());
     }
 
-    const result = await supabaseRequest(env, "rpc/mega_power_draw_game_winners", {
-      method: "POST",
-      body: JSON.stringify({
-        p_game_id: gameId,
-        p_admin_telegram_user_id: admin.telegramUserId,
-        p_draw_mode: mode
-      })
-    });
+    let result;
+    try {
+      result = await supabaseRequest(env, "rpc/mega_power_draw_game_winners", {
+        method: "POST",
+        body: JSON.stringify({
+          p_game_id: gameId,
+          p_admin_telegram_user_id: admin.telegramUserId,
+          p_draw_mode: mode
+        })
+      });
+    } catch (drawError) {
+      await publishState("idle", []);
+      throw drawError;
+    }
 
     if (!result?.success) {
+      await publishState("idle", []);
       return json({ success: false, error: "The draw could not be completed." }, 400);
     }
     const rawWinners = result.draws || result.winners || [];

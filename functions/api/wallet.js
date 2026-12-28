@@ -7,6 +7,16 @@ import {
   verifyMegaPowerTelegramUser
 } from "../_lib/mega-power-telegram-auth.js";
 
+async function megaPowerFetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await megaPowerFetchWithTimeout(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export async function onRequestPost({ request, env }) {
   try {
     const body = await request.json();
@@ -41,7 +51,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     // Resolve the wallet owner from the selected game; never trust a client-supplied admin ID.
-    const gameResponse = await fetch(
+    const gameResponse = await megaPowerFetchWithTimeout(
       `${supabaseUrl}/rest/v1/games?select=id,admin_telegram_user_id&id=eq.${encodeURIComponent(gameId)}&limit=1`,
       { headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` } }
     );
@@ -58,7 +68,7 @@ export async function onRequestPost({ request, env }) {
       currency: "eq.ETB",
       limit: "1"
     });
-    const response = await fetch(
+    const response = await megaPowerFetchWithTimeout(
       `${supabaseUrl}/rest/v1/mega_power_player_wallets?${walletParams}`,
       { method: "GET", headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}`, "Content-Type": "application/json" } }
     );

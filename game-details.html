@@ -530,6 +530,7 @@ const API = "/api/admin/game-details";
 const params = new URLSearchParams(window.location.search);
 const gameId = params.get("game_id");
 
+let adminGameRefreshTimer = null;
 let currentGame = null;
 let currentSlots = [];
 let currentParticipants = [];
@@ -1185,6 +1186,16 @@ async function toggleManualDraw() {
     showError("No eligible numbers remain.");
     return;
   }
+  try {
+    await apiRequest("/api/admin/draw", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ game_id: gameId, mode: "manual", action: "begin" })
+    });
+  } catch (error) {
+    showError(error.message || "Could not start the shared Manual Draw.");
+    return;
+  }
   showDrawNumber("—", "Numbers are rotating", "Press STOP to let the server select the next winner.");
   manualRollTimer = setInterval(() => {
     const next = pool[Math.floor(Math.random() * pool.length)];
@@ -1659,6 +1670,16 @@ async function initialize() {
       showError("Game loaded, but live-draw status could not be checked: " +
         (liveDrawError.message || "Please refresh to try again."));
     }
+
+    if (adminGameRefreshTimer) clearInterval(adminGameRefreshTimer);
+    adminGameRefreshTimer = setInterval(async () => {
+      if (drawBusy || manualRollTimer || document.visibilityState === "hidden") return;
+      try {
+        await refreshGame();
+      } catch (refreshError) {
+        console.warn("Automatic game refresh failed:", refreshError);
+      }
+    }, 3500);
 
   } catch (error) {
     document.getElementById("loading").hidden = true;

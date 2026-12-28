@@ -383,6 +383,16 @@ function applyNumberArrangement() {
   grid.style.gridTemplateColumns = "repeat(" + groupSize + ", minmax(0, calc((100% - 32px) / 5)))";
 }
 
+async function megaPowerCustomerFetchWithTimeout(url, options = {}, timeoutMs = 40000) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 function initData() {
   return tg?.initData || "";
 }
@@ -882,9 +892,10 @@ async function loadNumbers() {
   }
 
   try {
-    const response = await fetch(
+    const response = await megaPowerCustomerFetchWithTimeout(
       "/api/numbers?game_id=" + encodeURIComponent(gameId),
-      { method: "GET", cache: "no-store" }
+      { method: "GET", cache: "no-store" },
+      40000
     );
 
     const result = await response.json();
@@ -1011,11 +1022,11 @@ async function loadWallet() {
   walletBalance.textContent = "Loading...";
 
   try {
-    const response = await fetch("/api/wallet", {
+    const response = await megaPowerCustomerFetchWithTimeout("/api/wallet", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({initData: data, game_id: gameId})
-    });
+    }, 15000);
 
     const result = await response.json();
     if (!response.ok || !result.success) {

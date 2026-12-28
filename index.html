@@ -67,6 +67,23 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .wallet-label{font-size:12px;color:#91a2bb}
 .wallet-value{font-size:25px;font-weight:800;color:#55dca7;margin-top:6px}
 .refresh-wallet{background:transparent;border:1px solid #39516e;color:#b8c6d8;border-radius:8px;padding:7px 10px;margin-top:10px;cursor:pointer;font-size:12px}
+.profile-trigger{background:#14243a;border:1px solid #36506e;color:#f4f7fb;border-radius:11px;padding:10px 14px;font-size:13px;font-weight:800;cursor:pointer}
+.profile-trigger:hover{border-color:#55dca7;background:#18364a}
+.profile-overlay{position:fixed;inset:0;z-index:1000;background:rgba(3,8,16,.82);backdrop-filter:blur(9px);display:flex;align-items:center;justify-content:center;padding:18px}
+.profile-overlay[hidden]{display:none}
+.profile-modal{width:min(100%,480px);max-height:min(92vh,850px);overflow:auto;background:linear-gradient(155deg,#172941,#0d1728);border:1px solid #385273;border-radius:22px;padding:22px;box-shadow:0 24px 90px rgba(0,0,0,.45)}
+.profile-modal-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.profile-modal h2{font-size:23px;margin:9px 0}
+.profile-close{background:#0b1727;border:1px solid #385273;color:white;border-radius:10px;width:36px;height:36px;font-size:23px;cursor:pointer}
+.profile-fields label,.profile-deposit label{display:block;color:#b6c6d9;font-size:12px;margin:13px 0 6px}
+.profile-fields input,.profile-deposit input,.profile-deposit select{width:100%;background:#0b1727;border:1px solid #39516e;color:#f4f7fb;border-radius:10px;padding:13px;font-size:15px;outline:none}
+.profile-fields input:focus,.profile-deposit input:focus,.profile-deposit select:focus{border-color:#55dca7;box-shadow:0 0 0 3px rgba(85,220,167,.12)}
+.profile-divider{height:1px;background:#2b405b;margin:22px 0}
+.profile-deposit h3{margin:0 0 7px;font-size:17px}
+.profile-deposit .deposit-account{margin-top:10px}
+.profile-deposit .hint{margin:8px 0}
+.profile-deposit .deposit-submit{margin-top:14px}
+.profile-deposit[hidden]{display:none}
 .name-box h3,.deposit-box h3{font-size:14px;margin:0 0 8px}
 .name-box label,.deposit-box label{display:block;color:#a9bad0;font-size:12px;margin:10px 0 5px}
 .name-box input,.deposit-box input,.deposit-box select{width:100%;background:#101e32;border:1px solid #39516e;color:#f4f7fb;border-radius:8px;padding:11px;font-size:14px}
@@ -91,6 +108,7 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 <header>
   <div class="brand">MEGA <span>POWER</span></div>
   <div class="tag">NUMBER GAME</div>
+  <button class="profile-trigger" id="openProfile" type="button" aria-label="Open profile">👤 <span id="profileButtonLabel">Profile</span></button>
   <label class="language-control" for="customerLanguage" aria-label="Choose language">
     <span aria-hidden="true">🌐</span>
     <select id="customerLanguage" aria-label="Choose language">
@@ -157,35 +175,6 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 </section>
 
 <aside class="panel summary">
-  <h2>Your account</h2>
-  <p class="hint">Your balance works across all games.</p>
-
-  <div class="name-box">
-    <h3>Your player name</h3>
-    <p class="hint">Choose a short name to display under your numbers. You can change it later.</p>
-    <label for="playerDisplayName">Display name (2–20 characters)</label>
-    <input id="playerDisplayName" type="text" minlength="2" maxlength="20" autocomplete="nickname" placeholder="Enter your player name">
-    <button class="name-submit" id="savePlayerName" type="button">Save / Update Name</button>
-    <div class="name-message" id="nameMessage" aria-live="polite">Choose your name before purchasing numbers.</div>
-  </div>
-
-  <div class="deposit-box">
-    <h3>Deposit to your wallet</h3>
-    <p class="hint">Send money to this game's admin account, then submit your transaction reference.</p>
-    <label for="depositMethod">Payment method</label>
-    <select id="depositMethod" disabled>
-      <option value="">Loading payment accounts...</option>
-    </select>
-    <div class="deposit-account" id="depositAccount">Loading payment accounts...</div>
-    <label for="depositAmount">Amount (ETB)</label>
-    <input id="depositAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter amount">
-    <label for="depositReference" id="depositReferenceLabel">Transaction reference / ID</label>
-    <input id="depositReference" type="text" maxlength="500" autocomplete="off" placeholder="Enter transaction reference">
-    <div class="hint" id="depositReferenceHint">Enter the transaction reference from your receipt.</div>
-    <button class="deposit-submit" id="submitDeposit" type="button" disabled>Submit deposit</button>
-    <div class="deposit-message" id="depositMessage" aria-live="polite">Payment accounts will appear when the game loads.</div>
-  </div>
-
   <h2>Your selection</h2>
   <p class="hint">Review before purchasing.</p>
   <div class="summary-row"><span>Selected numbers</span><strong id="count">0</strong></div>
@@ -202,6 +191,42 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
   <div id="liveViewerAudio"></div>
 </section>
 <footer>MEGA POWER · Built for a simple, clear game experience</footer>
+</div>
+
+<div class="profile-overlay" id="profileOverlay" hidden>
+  <section class="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <div class="profile-modal-head">
+      <div>
+        <div class="eyebrow">YOUR MEGA POWER ACCOUNT</div>
+        <h2 id="profileModalTitle">Create your player profile</h2>
+        <p class="hint" id="profileModalHint">Enter your name and phone number once to join games.</p>
+      </div>
+      <button class="profile-close" id="closeProfile" type="button" aria-label="Close profile">×</button>
+    </div>
+    <div class="profile-fields">
+      <label for="playerDisplayName">Your player name</label>
+      <input id="playerDisplayName" type="text" minlength="2" maxlength="20" autocomplete="nickname" placeholder="Enter your name">
+      <label for="profilePhone">Phone number</label>
+      <input id="profilePhone" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="+251 9XX XXX XXX">
+      <button class="name-submit" id="savePlayerName" type="button">Save profile</button>
+      <div class="name-message" id="nameMessage" aria-live="polite"></div>
+    </div>
+    <div class="profile-deposit" id="profileDeposit" hidden>
+      <div class="profile-divider"></div>
+      <h3>Wallet deposit</h3>
+      <p class="hint">Add money to your wallet from your administrator's payment account.</p>
+      <label for="depositMethod">Payment method</label>
+      <select id="depositMethod" disabled><option value="">Loading payment accounts...</option></select>
+      <div class="deposit-account" id="depositAccount">Loading payment accounts...</div>
+      <label for="depositAmount">Amount (ETB)</label>
+      <input id="depositAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter amount">
+      <label for="depositReference" id="depositReferenceLabel">Transaction reference / ID</label>
+      <input id="depositReference" type="text" maxlength="500" autocomplete="off" placeholder="Enter transaction reference">
+      <div class="hint" id="depositReferenceHint">Enter the transaction reference from your receipt.</div>
+      <button class="deposit-submit" id="submitDeposit" type="button" disabled>Submit deposit</button>
+      <div class="deposit-message" id="depositMessage" aria-live="polite">Payment accounts will appear when the game loads.</div>
+    </div>
+  </section>
 </div>
 
 <script>
@@ -246,6 +271,7 @@ let walletBalanceEtb = null;
 let exchangeRateEtbPerUsd = null;
 let exchangeRateDate = null;
 let displayCurrency = localStorage.getItem("mega_power_customer_currency") === "USD" ? "USD" : "ETB";
+let profileSaved = false;
 
 const groups = document.getElementById("groups");
 const continueButton = document.getElementById("continue");
@@ -618,12 +644,28 @@ async function loadPlayerProfile() {
     }
 
     // Do not overwrite text the player has already started entering.
-    if (result.exists && result.displayName && !playerDisplayName.value.trim()) {
+    if (result.exists && result.displayName) {
       playerDisplayName.value = result.displayName;
-      nameMessage.textContent = "Welcome back. Your saved player name has been loaded.";
+      document.getElementById("profilePhone").value = result.phoneNumber || "";
+      document.getElementById("profileButtonLabel").textContent = result.displayName;
+      document.getElementById("profileDeposit").hidden = false;
+      document.getElementById("profileModalTitle").textContent = "Your profile";
+      document.getElementById("profileModalHint").textContent = "Edit your name or phone number whenever you need.";
+      document.getElementById("profileOverlay").hidden = true;
+      document.getElementById("openProfile").hidden = false;
+      profileSaved = true;
+    } else {
+      profileSaved = false;
+      document.getElementById("profileModalTitle").textContent = "Create your player profile";
+      document.getElementById("profileModalHint").textContent = "Enter your name and phone number once to join games.";
+      document.getElementById("profileDeposit").hidden = true;
+      document.getElementById("profileOverlay").hidden = false;
+      document.getElementById("openProfile").hidden = true;
     }
   } catch (error) {
-    nameMessage.textContent = "Could not restore your saved name: " + error.message;
+    nameMessage.textContent = "Could not restore your profile: " + error.message;
+    document.getElementById("profileOverlay").hidden = false;
+    document.getElementById("openProfile").hidden = true;
   }
 }
 
@@ -670,6 +712,11 @@ savePlayerNameButton.addEventListener("click", async () => {
     nameMessage.textContent = "Choose a valid name between 2 and 20 characters.";
     return;
   }
+  const phoneNumber = document.getElementById("profilePhone").value.trim();
+  if (!/^\\+?[0-9][0-9\\s()\\-]{6,18}$/.test(phoneNumber)) {
+    nameMessage.textContent = "Enter a valid phone number with country code.";
+    return;
+  }
 
   if (!gameId) {
     nameMessage.textContent = "Game link is missing its game ID.";
@@ -683,7 +730,7 @@ savePlayerNameButton.addEventListener("click", async () => {
     const response = await fetch("/api/player-name", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({initData: data, displayName, game_id: gameId})
+      body: JSON.stringify({initData: data, displayName, phoneNumber: document.getElementById("profilePhone").value.trim(), game_id: gameId})
     });
 
     const result = await response.json();
@@ -692,8 +739,17 @@ savePlayerNameButton.addEventListener("click", async () => {
       throw new Error(result.error || "Could not update your name.");
     }
 
-    nameMessage.textContent = "Your player name has been updated.";
+    nameMessage.textContent = "Your profile has been saved.";
+    profileSaved = true;
+    document.getElementById("profileButtonLabel").textContent = displayName;
+    document.getElementById("profileDeposit").hidden = false;
+    document.getElementById("profileModalTitle").textContent = "Your profile";
+    document.getElementById("profileModalHint").textContent = "Edit your name or phone number whenever you need.";
+    document.getElementById("openProfile").hidden = false;
     await loadNumbers();
+    if (!document.getElementById("profileOverlay").dataset.openedFromButton) {
+      document.getElementById("profileOverlay").hidden = true;
+    }
   } catch (error) {
     nameMessage.textContent = error.message;
   } finally {
@@ -702,6 +758,21 @@ savePlayerNameButton.addEventListener("click", async () => {
   }
 });
 
+document.getElementById("openProfile").addEventListener("click", () => {
+  document.getElementById("profileOverlay").dataset.openedFromButton = "true";
+  document.getElementById("profileOverlay").hidden = false;
+});
+document.getElementById("closeProfile").addEventListener("click", () => {
+  if (profileSaved) document.getElementById("profileOverlay").hidden = true;
+});
+document.getElementById("profileOverlay").addEventListener("click", event => {
+  if (event.target.id === "profileOverlay" && profileSaved) {
+    document.getElementById("profileOverlay").hidden = true;
+  }
+});
+document.getElementById("profileOverlay").addEventListener("keydown", event => {
+  if (event.key === "Escape" && profileSaved) document.getElementById("profileOverlay").hidden = true;
+});
 depositMethod.addEventListener("change", updateDepositAccount);
 
 submitDepositButton.addEventListener("click", async () => {
@@ -795,6 +866,12 @@ continueButton.addEventListener("click", async () => {
 
   if (!data) {
     alert("Please open the Mini App using your Telegram bot.");
+    return;
+  }
+
+  if (!profileSaved) {
+    document.getElementById("profileOverlay").hidden = false;
+    nameMessage.textContent = "Save your profile before choosing numbers.";
     return;
   }
 

@@ -189,6 +189,11 @@ export async function onRequestPost({ request, env }) {
       return json({ success: true, telegram_username: username });
     }
 
+    return json({
+      success: false,
+      error: "Administrators cannot reserve player numbers. Players must reserve their own numbers in the customer game."
+    }, 403);
+
     const gameId = String(body?.game_id || "").trim();
     const playerId = String(body?.player_telegram_user_id || "").trim();
     const playerName = String(body?.player_name || "").trim();

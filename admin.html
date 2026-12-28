@@ -225,6 +225,7 @@
   <div class="top-actions">
     <button class="success hidden" id="gameManagerBtn"
       onclick="openGameManager()">Game Manager</button>
+    <button class="secondary" id="deviceSetupToggle" onclick="toggleDeviceSetup()">Payment Phone</button>
 
     <button class="secondary" id="refreshBtn"
       onclick="refreshDashboard()">Refresh</button>
@@ -244,9 +245,20 @@
   <section id="dashboard">
 
     <div class="card">
-      <h2>Welcome</h2>
-      <div id="adminInfo" class="muted"></div>
-      <div id="ownerLabel" class="brand"></div>
+      <div class="dashboard-intro">
+        <div>
+          <h2 id="welcomeAdminName">Welcome</h2>
+          <div id="adminInfo" class="muted"></div>
+          <div id="ownerLabel" class="brand"></div>
+        </div>
+        <button type="button" class="secondary" onclick="toggleAdminProfile()">Edit Name</button>
+      </div>
+      <form id="adminProfileForm" class="hidden" style="margin-top:14px;">
+        <label for="adminDisplayName">Your display name</label>
+        <input type="text" id="adminDisplayName" minlength="2" maxlength="40" placeholder="How should we welcome you?" required>
+        <button type="submit" class="success" id="saveAdminProfileBtn">Save Name</button>
+        <button type="button" class="secondary" onclick="toggleAdminProfile(false)">Cancel</button>
+      </form>
     </div>
 
     <div id="ownerFreeAccessCard" class="card hidden">
@@ -325,162 +337,63 @@
       </div>
     </section>
 
-    <!-- MEGA POWER PAYMENT DEVICE MANAGEMENT -->
-    <section class="card admin-tab-panel" data-admin-tab="payments" id="paymentDevicesCard">
-      <h2>Payment Devices</h2>
-
-      <p class="muted">
-        Register the phone that receives your payment SMS notifications.
-        Each registered phone has its own private authentication secret.
-      </p>
-
+    <!-- Simple phone setup; device secrets are never listed. -->
+    <section class="card hidden" id="deviceSetupCard">
+      <h2>Payment Phone Setup</h2>
+      <p class="muted">Connect the phone that receives payment SMS messages. Secrets are shown only when first created or replaced.</p>
       <form id="registerDeviceForm">
-        <label for="deviceLabel">Phone / Device Name</label>
-        <input type="text" id="deviceLabel" maxlength="60"
-          minlength="2" placeholder="Example: My Telebirr Phone" required>
-
-        <button type="submit" id="registerDeviceBtn">
-          Register Payment Phone
-        </button>
+        <label for="deviceLabel">Phone name</label>
+        <input type="text" id="deviceLabel" maxlength="60" minlength="2" placeholder="Example: Main Payment Phone" required>
+        <button type="submit" id="registerDeviceBtn">Connect Phone</button>
       </form>
-
-      <div id="newDeviceSecretCard" class="hidden">
-        <div class="notice">
-          <strong>Important:</strong> This device secret is shown only once.
-          Copy and save it in MacroDroid before closing this page.
-          If you lose it, revoke this device and register a new one.
+      <div class="top-actions" style="margin-top:12px;">
+        <div style="flex:1;min-width:180px;">
+          <label for="rotateDeviceSelect">Replace secret for a connected phone</label>
+          <select id="rotateDeviceSelect"><option value="">No connected phone selected</option></select>
         </div>
-
-        <h3>New Device Secret</h3>
+        <button type="button" class="warning" id="rotateDeviceBtn" onclick="rotatePaymentDeviceSecret()">Replace Secret</button>
+        <button type="button" class="secondary" id="refreshDevicesBtn" onclick="loadPaymentDevices()">Refresh</button>
+      </div>
+      <div id="newDeviceSecretCard" class="hidden">
+        <div class="notice"><strong>Save this now.</strong> The old secret stops working when replaced. This new secret cannot be displayed again after you close this panel.</div>
+        <h3>Device Secret</h3>
         <div id="newDeviceSecret" class="device-secret"></div>
-
-        <button class="success" onclick="copyDeviceSecret()">
-          Copy Device Secret
-        </button>
-
-        <h3>MacroDroid Webhook URL</h3>
+        <button class="success" onclick="copyDeviceSecret()">Copy Secret</button>
+        <h3>Webhook URL</h3>
         <div id="newDeviceUrl" class="device-url"></div>
-
-        <button class="success" onclick="copyDeviceUrl()">
-          Copy Webhook URL
-        </button>
-
-        <p class="muted">
-          In MacroDroid, use this URL for the HTTP GET request.
-          Map the received SMS text to the <strong>sms</strong> query
-          parameter. Keep the generated secret unchanged.
-        </p>
-
-        <button class="secondary" onclick="hideNewDeviceSecret()">
-          I Have Saved the Secret
-        </button>
+        <button class="success" onclick="copyDeviceUrl()">Copy URL</button>
+        <button class="secondary" onclick="hideNewDeviceSecret()">Close Secret</button>
       </div>
-
-      <hr style="border-color:#27334d;margin:20px 0;">
-
-      <div class="top-actions">
-        <h3 style="margin-right:auto;">Your Registered Phones</h3>
-        <button class="secondary" id="refreshDevicesBtn"
-          onclick="loadPaymentDevices()">Refresh Devices</button>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Device Name</th>
-              <th>Status</th>
-              <th>Registered</th>
-              <th>Last Seen</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="deviceRows">
-            <tr><td colspan="5">Loading registered devices...</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <p class="muted">
-        Revoking a device immediately prevents that phone's secret from
-        authenticating future webhook requests.
-      </p>
+      <table class="hidden"><tbody id="deviceRows"></tbody></table>
     </section>
 
-    <!-- MEGA POWER PAYMENT RECEIVING ACCOUNTS -->
+    <!-- Simple receiving account setup; account details stay off the dashboard. -->
     <section class="card admin-tab-panel" data-admin-tab="payments" id="paymentAccountsCard">
-      <h2>Payment Receiving Accounts</h2>
-
-      <p class="muted">
-        Add the Telebirr and CBE accounts where players should send
-        their deposits. Only your active accounts should be displayed
-        to players in your games.
-      </p>
-
-      <form id="paymentAccountForm">
+      <div class="dashboard-intro">
+        <div>
+          <h2>Your Payment Receiving Account</h2>
+          <p class="muted">Players will use your saved account when they deposit. Your account details are not displayed here.</p>
+          <div id="paymentAccountSummary" class="notice">Checking your saved receiving accounts...</div>
+        </div>
+        <div class="top-actions">
+          <button type="button" class="secondary" id="refreshPaymentAccountsBtn" onclick="loadPaymentAccounts()">Refresh Account</button>
+          <button type="button" class="success" id="showPaymentAccountFormBtn" onclick="togglePaymentAccountForm(true)">Add Receiving Account</button>
+        </div>
+      </div>
+      <form id="paymentAccountForm" class="hidden" style="margin-top:16px;">
         <input type="hidden" id="paymentAccountId">
-
         <label for="paymentMethod">Payment Method</label>
-        <select id="paymentMethod" required>
-          <option value="Telebirr">Telebirr</option>
-          <option value="CBE">CBE</option>
-        </select>
-
+        <select id="paymentMethod" required><option value="Telebirr">Telebirr</option><option value="CBE">CBE</option></select>
         <label for="accountHolderName">Account Holder Name</label>
-        <input type="text" id="accountHolderName"
-          maxlength="120" placeholder="Account holder name" required>
-
+        <input type="text" id="accountHolderName" maxlength="120" placeholder="Account holder name" required>
         <label for="accountIdentifier">Account Number / Phone Number</label>
-        <input type="text" id="accountIdentifier"
-          maxlength="100"
-          placeholder="Account number or Telebirr phone number" required>
-
+        <input type="text" id="accountIdentifier" maxlength="100" placeholder="Account number or Telebirr phone number" required>
         <label for="accountLabel">Account Label (Optional)</label>
-        <input type="text" id="accountLabel"
-          maxlength="80" placeholder="Example: Main Telebirr Account">
-
-        <button type="submit" id="savePaymentAccountBtn">
-          Save Receiving Account
-        </button>
-
-        <button type="button" class="secondary hidden"
-          id="cancelPaymentAccountEditBtn"
-          onclick="cancelPaymentAccountEdit()">
-          Cancel Edit
-        </button>
+        <input type="text" id="accountLabel" maxlength="80" placeholder="Example: Main Account">
+        <button type="submit" id="savePaymentAccountBtn">Save Receiving Account</button>
+        <button type="button" class="secondary" onclick="togglePaymentAccountForm(false)">Cancel</button>
       </form>
-
-      <hr style="border-color:#27334d;margin:20px 0;">
-
-      <div class="top-actions">
-        <h3 style="margin-right:auto;">Your Receiving Accounts</h3>
-        <button type="button" class="secondary"
-          id="refreshPaymentAccountsBtn"
-          onclick="loadPaymentAccounts()">Refresh Accounts</button>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Method</th>
-              <th>Account Holder</th>
-              <th>Account Number</th>
-              <th>Label</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="paymentAccountRows">
-            <tr><td colspan="6">Loading receiving accounts...</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <p class="muted">
-        Deactivating an account hides it from players. It does not delete
-        the account or historical payment records.
-      </p>
+      <div class="hidden"><tbody id="paymentAccountRows"></tbody></div>
     </section>
 
     <!-- ADMIN CREATION -->
@@ -488,6 +401,10 @@
       <h2>Add Administrator</h2>
 
       <form id="addAdminForm">
+        <label>Administrator Name</label>
+        <input type="text" id="newAdminDisplayName" minlength="2" maxlength="40"
+          placeholder="Name to show in their welcome message" required>
+
         <label>Administrator Telegram User ID</label>
         <input type="number" id="newTelegramId" min="1"
           step="1" placeholder="Enter Telegram user ID" required>
@@ -547,6 +464,7 @@
         <table>
           <thead>
             <tr>
+              <th>Name</th>
               <th>Telegram ID</th>
               <th>Role</th>
               <th>Status</th>
@@ -1421,7 +1339,7 @@ async function loadAdmins() {
     if (!result.administrators.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 6;
+      cell.colSpan = 7;
       cell.textContent = "No administrators found.";
       row.appendChild(cell);
       tbody.appendChild(row);
@@ -1458,6 +1376,7 @@ async function loadAdmins() {
         return td;
       }
 
+      cell(admin.display_name || ("Administrator " + admin.telegram_user_id));
       cell(admin.telegram_user_id);
       cell(admin.role_name);
 
@@ -1587,6 +1506,7 @@ document.getElementById("addAdminForm").addEventListener(
     event.preventDefault();
 
     const telegramId = document.getElementById("newTelegramId").value;
+    const displayName = document.getElementById("newAdminDisplayName").value.trim();
     const roleKey = document.getElementById("newRole").value;
 
     try {
@@ -1594,6 +1514,7 @@ document.getElementById("addAdminForm").addEventListener(
         method: "POST",
         body: JSON.stringify({
           telegram_user_id: telegramId,
+          display_name: displayName,
           role_key: roleKey
         })
       });

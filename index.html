@@ -175,6 +175,7 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
     <input id="playerGroupSize" type="number" min="1" max="1000" step="1" value="10" inputmode="numeric" aria-label="Change how many number slots are in each group" style="width:76px;background:#101e32;border:1px solid #39516e;color:#f4f7fb;border-radius:8px;padding:9px 12px;font-size:13px">
     <label for="playerGroupView" style="font-size:13px;font-weight:800;color:#70e1ad">View group</label>
     <select id="playerGroupView" aria-label="Choose which group of numbers to view" style="background:#101e32;border:1px solid #39516e;color:#f4f7fb;border-radius:8px;padding:9px 12px;font-size:13px"></select>
+    <span id="groupRangeLabel" style="font-size:12px;color:#91a2bb;width:100%">Loading number range…</span>
   </div>
   <div class="groups" id="groups"></div>
 </section>
@@ -350,6 +351,9 @@ function renderGroupControls() {
   }
 
   playerGroupView.value = String(activeGroup);
+  const range = getVisibleGroupRange();
+  document.getElementById("groupRangeLabel").textContent =
+    "Showing numbers " + range.start + "–" + range.end + " of " + capacity;
 }
 
 function initData() {
@@ -448,7 +452,8 @@ function renderBoard() {
     const status = numberStatus.get(n);
     const playerLabel = button.querySelector(".num-player");
     const range = getVisibleGroupRange();
-    button.style.display = n >= range.start && n <= range.end ? "" : "none";
+    // Use the native hidden property so the active group's slots remain visible reliably.
+    button.hidden = n < range.start || n > range.end;
 
     button.className = "num";
     playerLabel.textContent = numberNames.get(n) || "";
@@ -627,9 +632,6 @@ async function loadNumbers() {
 
     game = result.game;
     capacity = Number(game.total_numbers);
-    groupCount = Math.min(5, capacity);
-    activeGroup = 1;
-    renderGroupControls();
     price = Number(game.entry_fee);
 
     if (

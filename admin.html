@@ -269,7 +269,6 @@
     <nav class="admin-nav" id="adminNav" aria-label="Admin sections">
       <button type="button" class="active-tab" id="overviewTabButton" data-admin-tab="overview" onclick="switchAdminTab('overview')">Overview & Wallet</button>
       <button type="button" id="depositsTabButton" data-admin-tab="deposits" onclick="switchAdminTab('deposits')">Deposit</button>
-      <button type="button" data-admin-tab="payments" onclick="switchAdminTab('payments')">Receiving Account</button>
       <button type="button" class="hidden" id="adminsTabButton" data-admin-tab="admins" onclick="switchAdminTab('admins')">Administrators</button>
     </nav>
 
@@ -369,7 +368,7 @@
     </section>
 
     <!-- Simple receiving account setup; account details stay off the dashboard. -->
-    <section class="card admin-tab-panel" data-admin-tab="payments" id="paymentAccountsCard">
+    <section class="card admin-tab-panel" data-admin-tab="overview" id="paymentAccountsCard">
       <div class="dashboard-intro">
         <div>
           <h2>Your Payment Receiving Account</h2>
@@ -668,7 +667,7 @@ async function api(url, options = {}) {
 // MEGA POWER ADMIN SIMPLE TOP NAVIGATION
 // -----------------------------------------------------
 function switchAdminTab(tab) {
-  const allowedTabs = ["overview", "deposits", "payments", "admins"];
+  const allowedTabs = ["overview", "deposits", "admins"];
   if (!allowedTabs.includes(tab)) tab = "overview";
 
   if (tab === "admins" && !canManageAdmins) tab = "overview";

@@ -225,7 +225,7 @@
   <div class="top-actions">
     <button class="success hidden" id="gameManagerBtn"
       onclick="openGameManager()">Game Manager</button>
-    <button class="secondary" id="deviceSetupToggle" onclick="toggleDeviceSetup()">Payment Phone</button>
+    <button class="secondary" id="deviceSetupToggle" onclick="toggleDeviceSetup()">Device Secret</button>
 
     <button class="secondary" id="refreshBtn"
       onclick="refreshDashboard()">Refresh</button>
@@ -339,8 +339,8 @@
 
     <!-- Simple phone setup; device secrets are never listed. -->
     <section class="card hidden" id="deviceSetupCard">
-      <h2>Payment Phone Setup</h2>
-      <p class="muted">Connect the phone that receives payment SMS messages. Secrets are shown only when first created or replaced.</p>
+      <h2>Payment Phone &amp; Secret</h2>
+      <p class="muted">Connect your payment phone here. If you lose its secret, replace it here; the old secret cannot be recovered and will stop working.</p>
       <form id="registerDeviceForm">
         <label for="deviceLabel">Phone name</label>
         <input type="text" id="deviceLabel" maxlength="60" minlength="2" placeholder="Example: Main Payment Phone" required>
@@ -348,10 +348,10 @@
       </form>
       <div class="top-actions" style="margin-top:12px;">
         <div style="flex:1;min-width:180px;">
-          <label for="rotateDeviceSelect">Replace secret for a connected phone</label>
+          <label for="rotateDeviceSelect">Choose a phone to replace its secret</label>
           <select id="rotateDeviceSelect"><option value="">No connected phone selected</option></select>
         </div>
-        <button type="button" class="warning" id="rotateDeviceBtn" onclick="rotatePaymentDeviceSecret()">Replace Secret</button>
+        <button type="button" class="warning" id="rotateDeviceBtn" onclick="rotatePaymentDeviceSecret()">Recover / Replace Secret</button>
         <button type="button" class="secondary" id="refreshDevicesBtn" onclick="loadPaymentDevices()">Refresh</button>
       </div>
       <div id="newDeviceSecretCard" class="hidden">

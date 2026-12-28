@@ -685,7 +685,7 @@ async function loadWallet() {
     const response = await fetch("/api/wallet", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({initData: data})
+      body: JSON.stringify({initData: data, game_id: gameId})
     });
 
     const result = await response.json();

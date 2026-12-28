@@ -505,6 +505,7 @@ function toggleAdminProfile(show) {
   const shouldShow = typeof show === "boolean"
     ? show
     : form.classList.contains("hidden");
+  if (!shouldShow && currentAdmin?.has_custom_display_name === false) return;
   form.classList.toggle("hidden", !shouldShow);
   if (shouldShow) {
     document.getElementById("adminDisplayName").value =
@@ -528,6 +529,7 @@ document.getElementById("adminProfileForm").addEventListener("submit", async eve
       body: JSON.stringify({ display_name: displayName })
     });
     currentAdmin.display_name = result.display_name || displayName;
+    currentAdmin.has_custom_display_name = true;
     document.getElementById("welcomeAdminName").textContent =
       "Welcome, " + currentAdmin.display_name;
     toggleAdminProfile(false);

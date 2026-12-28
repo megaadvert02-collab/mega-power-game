@@ -318,7 +318,8 @@ playerGroupSizeInput.addEventListener("change", () => {
 function applyNumberArrangement() {
   const grid = groups.querySelector(".numbers");
   if (!grid) return;
-  grid.style.gridTemplateColumns = "repeat(" + groupSize + ", minmax(0, 1fr))";
+  // Keep each number tile at its original five-column width; only change the row arrangement.
+  grid.style.gridTemplateColumns = "repeat(" + groupSize + ", minmax(0, calc((100% - 32px) / 5)))";
 }
 
 function initData() {

@@ -1695,13 +1695,14 @@ async function initialize() {
 
     if (adminGameRefreshTimer) clearInterval(adminGameRefreshTimer);
     adminGameRefreshTimer = setInterval(async () => {
-      if (drawBusy || manualRollTimer || document.visibilityState === "hidden") return;
+      if (drawBusy || manualRollTimer || liveDrawSession?.status === "live" ||
+          document.visibilityState === "hidden") return;
       try {
         await refreshGame();
       } catch (refreshError) {
         console.warn("Automatic game refresh failed:", refreshError);
       }
-    }, 3500);
+    }, 1500);
 
   } catch (error) {
     document.getElementById("loading").hidden = true;

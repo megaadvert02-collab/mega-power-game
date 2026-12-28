@@ -29,21 +29,45 @@ export async function notifyMegaPowerWinners(env, gameId, winners) {
   let sent = 0;
   let skipped = 0;
   for (const winner of list) {
-    const telegramId = String(
-      winner.player_telegram_user_id ||
-      winner.telegram_user_id ||
-      winner.winner_telegram_user_id ||
+    let winnerDetails = winner || {};
+    let telegramId = String(
+      winnerDetails.player_telegram_user_id ||
+      winnerDetails.telegram_user_id ||
+      winnerDetails.winner_telegram_user_id ||
       ""
     ).trim();
+
+    // The live-draw RPC intentionally returns a compact winner object;
+    // retrieve the persisted Telegram ID from the authoritative draw row.
+    if (!telegramId && env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) {
+      try {
+        const winnerQuery = new URLSearchParams({
+          game_id: "eq." + gameId,
+          select: "player_telegram_user_id,winner_name,winning_number,place,prize_amount",
+          limit: "1"
+        });
+        if (winnerDetails.place != null) winnerQuery.set("place", "eq." + winnerDetails.place);
+        else if (winnerDetails.winning_number != null) winnerQuery.set("winning_number", "eq." + winnerDetails.winning_number);
+        const lookup = await fetch(
+          String(env.SUPABASE_URL).replace(/\\/$/, "") + "/rest/v1/mega_power_game_draw_results?" + winnerQuery,
+          { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY, Accept: "application/json" } }
+        );
+        if (lookup.ok) {
+          const rows = await lookup.json();
+          if (rows?.[0]) winnerDetails = { ...rows[0], ...winnerDetails };
+          telegramId = String(winnerDetails.player_telegram_user_id || "").trim();
+        }
+      } catch {}
+    }
     if (!/^[1-9]\d{0,19}$/.test(telegramId)) {
       skipped++;
       continue;
     }
 
-    const name = String(winner.winner_name || winner.full_name || winner.player_name || "Player").slice(0, 80);
-    const place = Number(winner.place || winner.winner_place || 0);
-    const number = winner.winning_number ?? winner.number ?? "—";
-    const prize = Number(winner.prize_amount || 0);
+    const name = String(winnerDetails.winner_name || winnerDetails.full_name || winnerDetails.player_name || "Player").slice(0, 80);
+    const place = Number(winnerDetails.place || winnerDetails.winner_place || 0);
+    const number = winnerDetails.winning_number ?? winnerDetails.number ?? "—";
+    const prize = Number(winnerDetails.prize_amount || 0);
     const message =
       "🏆 Congratulations, " + name + "!\n\n" +
       "You are an official winner in " + gameName + ".\n" +

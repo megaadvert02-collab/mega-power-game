@@ -102,7 +102,8 @@ export async function onRequestGet({ request, env }) {
       assignments,
       roles,
       owners,
-      wallets
+      wallets,
+      profiles
     ] = await Promise.all([
       supabaseRequest(
         env,
@@ -119,6 +120,10 @@ export async function onRequestGet({ request, env }) {
       supabaseRequest(
         env,
         "mega_power_admin_wallets?select=telegram_user_id,balance,free_trials_remaining"
+      ),
+      supabaseRequest(
+        env,
+        "mega_power_admin_profiles?select=telegram_user_id,display_name"
       )
     ]);
 
@@ -140,6 +145,7 @@ export async function onRequestGet({ request, env }) {
       return {
         assignment_id: assignment.id,
         telegram_user_id: assignment.telegram_user_id,
+        display_name: profiles.find(item => String(item.telegram_user_id) === String(assignment.telegram_user_id))?.display_name || "Administrator " + assignment.telegram_user_id,
         role_key: role?.role_key || "unknown",
         role_name: role?.role_name || "Unknown role",
         status: assignment.status,
@@ -163,6 +169,7 @@ export async function onRequestGet({ request, env }) {
       administrators.unshift({
         assignment_id: null,
         telegram_user_id: ownerId,
+        display_name: profiles.find(item => String(item.telegram_user_id) === ownerId)?.display_name || "Super Admin",
         role_key: "super_admin",
         role_name: "Super Administrator",
         status: "active",
@@ -197,6 +204,14 @@ export async function onRequestPost({ request, env }) {
 
     const telegramUserId = Number(body.telegram_user_id);
     const roleKey = String(body.role_key || "").trim();
+    const displayName = String(body.display_name || "").trim();
+
+    if (displayName.length < 2 || displayName.length > 40) {
+      return jsonResponse({
+        success: false,
+        error: "Administrator name must be between 2 and 40 characters."
+      }, 400);
+    }
 
     if (!Number.isSafeInteger(telegramUserId) || telegramUserId <= 0) {
       return jsonResponse({
@@ -263,6 +278,21 @@ export async function onRequestPost({ request, env }) {
       }
     );
 
+    // Save the administrator's chosen welcome name.
+    await supabaseRequest(
+      env,
+      "mega_power_admin_profiles?on_conflict=telegram_user_id",
+      {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({
+          telegram_user_id: telegramUserId,
+          display_name: displayName,
+          updated_at: new Date().toISOString()
+        })
+      }
+    );
+
     // Initialize wallet only if one does not already exist.
     // Existing balance and free trial count are preserved.
     await supabaseRequest(
@@ -286,6 +316,7 @@ export async function onRequestPost({ request, env }) {
       message: "Administrator added successfully.",
       administrator: {
         telegram_user_id: telegramUserId,
+        display_name: displayName,
         role_key: role.role_key,
         role_name: role.role_name,
         status: "active"

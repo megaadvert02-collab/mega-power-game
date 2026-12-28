@@ -11,6 +11,16 @@ function jsonError(message, status = 400) {
   );
 }
 
+async function megaPowerFetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await megaPowerFetchWithTimeout(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function readSupabaseResponse(response, fallbackMessage) {
   const data = await response.json().catch(() => null);
 
@@ -57,7 +67,7 @@ export async function onRequestGet({ request, env }) {
       limit: "1"
     });
 
-    const gameResponse = await fetch(
+    const gameResponse = await megaPowerFetchWithTimeout(
       `${supabaseUrl}/rest/v1/games?${gameParams}`,
       { headers }
     );
@@ -80,7 +90,7 @@ export async function onRequestGet({ request, env }) {
       order: "number.asc"
     });
 
-    const slotsResponse = await fetch(
+    const slotsResponse = await megaPowerFetchWithTimeout(
       `${supabaseUrl}/rest/v1/number_slots?${slotParams}`,
       { headers }
     );
@@ -111,7 +121,7 @@ export async function onRequestGet({ request, env }) {
         id: `in.(${participantIds.join(",")})`
       });
 
-      const participantsResponse = await fetch(
+      const participantsResponse = await megaPowerFetchWithTimeout(
         `${supabaseUrl}/rest/v1/participants?${participantParams}`,
         { headers }
       );
@@ -161,7 +171,7 @@ export async function onRequestGet({ request, env }) {
           is_active: "eq.true",
           order: "payment_method.asc"
         });
-        const accountsResponse = await fetch(
+        const accountsResponse = await megaPowerFetchWithTimeout(
           `${supabaseUrl}/rest/v1/mega_power_admin_payment_accounts?${accountParams}`,
           { headers }
         );
@@ -179,7 +189,7 @@ export async function onRequestGet({ request, env }) {
         game_id: `eq.${game.id}`,
         order: "place.asc"
       });
-      const winnerResponse = await fetch(
+      const winnerResponse = await megaPowerFetchWithTimeout(
         `${supabaseUrl}/rest/v1/mega_power_game_draw_results?${winnerParams}`,
         { headers }
       );
@@ -197,7 +207,7 @@ export async function onRequestGet({ request, env }) {
         prize_type: "eq.winner",
         order: "place.asc"
       });
-      const prizeResponse = await fetch(
+      const prizeResponse = await megaPowerFetchWithTimeout(
         `${supabaseUrl}/rest/v1/game_prizes?${prizeParams}`,
         { headers }
       );
@@ -214,7 +224,7 @@ export async function onRequestGet({ request, env }) {
         game_id: `eq.${game.id}`,
         limit: "1"
       });
-      const drawStateResponse = await fetch(
+      const drawStateResponse = await megaPowerFetchWithTimeout(
         `${supabaseUrl}/rest/v1/mega_power_public_draw_states?${drawStateParams}`,
         { headers }
       );

@@ -187,7 +187,23 @@ export async function onRequestGet({ request, env }) {
       "Could not load winner announcements."
     );
 
-    // 6. Return the game, number board, active accounts and public winner names.
+    // 6. Load the configured winner prize amounts for the customer prize preview.
+    const prizeParams = new URLSearchParams({
+      select: "place,prize_amount",
+      game_id: `eq.${game.id}`,
+      prize_type: "eq.winner",
+      order: "place.asc"
+    });
+    const prizeResponse = await fetch(
+      `${supabaseUrl}/rest/v1/game_prizes?${prizeParams}`,
+      { headers }
+    );
+    const winnerPrizes = await readSupabaseResponse(
+      prizeResponse,
+      "Could not load game prize settings."
+    );
+
+    // 7. Return the game, number board, active accounts, winners and prize plan.
     return Response.json(
       {
         success: true,
@@ -201,7 +217,8 @@ export async function onRequestGet({ request, env }) {
         },
         numbers,
         paymentAccounts,
-        winners: Array.isArray(winners) ? winners : []
+        winners: Array.isArray(winners) ? winners : [],
+        winnerPrizes: Array.isArray(winnerPrizes) ? winnerPrizes : []
       },
       {
         headers: {

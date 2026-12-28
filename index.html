@@ -35,7 +35,7 @@ h1{font-size:clamp(28px,5vw,44px);margin:10px 0}
 .hint{font-size:13px;color:var(--muted);margin:0 0 16px}
 .legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:17px;color:#c0ccdc;font-size:12px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
-.groups{display:grid;gap:16px}.group-title{font-size:12px;color:#9eb0c8;margin-bottom:9px;text-transform:uppercase;letter-spacing:1px}
+.groups{display:grid;gap:16px}.personal-groups{display:grid;gap:8px;margin-top:14px}.personal-group-row{display:grid;grid-template-columns:minmax(0,1fr) 112px;align-items:center;gap:10px;padding:9px 10px;background:#0c1728;border:1px solid var(--line);border-radius:9px;font-size:13px}.personal-group-row strong{color:#fff}.personal-group-row select{width:100%;background:#101e32;border:1px solid #39516e;color:#f4f7fb;border-radius:7px;padding:7px;font-size:12px}
 .numbers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .num{border:1px solid #267c5b;background:#123c30;color:#bff5dc;border-radius:10px;min-height:55px;font-size:15px;font-weight:bold;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 2px}
 .num-number{font-size:15px}.num-player{font-size:10px;font-weight:normal;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}
@@ -178,6 +178,7 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
   <h2>Your selection</h2>
   <p class="hint">Review before purchasing.</p>
   <div class="summary-row"><span>Selected numbers</span><strong id="count">0</strong></div>
+  <div class="personal-groups" id="personalGroups" aria-live="polite"></div>
   <div class="summary-row"><span>Price per number</span><strong id="unitPrice">—</strong></div>
   <div class="total">Total amount<strong id="total">0 ETB</strong></div>
   <button class="primary" id="continue" disabled type="button">Continue</button>
@@ -271,6 +272,7 @@ if (gameId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const selected = new Set();
 const numberStatus = new Map();
 const numberNames = new Map();
+const personalGroupByNumber = new Map();
 
 let game = null;
 let price = 0;
@@ -380,10 +382,46 @@ function renderPrizePlan() {
   });
 }
 
+function renderPersonalGroups() {
+  const container = document.getElementById("personalGroups");
+  container.replaceChildren();
+
+  if (selected.size === 0) return;
+
+  [...selected].sort((a, b) => a - b).forEach(number => {
+    if (!personalGroupByNumber.has(number)) personalGroupByNumber.set(number, 1);
+
+    const row = document.createElement("div");
+    row.className = "personal-group-row";
+
+    const numberLabel = document.createElement("strong");
+    numberLabel.textContent = "Number " + number;
+
+    const groupSelect = document.createElement("select");
+    groupSelect.setAttribute("aria-label", "Your personal group for number " + number);
+
+    for (let group = 1; group <= 5; group++) {
+      const option = document.createElement("option");
+      option.value = String(group);
+      option.textContent = "Group " + group;
+      option.selected = personalGroupByNumber.get(number) === group;
+      groupSelect.appendChild(option);
+    }
+
+    groupSelect.addEventListener("change", () => {
+      personalGroupByNumber.set(number, Number(groupSelect.value));
+    });
+
+    row.append(numberLabel, groupSelect);
+    container.appendChild(row);
+  });
+}
+
 function update() {
   document.getElementById("count").textContent = selected.size;
   document.getElementById("total").textContent = money(selected.size * price);
   continueButton.disabled = selected.size === 0 || !game || game.status !== "open";
+  renderPersonalGroups();
 }
 
 function renderBoard() {
@@ -416,18 +454,10 @@ function renderBoard() {
 
 function buildBoard() {
   groups.replaceChildren();
+  const grid = document.createElement("div");
+  grid.className = "numbers";
 
-  for (let start = 1; start <= capacity; start += groupSize) {
-    const end = Math.min(start + groupSize - 1, capacity);
-    const section = document.createElement("div");
-    const heading = document.createElement("div");
-    heading.className = "group-title";
-    heading.textContent = `Group ${Math.floor((start - 1) / groupSize) + 1} · Numbers ${start}–${end}`;
-
-    const grid = document.createElement("div");
-    grid.className = "numbers";
-
-    for (let n = start; n <= end; n++) {
+  for (let n = 1; n <= capacity; n++) {
       numberStatus.set(n, "loading");
 
       const button = document.createElement("button");
@@ -446,18 +476,21 @@ function buildBoard() {
 
       button.addEventListener("click", () => {
         if (numberStatus.get(n) !== "available") return;
-        if (selected.has(n)) selected.delete(n);
-        else selected.add(n);
+        if (selected.has(n)) {
+          selected.delete(n);
+          personalGroupByNumber.delete(n);
+        } else {
+          selected.add(n);
+          personalGroupByNumber.set(n, 1);
+        }
         renderBoard();
         update();
       });
 
-      grid.appendChild(button);
-    }
-
-    section.append(heading, grid);
-    groups.appendChild(section);
+    grid.appendChild(button);
   }
+
+  groups.appendChild(grid);
 }
 
 function renderPaymentAccounts() {

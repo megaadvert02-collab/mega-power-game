@@ -499,6 +499,59 @@ let newlyCreatedDeviceSecret = "";
 let newlyCreatedDeviceUrl = "";
 let paymentAccounts = [];
 
+
+function toggleAdminProfile(show) {
+  const form = document.getElementById("adminProfileForm");
+  const shouldShow = typeof show === "boolean"
+    ? show
+    : form.classList.contains("hidden");
+  form.classList.toggle("hidden", !shouldShow);
+  if (shouldShow) {
+    document.getElementById("adminDisplayName").value =
+      currentAdmin?.display_name || "";
+    document.getElementById("adminDisplayName").focus();
+  }
+}
+
+document.getElementById("adminProfileForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = document.getElementById("saveAdminProfileBtn");
+  const displayName = document.getElementById("adminDisplayName").value.trim();
+  if (displayName.length < 2 || displayName.length > 40) {
+    showMessage("Your name must be between 2 and 40 characters.", true);
+    return;
+  }
+  button.disabled = true;
+  try {
+    const result = await api("/api/admin/me", {
+      method: "PATCH",
+      body: JSON.stringify({ display_name: displayName })
+    });
+    currentAdmin.display_name = result.display_name || displayName;
+    document.getElementById("welcomeAdminName").textContent =
+      "Welcome, " + currentAdmin.display_name;
+    toggleAdminProfile(false);
+    showMessage("Your welcome name has been updated.");
+    if (canManageAdmins) await loadAdmins();
+  } catch (error) {
+    showMessage(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+function toggleDeviceSetup(show) {
+  const card = document.getElementById("deviceSetupCard");
+  const shouldShow = typeof show === "boolean"
+    ? show
+    : card.classList.contains("hidden");
+  card.classList.toggle("hidden", !shouldShow);
+  if (shouldShow) {
+    loadPaymentDevices();
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
 // -----------------------------------------------------
 // MEGA POWER ENTRY ROUTING
 // -----------------------------------------------------
@@ -710,6 +763,10 @@ async function initialize() {
 
     document.getElementById("loading").style.display = "none";
     document.getElementById("dashboard").style.display = "block";
+    document.getElementById("welcomeAdminName").textContent =
+      "Welcome, " + (currentAdmin.display_name || "Administrator");
+    document.getElementById("adminDisplayName").value =
+      currentAdmin.display_name || "";
 
     const roles = currentAdmin.roles || [];
     const permissions = currentAdmin.permissions || [];
@@ -950,6 +1007,22 @@ async function loadPaymentDevices() {
 
     tbody.replaceChildren();
 
+    const deviceSelect = document.getElementById("rotateDeviceSelect");
+    deviceSelect.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Choose a connected phone";
+    deviceSelect.appendChild(placeholder);
+
+    (Array.isArray(result.devices) ? result.devices : [])
+      .filter(device => device.is_active)
+      .forEach(device => {
+        const option = document.createElement("option");
+        option.value = device.id;
+        option.textContent = device.device_label;
+        deviceSelect.appendChild(option);
+      });
+
     if (!Array.isArray(result.devices) || !result.devices.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
@@ -1105,6 +1178,37 @@ function hideNewDeviceSecret() {
   showMessage("The one-time secret display has been closed. It cannot be retrieved again.");
 }
 
+
+async function rotatePaymentDeviceSecret() {
+  const deviceId = document.getElementById("rotateDeviceSelect").value;
+  if (!deviceId) {
+    showMessage("Choose the phone whose secret you want to replace.", true);
+    return;
+  }
+  if (!confirm("Replace this phone's secret? The old secret will stop working immediately.")) return;
+  const button = document.getElementById("rotateDeviceBtn");
+  button.disabled = true;
+  try {
+    const result = await api("/api/admin/payment-devices", {
+      method: "POST",
+      body: JSON.stringify({ action: "rotate", deviceId })
+    });
+    newlyCreatedDeviceSecret = result.deviceSecret || "";
+    if (!newlyCreatedDeviceSecret) throw new Error("The new secret was not returned.");
+    newlyCreatedDeviceUrl = window.location.origin +
+      "/api/telegram-webhook?secret=" +
+      encodeURIComponent(newlyCreatedDeviceSecret) + "&sms=";
+    document.getElementById("newDeviceSecret").textContent = newlyCreatedDeviceSecret;
+    document.getElementById("newDeviceUrl").textContent = newlyCreatedDeviceUrl;
+    document.getElementById("newDeviceSecretCard").classList.remove("hidden");
+    showMessage("Secret replaced. Update MacroDroid with the new webhook URL.");
+  } catch (error) {
+    showMessage(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function revokePaymentDevice(device) {
   const confirmed = confirm(
     `Revoke "${device.device_label}"?\n\nThis phone will no longer be able to submit payment SMS messages.`
@@ -1131,77 +1235,42 @@ async function revokePaymentDevice(device) {
 
 async function loadPaymentAccounts() {
   const button = document.getElementById("refreshPaymentAccountsBtn");
-  const tbody = document.getElementById("paymentAccountRows");
-
+  const summary = document.getElementById("paymentAccountSummary");
   button.disabled = true;
-  tbody.innerHTML = "<tr><td colspan='6'>Loading receiving accounts...</td></tr>";
-
+  summary.textContent = "Refreshing saved account...";
   try {
     const result = await api("/api/admin/payment-accounts");
-
-    paymentAccounts = Array.isArray(result.accounts)
-      ? result.accounts
-      : [];
-
-    tbody.replaceChildren();
-
-    if (!paymentAccounts.length) {
-      const row = document.createElement("tr");
-      const cell = document.createElement("td");
-      cell.colSpan = 6;
-      cell.textContent = "You have not added any receiving accounts.";
-      row.appendChild(cell);
-      tbody.appendChild(row);
-      return;
-    }
-
-    paymentAccounts.forEach(account => {
-      const row = document.createElement("tr");
-
-      function addCell(value) {
-        const cell = document.createElement("td");
-        cell.textContent = value ?? "";
-        row.appendChild(cell);
-        return cell;
-      }
-
-      addCell(account.payment_method);
-      addCell(account.account_holder_name);
-      addCell(account.account_identifier);
-      addCell(account.account_label || "—");
-
-      const statusCell = addCell(
-        account.is_active ? "Active" : "Inactive"
-      );
-      statusCell.className = account.is_active ? "active" : "revoked";
-
-      const actionsCell = addCell("");
-
-      const editButton = document.createElement("button");
-      editButton.textContent = "Edit";
-      editButton.className = "secondary";
-      editButton.onclick = () => editPaymentAccount(account);
-      actionsCell.appendChild(editButton);
-
-      const toggleButton = document.createElement("button");
-      toggleButton.textContent = account.is_active ? "Deactivate" : "Activate";
-      toggleButton.className = account.is_active ? "warning" : "success";
-      toggleButton.onclick = () => togglePaymentAccount(account);
-      actionsCell.appendChild(toggleButton);
-
-      tbody.appendChild(row);
-    });
-
+    paymentAccounts = Array.isArray(result.accounts) ? result.accounts : [];
+    const activeCount = paymentAccounts.filter(account => account.is_active).length;
+    const totalCount = paymentAccounts.length;
+    summary.textContent = activeCount
+      ? "Your receiving account is saved and ready. (" + activeCount + " active)"
+      : totalCount
+        ? "You have saved account details, but none are active. Add or update an account to receive player deposits."
+        : "No receiving account added yet. Touch Add Receiving Account to set one up.";
+    document.getElementById("showPaymentAccountFormBtn").textContent =
+      totalCount ? "Add Another Account" : "Add Receiving Account";
+    document.getElementById("paymentAccountRows").replaceChildren();
+    return paymentAccounts;
   } catch (error) {
-    tbody.replaceChildren();
-    const row = document.createElement("tr");
-    const cell = document.createElement("td");
-    cell.colSpan = 6;
-    cell.textContent = error.message;
-    row.appendChild(cell);
-    tbody.appendChild(row);
+    summary.textContent = error.message;
+    return [];
   } finally {
     button.disabled = false;
+  }
+}
+
+function togglePaymentAccountForm(show) {
+  const form = document.getElementById("paymentAccountForm");
+  const shouldShow = typeof show === "boolean"
+    ? show
+    : form.classList.contains("hidden");
+  form.classList.toggle("hidden", !shouldShow);
+  if (shouldShow) {
+    form.scrollIntoView({ behavior: "smooth", block: "center" });
+  } else {
+    form.reset();
+    document.getElementById("paymentAccountId").value = "";
   }
 }
 
@@ -1248,7 +1317,7 @@ document.getElementById("paymentAccountForm").addEventListener(
         (accountId ? "Receiving account updated." : "Receiving account added.")
       );
 
-      cancelPaymentAccountEdit();
+      togglePaymentAccountForm(false);
       await loadPaymentAccounts();
 
     } catch (error) {
@@ -1360,7 +1429,7 @@ async function loadAdmins() {
           const option = document.createElement("option");
           option.value = String(admin.telegram_user_id);
           option.textContent =
-            String(admin.telegram_user_id) + " — " +
+            (admin.display_name || "Administrator") + " — " +
             admin.role_name + " (" + admin.status + ")";
           depositSelect.appendChild(option);
         });

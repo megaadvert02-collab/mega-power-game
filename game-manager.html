@@ -267,8 +267,6 @@ button:disabled {
       </div>
 
       <div class="field">
-        <label>Number of Qualifiers</label>
-        <input id="qualifiers" type="number" min="0" max="100" value="3" required>
       </div>
     </div>
 
@@ -535,6 +533,8 @@ async function initialize() {
     const session = await establishAdminSession();
 
     currentAdmin = session.administrator;
+    const nameInput = document.getElementById("name");
+    if (nameInput && !nameInput.value) nameInput.value = currentAdmin.display_name || currentAdmin.first_name || "My Game";
 
     if (!currentAdmin) {
       throw new Error("Administrator information was not returned.");
@@ -621,7 +621,7 @@ document.getElementById("createForm").addEventListener("submit", async event => 
     group_size: Number(document.getElementById("group_size").value),
     entry_fee: Number(document.getElementById("entry_fee").value),
     winner_prizes: winnerPrizes,
-    qualifiers: Number(document.getElementById("qualifiers").value)
+    qualifiers: 0
   };
 
   if (!payload.name) {
@@ -672,17 +672,6 @@ document.getElementById("createForm").addEventListener("submit", async event => 
     winnerPrizes.some(amount => !Number.isSafeInteger(amount) || amount < 0)
   ) {
     showMessage("Winner count must be between 1 and the total game numbers. Enter a valid prize for every winner.", "error");
-    button.disabled = false;
-    button.textContent = "Create Game";
-    return;
-  }
-
-  if (
-    !Number.isInteger(payload.qualifiers) ||
-    payload.qualifiers < 0 ||
-    payload.qualifiers > payload.total_numbers
-  ) {
-    showMessage("Please enter a valid number of qualifiers.", "error");
     button.disabled = false;
     button.textContent = "Create Game";
     return;
@@ -815,6 +804,14 @@ async function loadGames() {
             Created: ${escapeHTML(game.created_at ? new Date(game.created_at).toLocaleString() : "Unknown")}
           </div>
 
+          <div class="field" style="margin-top:12px">
+            <label>Edit Game Name</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input type="text" maxlength="100" value="${escapeHTML(game.name)}" data-edit-game-name="${gameId}" aria-label="Edit game name">
+              <button type="button" class="secondary" data-save-game-name="${gameId}">Save Name</button>
+            </div>
+          </div>
+
           <div class="customer-link-box">
             <div class="customer-link-title">TELEGRAM CUSTOMER GAME LINK</div>
             <span class="customer-link">${escapeHTML(customerUrl)}</span>
@@ -887,6 +884,30 @@ async function loadGames() {
 
     container.querySelectorAll("[data-delete-game]").forEach(button => {
       button.addEventListener("click", () => deleteGame(button.dataset.deleteGame, button));
+    });
+
+    container.querySelectorAll("[data-save-game-name]").forEach(button => {
+      button.addEventListener("click", async () => {
+        const id = button.dataset.saveGameName;
+        const input = [...container.querySelectorAll("[data-edit-game-name]")].find(item => item.dataset.editGameName === id);
+        const name = String(input?.value || "").trim();
+        if (name.length < 2 || name.length > 100) {
+          showMessage("Game name must be between 2 and 100 characters.", "error");
+          return;
+        }
+        button.disabled = true;
+        button.textContent = "Saving...";
+        try {
+          await apiRequest(API, { method: "PATCH", body: JSON.stringify({ action: "rename", game_id: id, name }) });
+          showMessage("Game name updated successfully.");
+          await loadGames();
+        } catch (error) {
+          showMessage(error.message, "error");
+        } finally {
+          button.disabled = false;
+          button.textContent = "Save Name";
+        }
+      });
     });
 
   } catch (error) {

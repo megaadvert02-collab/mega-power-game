@@ -162,6 +162,33 @@ export async function onRequestPatch({ request, env }) {
       }, 400);
     }
 
+    if (body.action === "rename") {
+      const gameId = String(body.game_id || "").trim();
+      const name = String(body.name || "").trim();
+      const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuidPattern.test(gameId)) {
+        return jsonResponse({ success: false, error: "A valid game ID is required." }, 400);
+      }
+      if (name.length < 2 || name.length > 100 || /[<>]/.test(name)) {
+        return jsonResponse({ success: false, error: "Game name must be 2–100 characters." }, 400);
+      }
+      const updated = await supabaseRequest(
+        env,
+        "games?id=eq." + encodeURIComponent(gameId) +
+          "&admin_telegram_user_id=eq." + encodeURIComponent(adminId) +
+          "&deleted_at=is.null",
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ name })
+        }
+      );
+      if (!updated?.length) {
+        return jsonResponse({ success: false, error: "Game not found or you do not own it." }, 404);
+      }
+      return jsonResponse({ success: true, message: "Game name updated.", name: updated[0].name });
+    }
+
     if (body.action !== "start" || !body.game_id) {
       return jsonResponse({
         success: false,

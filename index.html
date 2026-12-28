@@ -173,6 +173,7 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
   <div class="group-picker" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:12px;background:#0c1728;border:1px solid #315943;border-radius:12px">
     <label for="playerGroupSize" style="font-size:13px;font-weight:800;color:#70e1ad">Numbers per row</label>
     <input id="playerGroupSize" type="number" min="1" max="1000" step="1" value="10" inputmode="numeric" aria-label="Choose how many numbers appear in each row" style="width:76px;background:#101e32;border:1px solid #39516e;color:#f4f7fb;border-radius:8px;padding:9px 12px;font-size:13px">
+    <button id="applyPlayerGroupSize" type="button" style="background:#21b779;color:#062417;border:0;border-radius:8px;padding:10px 16px;font-weight:800;font-size:13px;cursor:pointer">Apply</button>
   </div>
   <div class="groups" id="groups"></div>
 </section>
@@ -302,10 +303,11 @@ const depositReference = document.getElementById("depositReference");
 const submitDepositButton = document.getElementById("submitDeposit");
 const depositMessage = document.getElementById("depositMessage");
 
-// MEGA_POWER: Admin group_size is the default number of columns; each player can change their own layout.
+// MEGA_POWER: Admin group_size is the default; players apply their own board layout explicitly.
 const playerGroupSizeInput = document.getElementById("playerGroupSize");
+const applyPlayerGroupSizeButton = document.getElementById("applyPlayerGroupSize");
 
-playerGroupSizeInput.addEventListener("change", () => {
+applyPlayerGroupSizeButton.addEventListener("click", () => {
   const requestedSize = Number(playerGroupSizeInput.value);
   if (!Number.isInteger(requestedSize) || requestedSize < 1 || requestedSize > capacity) {
     playerGroupSizeInput.value = String(groupSize);

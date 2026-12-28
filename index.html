@@ -71,7 +71,7 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .wallet-label{font-size:12px;color:#91a2bb}
 .wallet-value{font-size:25px;font-weight:800;color:#55dca7;margin-top:6px}
 .refresh-wallet{background:transparent;border:1px solid #39516e;color:#b8c6d8;border-radius:8px;padding:7px 10px;margin-top:10px;cursor:pointer;font-size:12px}
-.wallet-action-row{display:flex;gap:8px;margin-top:8px}.deposit-open,.transactions-open{display:block;flex:1;min-width:0;border:0;border-radius:8px;padding:8px 9px;font-size:12px;font-weight:800;cursor:pointer}.deposit-open{background:#19a66a;color:#062417;margin-top:0}.transactions-open{background:#1a2d46;border:1px solid #39516e;color:#dce8f7}.deposit-open:disabled{opacity:.45;cursor:not-allowed}
+.deposit-open{display:block;width:100%;background:#19a66a;border:0;color:#062417;border-radius:8px;padding:9px 12px;margin-top:8px;font-size:13px;font-weight:800;cursor:pointer}
 .deposit-open:disabled{opacity:.45;cursor:not-allowed}
 .profile-trigger{background:#14243a;border:1px solid #36506e;color:#f4f7fb;border-radius:11px;padding:10px 14px;font-size:13px;font-weight:800;cursor:pointer}
 .profile-trigger:hover{border-color:#55dca7;background:#18364a}
@@ -88,7 +88,7 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .profile-deposit h3{margin:0 0 7px;font-size:17px}
 .profile-deposit .deposit-account{margin-top:10px}
 .profile-deposit .hint{margin:8px 0}
-.profile-deposit .deposit-submit{margin-top:14px}.profile-deposit #depositAccount .deposit-submit{margin-top:10px;padding:10px}
+.profile-deposit .deposit-submit{margin-top:14px}
 .profile-deposit[hidden]{display:none}
 .name-box h3,.deposit-box h3{font-size:14px;margin:0 0 8px}
 .name-box label,.deposit-box label{display:block;color:#a9bad0;font-size:12px;margin:10px 0 5px}
@@ -103,30 +103,8 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .winner-number{font-size:24px;font-weight:900;color:#70e1ad;text-align:right}
 .winner-prize{font-size:12px;color:#a9bad0;text-align:right;margin-top:3px}
 .name-message,.deposit-message{font-size:12px;line-height:1.5;color:#a9bad0;margin-top:10px;overflow-wrap:anywhere}
-.deposit-account{background:#14243a;border:1px solid #2b4161;border-radius:9px;padding:12px;margin-top:10px;font-size:12px;line-height:1.6;color:#d8e3f1}
-.deposit-account .deposit-account-title{display:block;font-size:15px;margin-bottom:9px;color:#f4f7fb}
-.deposit-detail-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,1fr);gap:10px;align-items:center;padding:7px 0;border-top:1px solid #2b4161}
-.deposit-detail-copy{min-width:0;overflow-wrap:anywhere}
-.deposit-detail-field label{display:block;color:#b6c6d9;font-size:11px;margin:0 0 4px}
-.deposit-detail-field input{width:100%;min-width:0;background:#0b1727;border:1px solid #39516e;color:#f4f7fb;border-radius:8px;padding:10px;font-size:13px}
-.deposit-account .deposit-reference-hint{margin:7px 0 0;color:#b6c6d9;font-size:11px}
-@media(max-width:390px){.deposit-detail-row{grid-template-columns:1fr;gap:6px}}
+.deposit-account{background:#14243a;border:1px solid #2b4161;border-radius:9px;padding:10px;margin-top:10px;font-size:12px;line-height:1.6;color:#d8e3f1}
 .deposit-submit{width:100%;background:#3979dc;color:white;border:0;border-radius:9px;padding:12px;font-weight:800;margin-top:12px;cursor:pointer}
-.transactions-list{display:grid;gap:9px}.transaction-item{background:#0b1727;border:1px solid #2b4161;border-radius:10px;padding:11px;font-size:12px;line-height:1.5}.transaction-item strong{font-size:14px}.transaction-status{color:#70e1ad;font-weight:800}.transaction-empty{color:#a9bad0;font-size:13px;padding:12px 0}\n.payment-country{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:linear-gradient(120deg,#142d48,#102238);border:1px solid #3b5878;border-radius:12px;margin:12px 0}
-.payment-country strong{display:block;font-size:14px}.payment-country small{display:block;color:#9fb2ca;font-size:11px;margin-top:4px}
-.payment-country .country-flag{font-size:27px}
-.payment-section-title{font-size:11px;font-weight:800;letter-spacing:1px;color:#9fb2ca;margin:16px 0 9px;text-transform:uppercase}
-.payment-method-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.payment-method-card{display:flex;align-items:center;gap:10px;text-align:left;min-height:66px;padding:11px;background:#101e32;border:1px solid #344b68;border-radius:12px;color:#f4f7fb;cursor:pointer}
-.payment-method-card:focus-visible{outline:2px solid #55dca7;outline-offset:2px}
-.payment-method-card.active{border-color:#35c98d;background:#123629;box-shadow:0 0 0 1px rgba(53,201,141,.15)}
-.payment-method-card.demo{opacity:.78}
-.payment-method-card .payment-logo{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;background:#1b304b;border-radius:9px;font-size:19px;font-weight:900}
-.payment-method-card strong{display:block;font-size:12px}.payment-method-card small{display:block;color:#91a2bb;font-size:10px;margin-top:4px}
-.payment-country-note{font-size:11px;line-height:1.5;color:#91a2bb;margin:9px 0}
-.payment-method-grid .payment-method-card{min-width:0}
-@media(max-width:390px){.payment-method-grid{grid-template-columns:1fr}}
-
 footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 @media(max-width:760px){.wallet-top{align-items:flex-start;flex-direction:column}.wallet-tools{width:100%}.layout{grid-template-columns:1fr}.summary{position:static}.stats{justify-content:center;gap:10px}.stat{width:100px;height:100px;flex-basis:100px;padding:9px}.stat strong{font-size:20px}.numbers{grid-template-columns:repeat(5,minmax(0,1fr))}.num{min-height:48px}}</style>
 </head>
@@ -160,7 +138,7 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
     </div>
     <div class="exchange-note" id="exchangeRateNote">USD conversion uses the latest NBE indicative reference rate.</div>
     <button class="refresh-wallet" id="refreshWallet" type="button">Refresh balance</button>
-    <div class="wallet-action-row"><button class="deposit-open" id="openDeposit" type="button">Deposit</button><button class="transactions-open" id="openTransactions" type="button">Transactions</button></div>
+    <button class="deposit-open" id="openDeposit" type="button" disabled>Wallet deposit</button>
   </div>
 </section>
 
@@ -265,44 +243,20 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
       <button class="profile-close" id="closeDeposit" type="button" aria-label="Close deposit">×</button>
     </div>
     <div class="profile-deposit" id="profileDeposit">
-      <div class="payment-country" aria-label="Detected country">
-        <div><strong>🌍 Your country: Ethiopia</strong><small>Recommended payment methods for your location</small></div>
-        <span class="country-flag" aria-hidden="true">🇪🇹</span>
-      </div>
-      <div class="payment-section-title">Recommended in Ethiopia</div>
-      <div class="payment-method-grid" id="localPaymentMethods" aria-label="Available Ethiopian payment methods">
-        <div class="payment-country-note">Loading Telebirr and CBE availability…</div>
-      </div>
-      <div class="deposit-account" id="depositAccount">Select Telebirr or CBE above to view its payment details here.</div>
-      <div id="depositInputStaging" hidden><input id="depositAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter amount in ETB"><input id="depositReference" type="text" autocomplete="off" placeholder="Enter transaction reference"></div>
-      <div class="payment-section-title">International payment options</div>
-      <div class="payment-method-grid" id="internationalPaymentMethods">
-        <button class="payment-method-card demo" type="button" data-demo-method="Binance Pay"><span class="payment-logo">₿</span><span><strong>Binance Pay</strong><small>Not available in Ethiopia</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="Bybit Pay"><span class="payment-logo">B</span><span><strong>Bybit Pay</strong><small>Not available in Ethiopia</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="Solana (SOL)"><span class="payment-logo">◎</span><span><strong>Solana (SOL)</strong><small>Not available in Ethiopia</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="Ethereum (ETH)"><span class="payment-logo">◆</span><span><strong>Ethereum (ETH)</strong><small>Not available in Ethiopia</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="Bitcoin (BTC)"><span class="payment-logo">₿</span><span><strong>Bitcoin (BTC)</strong><small>Not available in Ethiopia</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="USDT (Tether)"><span class="payment-logo">₮</span><span><strong>USDT (Tether)</strong><small>Not available in Ethiopia</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="USDC"><span class="payment-logo">$</span><span><strong>USDC</strong><small>Not available in Ethiopia</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="PayPal"><span class="payment-logo">P</span><span><strong>PayPal</strong><small>Not available in Ethiopia</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="Visa"><span class="payment-logo">V</span><span><strong>Visa</strong><small>Not available in Ethiopia</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="Mastercard"><span class="payment-logo">MC</span><span><strong>Mastercard</strong><small>Not available in Ethiopia</small></span></button>
-      </div>
-      <p class="payment-country-note" id="paymentCountryMessage" aria-live="polite">International payment methods are not available in Ethiopia. Choose Telebirr or CBE when your game administrator has enabled the account.</p>
-      <select id="depositMethod" disabled hidden aria-hidden="true"><option value="">Loading payment accounts...</option></select>
-      <!-- MEGA_POWER amount and receipt inputs are placed beside account details. -->
-
+      <label for="depositMethod">Payment method</label>
+      <select id="depositMethod" disabled><option value="">Loading payment accounts...</option></select>
+      <div class="deposit-account" id="depositAccount">Loading payment accounts...</div>
+      <label for="depositAmount">Amount (ETB)</label>
+      <input id="depositAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter amount">
+      <label for="depositReference" id="depositReferenceLabel">Transaction reference / ID</label>
+      <input id="depositReference" type="text" maxlength="500" autocomplete="off" placeholder="Enter transaction reference">
+      <div class="hint" id="depositReferenceHint">Enter the transaction reference from your receipt.</div>
+      <button class="deposit-submit" id="submitDeposit" type="button" disabled>Submit deposit</button>
       <div class="deposit-message" id="depositMessage" aria-live="polite">Payment accounts will appear when the game loads.</div>
     </div>
   </section>
 </div>
 
-<div class="profile-overlay" id="transactionsOverlay" hidden>
-  <section class="profile-modal" role="dialog" aria-modal="true" aria-labelledby="transactionsTitle">
-    <div class="profile-modal-head"><div><div class="eyebrow">MEGA POWER WALLET</div><h2 id="transactionsTitle">Transactions</h2><p class="hint">Your deposits and wallet transaction status.</p></div><button class="profile-close" id="closeTransactions" type="button" aria-label="Close transactions">×</button></div>
-    <div id="transactionsList" class="transactions-list" aria-live="polite">Loading transactions...</div>
-  </section>
-</div>
 <script>
 // MEGA_POWER: Initialize Telegram Mini App.
 const tg = window.Telegram?.WebApp;
@@ -381,16 +335,6 @@ function applyNumberArrangement() {
   if (!grid) return;
   // Keep each number tile at its original five-column width; only change the row arrangement.
   grid.style.gridTemplateColumns = "repeat(" + groupSize + ", minmax(0, calc((100% - 32px) / 5)))";
-}
-
-async function megaPowerCustomerFetchWithTimeout(url, options = {}, timeoutMs = 40000) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...options, signal: controller.signal });
-  } finally {
-    clearTimeout(timeout);
-  }
 }
 
 function initData() {
@@ -554,57 +498,17 @@ function buildBoard() {
 
 function renderPaymentAccounts() {
   depositMethod.replaceChildren();
-  const localGrid = document.getElementById("localPaymentMethods");
-  localGrid.replaceChildren();
-  // Keep payment details hidden until the player explicitly chooses Telebirr or CBE.
-  depositAccount.hidden = true;
 
-  const preferredOrder = ["Telebirr", "CBE"];
-  const paymentRank = method => {
-    const rank = preferredOrder.indexOf(method);
-    return rank < 0 ? preferredOrder.length : rank;
-  };
-  const sortedAccounts = [...paymentAccounts].sort((a,b) =>
-    paymentRank(a.payment_method) - paymentRank(b.payment_method)
-  );
-  sortedAccounts.forEach(account => {
+  paymentAccounts.forEach(account => {
     const option = document.createElement("option");
     option.value = account.payment_method;
     option.textContent = account.payment_method;
     depositMethod.appendChild(option);
-
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "payment-method-card";
-    card.dataset.realMethod = account.payment_method;
-    const logo = document.createElement("span");
-    logo.className = "payment-logo";
-    logo.textContent = account.payment_method === "Telebirr" ? "T" : account.payment_method === "CBE" ? "C" : "₿";
-    const copy = document.createElement("span");
-    const name = document.createElement("strong");
-    name.textContent = account.payment_method;
-    const sub = document.createElement("small");
-    sub.textContent = "Available for Ethiopia";
-    copy.append(name,sub);
-    card.append(logo,copy);
-    card.addEventListener("click", () => {
-      depositMethod.value = account.payment_method;
-      depositAccount.hidden = false;
-      document.querySelectorAll("#internationalPaymentMethods [data-demo-method]").forEach(item => {
-        item.classList.remove("active");
-        item.setAttribute("aria-pressed", "false");
-      });
-      updateDepositAccount();
-      document.getElementById("paymentCountryMessage").textContent =
-        account.payment_method + " selected. Follow the account details below, then submit your transaction reference.";
-    });
-    localGrid.appendChild(card);
   });
 
   if (!paymentAccounts.length) {
     depositMethod.disabled = true;
     submitDepositButton.disabled = true;
-    localGrid.textContent = "Telebirr and CBE are not configured by this game's administrator yet.";
     depositAccount.textContent = "This game's admin has not configured active payment accounts.";
     depositMessage.textContent = "Please contact the game administrator.";
     return;
@@ -612,17 +516,19 @@ function renderPaymentAccounts() {
 
   depositMethod.disabled = false;
   submitDepositButton.disabled = false;
-  // Do not auto-select a method or show its deposit form on initial page load.
-  depositMethod.value = "";
+  updateDepositAccount();
 }
 
 function updateDepositAccount() {
   const isCbe = depositMethod.value === "CBE";
-  if (depositReference) {
-    depositReference.placeholder = isCbe
-      ? "Paste the CBE receipt URL (https://mbreciept.cbe.com.et/v2-...)"
-      : "Enter transaction reference";
-  }
+  document.getElementById("depositReferenceLabel").textContent =
+    isCbe ? "CBE official receipt link" : "Transaction reference / ID";
+  depositReference.placeholder = isCbe
+    ? "Paste the CBE receipt URL (https://mbreciept.cbe.com.et/v2-...)"
+    : "Enter transaction reference";
+  document.getElementById("depositReferenceHint").textContent = isCbe
+    ? "Paste the receipt link from CBE. MEGA POWER will retrieve the official receipt and extract the reference number."
+    : "Enter the transaction reference from your receipt.";
 
   const account = paymentAccounts.find(
     item => item.payment_method === depositMethod.value
@@ -633,54 +539,21 @@ function updateDepositAccount() {
     return;
   }
 
-  document.querySelectorAll("#localPaymentMethods [data-real-method]").forEach(card => {
-    const active = card.dataset.realMethod === depositMethod.value;
-    card.classList.toggle("active", active);
-    card.setAttribute("aria-pressed", String(active));
-  });
   depositAccount.replaceChildren();
 
   const method = document.createElement("strong");
-  method.className = "deposit-account-title";
   method.textContent = account.payment_method;
 
-  const holderRow = document.createElement("div");
-  holderRow.className = "deposit-detail-row";
   const holder = document.createElement("div");
-  holder.className = "deposit-detail-copy";
   holder.textContent = "Name: " + (account.account_holder_name || "Not provided");
-  const amountField = document.createElement("div");
-  amountField.className = "deposit-detail-field";
-  const amountLabel = document.createElement("label");
-  amountLabel.htmlFor = "depositAmount";
-  amountLabel.textContent = "Amount (ETB)";
-  amountField.append(amountLabel, depositAmount);
-  holderRow.append(holder, amountField);
 
-  const identifierRow = document.createElement("div");
-  identifierRow.className = "deposit-detail-row";
   const identifier = document.createElement("div");
-  identifier.className = "deposit-detail-copy";
   identifier.textContent = "Account: " + (account.account_identifier || "Not provided");
-  const referenceField = document.createElement("div");
-  referenceField.className = "deposit-detail-field";
-  const referenceLabel = document.createElement("label");
-  referenceLabel.htmlFor = "depositReference";
-  referenceLabel.id = "depositReferenceLabel";
-  referenceLabel.textContent = isCbe ? "CBE official receipt link" : "Transaction reference / ID";
-  referenceField.append(referenceLabel, depositReference);
-  identifierRow.append(identifier, referenceField);
 
   const label = document.createElement("div");
   label.textContent = account.account_label || "";
-  const referenceHint = document.createElement("div");
-  referenceHint.className = "deposit-reference-hint";
-  referenceHint.id = "depositReferenceHint";
-  referenceHint.textContent = isCbe
-    ? "Paste the official CBE receipt link here."
-    : "Enter the transaction reference from your receipt.";
 
-  depositAccount.append(method, holderRow, identifierRow, label, referenceHint, submitDepositButton);
+  depositAccount.append(method, holder, identifier, label);
 }
 
 function renderPublicWinnerAnnouncement(winners) {
@@ -892,10 +765,9 @@ async function loadNumbers() {
   }
 
   try {
-    const response = await megaPowerCustomerFetchWithTimeout(
+    const response = await fetch(
       "/api/numbers?game_id=" + encodeURIComponent(gameId),
-      { method: "GET", cache: "no-store" },
-      40000
+      { method: "GET", cache: "no-store" }
     );
 
     const result = await response.json();
@@ -1000,7 +872,7 @@ async function loadPlayerProfile() {
       profileSaved = false;
       document.getElementById("profileModalTitle").textContent = result.exists ? "Complete your player profile" : "Create your player profile";
       document.getElementById("profileModalHint").textContent = "Enter your name and phone number once to join games.";
-      document.getElementById("openDeposit").disabled = false;
+      document.getElementById("openDeposit").disabled = true;
       document.getElementById("profileOverlay").hidden = false;
       document.getElementById("openProfile").hidden = true;
     }
@@ -1022,11 +894,11 @@ async function loadWallet() {
   walletBalance.textContent = "Loading...";
 
   try {
-    const response = await megaPowerCustomerFetchWithTimeout("/api/wallet", {
+    const response = await fetch("/api/wallet", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({initData: data, game_id: gameId})
-    }, 15000);
+    });
 
     const result = await response.json();
     if (!response.ok || !result.success) {
@@ -1116,34 +988,6 @@ document.getElementById("depositOverlay").addEventListener("click", event => {
 document.getElementById("depositOverlay").addEventListener("keydown", event => {
   if (event.key === "Escape") document.getElementById("depositOverlay").hidden = true;
 });
-async function loadCustomerTransactions() {
-  const list = document.getElementById("transactionsList");
-  list.textContent = "Loading transactions...";
-  const data = initData();
-  if (!data || !gameId) { list.textContent = "Open this game inside Telegram to view your transactions."; return; }
-  try {
-    const response = await fetch("/api/transactions", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData:data,game_id:gameId})});
-    const result = await response.json();
-    if (!response.ok || !result.success) throw new Error(result.error || "Could not load transactions.");
-    list.replaceChildren();
-    if (!result.transactions.length) { const empty=document.createElement("div"); empty.className="transaction-empty"; empty.textContent="No transactions yet."; list.append(empty); return; }
-    result.transactions.forEach(tx => {
-      const item=document.createElement("div"); item.className="transaction-item";
-      const amount=document.createElement("strong"); amount.textContent=Number(tx.amount||0).toLocaleString()+" ETB";
-      const method=document.createElement("div"); method.textContent=(tx.payment_method||"Wallet")+" · "+(tx.transaction_reference||"");
-      const status=document.createElement("div"); status.className="transaction-status"; status.textContent=String(tx.status||"pending").toUpperCase();
-      const date=document.createElement("div"); date.style.color="#91a2bb"; date.textContent=tx.created_at ? new Date(tx.created_at).toLocaleString() : "";
-      item.append(amount,method,status,date); list.append(item);
-    });
-  } catch(error) { list.textContent=error.message; }
-}
-document.getElementById("openTransactions").addEventListener("click", () => {
-  document.getElementById("transactionsOverlay").hidden=false;
-  loadCustomerTransactions();
-});
-document.getElementById("closeTransactions").addEventListener("click", () => document.getElementById("transactionsOverlay").hidden=true);
-document.getElementById("transactionsOverlay").addEventListener("click", event => { if(event.target.id==="transactionsOverlay") event.currentTarget.hidden=true; });
-document.getElementById("transactionsOverlay").addEventListener("keydown", event => { if(event.key==="Escape") event.currentTarget.hidden=true; });
 document.getElementById("openProfile").addEventListener("click", () => {
   document.getElementById("profileOverlay").dataset.openedFromButton = "true";
   document.getElementById("profileOverlay").hidden = false;
@@ -1160,24 +1004,6 @@ document.getElementById("profileOverlay").addEventListener("keydown", event => {
   if (event.key === "Escape" && profileSaved) document.getElementById("profileOverlay").hidden = true;
 });
 depositMethod.addEventListener("change", updateDepositAccount);
-document.querySelectorAll("#internationalPaymentMethods [data-demo-method]").forEach(card => {
-  card.addEventListener("click", () => {
-    const method = card.dataset.demoMethod;
-    depositAccount.hidden = true;
-    depositMethod.value = "";
-    document.getElementById("paymentCountryMessage").textContent =
-      method + " is not available in Ethiopia. Please choose an Ethiopian payment method: Telebirr or CBE.";
-    document.querySelectorAll("#internationalPaymentMethods [data-demo-method]").forEach(item => {
-      const active = item === card;
-      item.classList.toggle("active", active);
-      item.setAttribute("aria-pressed", String(active));
-    });
-    document.querySelectorAll("#localPaymentMethods [data-real-method]").forEach(item => {
-      item.classList.remove("active");
-      item.setAttribute("aria-pressed", "false");
-    });
-  });
-});
 
 submitDepositButton.addEventListener("click", async () => {
   const data = initData();

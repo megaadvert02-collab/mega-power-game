@@ -77,7 +77,7 @@ export async function onRequestGet({ request, env }) {
     const accounts = await supabaseRequest(
       env,
       "mega_power_admin_payment_accounts" +
-      "?select=id,payment_method,is_active" +
+      "?select=id,payment_method,account_holder_name,account_identifier,account_label,is_active" +
       `&telegram_user_id=eq.${encodeURIComponent(admin.telegramUserId)}` +
       "&order=created_at.desc"
     );

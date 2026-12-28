@@ -277,18 +277,18 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
       <div id="depositInputStaging" hidden><input id="depositAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter amount in ETB"><input id="depositReference" type="text" autocomplete="off" placeholder="Enter transaction reference"></div>
       <div class="payment-section-title">International payment options</div>
       <div class="payment-method-grid" id="internationalPaymentMethods">
-        <button class="payment-method-card demo" type="button" data-demo-method="Binance Pay"><span class="payment-logo">₿</span><span><strong>Binance Pay</strong><small>Display only · Not connected</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="Bybit Pay"><span class="payment-logo">B</span><span><strong>Bybit Pay</strong><small>Display only · Not connected</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="Solana (SOL)"><span class="payment-logo">◎</span><span><strong>Solana (SOL)</strong><small>Display only · Not connected</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="Ethereum (ETH)"><span class="payment-logo">◆</span><span><strong>Ethereum (ETH)</strong><small>Display only · Not connected</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="Bitcoin (BTC)"><span class="payment-logo">₿</span><span><strong>Bitcoin (BTC)</strong><small>Display only · Not connected</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="USDT (Tether)"><span class="payment-logo">₮</span><span><strong>USDT (Tether)</strong><small>Display only · Not connected</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="USDC"><span class="payment-logo">$</span><span><strong>USDC</strong><small>Display only · Not connected</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="PayPal"><span class="payment-logo">P</span><span><strong>PayPal</strong><small>Display only · Not connected</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="Visa"><span class="payment-logo">V</span><span><strong>Visa</strong><small>Display only · Not connected</small></span></button>
-        <button class="payment-method-card demo" type="button" data-demo-method="Mastercard"><span class="payment-logo">MC</span><span><strong>Mastercard</strong><small>Display only · Not connected</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Binance Pay"><span class="payment-logo">₿</span><span><strong>Binance Pay</strong><small>Not available in Ethiopia</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Bybit Pay"><span class="payment-logo">B</span><span><strong>Bybit Pay</strong><small>Not available in Ethiopia</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Solana (SOL)"><span class="payment-logo">◎</span><span><strong>Solana (SOL)</strong><small>Not available in Ethiopia</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Ethereum (ETH)"><span class="payment-logo">◆</span><span><strong>Ethereum (ETH)</strong><small>Not available in Ethiopia</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Bitcoin (BTC)"><span class="payment-logo">₿</span><span><strong>Bitcoin (BTC)</strong><small>Not available in Ethiopia</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="USDT (Tether)"><span class="payment-logo">₮</span><span><strong>USDT (Tether)</strong><small>Not available in Ethiopia</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="USDC"><span class="payment-logo">$</span><span><strong>USDC</strong><small>Not available in Ethiopia</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="PayPal"><span class="payment-logo">P</span><span><strong>PayPal</strong><small>Not available in Ethiopia</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Visa"><span class="payment-logo">V</span><span><strong>Visa</strong><small>Not available in Ethiopia</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Mastercard"><span class="payment-logo">MC</span><span><strong>Mastercard</strong><small>Not available in Ethiopia</small></span></button>
       </div>
-      <p class="payment-country-note" id="paymentCountryMessage" aria-live="polite">For Ethiopia, choose Telebirr or CBE when your game administrator has enabled the account. The other ten international and crypto options are display-only for now; they do not accept payments.</p>
+      <p class="payment-country-note" id="paymentCountryMessage" aria-live="polite">International payment methods are not available in Ethiopia. Choose Telebirr or CBE when your game administrator has enabled the account.</p>
       <select id="depositMethod" disabled hidden aria-hidden="true"><option value="">Loading payment accounts...</option></select>
       <!-- MEGA_POWER amount and receipt inputs are placed beside account details. -->
       <button class="deposit-submit" id="submitDeposit" type="button" disabled>Submit deposit</button>
@@ -1121,7 +1121,7 @@ document.querySelectorAll("#internationalPaymentMethods [data-demo-method]").for
     depositAccount.hidden = true;
     depositMethod.value = "";
     document.getElementById("paymentCountryMessage").textContent =
-      method + " is a display-only option for now. It is not connected, cannot receive money, and cannot credit your wallet. Choose Telebirr or CBE for deposits.";
+      method + " is not available in Ethiopia. Please choose an Ethiopian payment method: Telebirr or CBE.";
     document.querySelectorAll("#internationalPaymentMethods [data-demo-method]").forEach(item => {
       const active = item === card;
       item.classList.toggle("active", active);

@@ -171,7 +171,8 @@ export async function onRequestPost({ request, env }) {
         body: JSON.stringify({
           telegram_user_id: String(user.id),
           display_name: playerName,
-          phone_number: normalizedPhone
+          phone_number: normalizedPhone,
+          updated_at: new Date().toISOString()
         })
       }
     );

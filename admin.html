@@ -269,7 +269,7 @@
     <nav class="admin-nav" id="adminNav" aria-label="Admin sections">
       <button type="button" class="active-tab" id="overviewTabButton" data-admin-tab="overview" onclick="switchAdminTab('overview')">Overview & Wallet</button>
       <button type="button" id="depositsTabButton" data-admin-tab="deposits" onclick="switchAdminTab('deposits')">Deposit</button>
-      <button type="button" data-admin-tab="payments" onclick="switchAdminTab('payments')">Payment Setup</button>
+      <button type="button" data-admin-tab="payments" onclick="switchAdminTab('payments')">Receiving Account</button>
       <button type="button" class="hidden" id="adminsTabButton" data-admin-tab="admins" onclick="switchAdminTab('admins')">Administrators</button>
     </nav>
 
@@ -351,7 +351,8 @@
           <label for="rotateDeviceSelect">Choose a phone to replace its secret</label>
           <select id="rotateDeviceSelect"><option value="">No connected phone selected</option></select>
         </div>
-        <button type="button" class="warning" id="rotateDeviceBtn" onclick="rotatePaymentDeviceSecret()">Recover / Replace Secret</button>
+        <button type="button" class="warning" id="rotateDeviceBtn" onclick="rotatePaymentDeviceSecret()">Replace Secret</button>
+        <button type="button" class="danger" onclick="revokeSelectedPaymentDevice()">Disable Phone</button>
         <button type="button" class="secondary" id="refreshDevicesBtn" onclick="loadPaymentDevices()">Refresh</button>
       </div>
       <div id="newDeviceSecretCard" class="hidden">
@@ -498,6 +499,7 @@ let canManageGames = false;
 let newlyCreatedDeviceSecret = "";
 let newlyCreatedDeviceUrl = "";
 let paymentAccounts = [];
+let registeredPaymentDevices = [];
 
 
 function toggleAdminProfile(show) {
@@ -1010,6 +1012,7 @@ async function loadPaymentDevices() {
 
   try {
     const result = await api("/api/admin/payment-devices");
+    registeredPaymentDevices = Array.isArray(result.devices) ? result.devices : [];
 
     tbody.replaceChildren();
 
@@ -1213,6 +1216,17 @@ async function rotatePaymentDeviceSecret() {
   } finally {
     button.disabled = false;
   }
+}
+
+
+async function revokeSelectedPaymentDevice() {
+  const deviceId = document.getElementById("rotateDeviceSelect").value;
+  const device = registeredPaymentDevices.find(item => item.id === deviceId);
+  if (!device) {
+    showMessage("Choose a connected phone first.", true);
+    return;
+  }
+  await revokePaymentDevice(device);
 }
 
 async function revokePaymentDevice(device) {

@@ -267,8 +267,10 @@
     </div>
 
     <nav class="admin-nav" id="adminNav" aria-label="Admin sections">
-      <button type="button" class="active-tab" id="overviewTabButton" data-admin-tab="overview" onclick="switchAdminTab('overview')">Overview & Wallet</button>
+      <button type="button" class="active-tab" id="overviewTabButton" data-admin-tab="overview" onclick="switchAdminTab('overview')">My Wallet</button>
       <button type="button" id="depositsTabButton" data-admin-tab="deposits" onclick="switchAdminTab('deposits')">Deposit</button>
+      <button type="button" id="paymentAccountsTabButton" data-admin-tab="payments" onclick="switchAdminTab('payments')">Payment Receiving Account</button>
+      <button type="button" id="deviceTabButton" data-admin-tab="devices" onclick="switchAdminTab('devices')">Payment Phone &amp; Secret</button>
       <button type="button" class="hidden" id="adminsTabButton" data-admin-tab="admins" onclick="switchAdminTab('admins')">Administrators</button>
     </nav>
 
@@ -337,7 +339,7 @@
     </section>
 
     <!-- Simple phone setup; device secrets are never listed. -->
-    <section class="card hidden" id="deviceSetupCard">
+    <section class="card hidden admin-tab-panel" data-admin-tab="devices" id="deviceSetupCard">
       <h2>Payment Phone &amp; Secret</h2>
       <p class="muted">Connect your payment phone here. If you lose its secret, replace it here; the old secret cannot be recovered and will stop working.</p>
       <form id="registerDeviceForm">
@@ -368,7 +370,7 @@
     </section>
 
     <!-- Simple receiving account setup; account details stay off the dashboard. -->
-    <section class="card admin-tab-panel" data-admin-tab="overview" id="paymentAccountsCard">
+    <section class="card hidden admin-tab-panel" data-admin-tab="payments" id="paymentAccountsCard">
       <div class="dashboard-intro">
         <div>
           <h2>Your Payment Receiving Account</h2>
@@ -393,7 +395,7 @@
         <button type="submit" id="savePaymentAccountBtn">Save Receiving Account</button>
         <button type="button" class="secondary" onclick="togglePaymentAccountForm(false)">Cancel</button>
       </form>
-      <table class="hidden"><tbody id="paymentAccountRows"></tbody></table>
+      <div class="table-wrap" style="margin-top:14px;"><table><thead><tr><th>Account</th><th>Method</th><th>Status</th><th>Action</th></tr></thead><tbody id="paymentAccountRows"><tr><td colspan="4">Loading accounts...</td></tr></tbody></table></div>
     </section>
 
     <!-- ADMIN CREATION -->
@@ -667,10 +669,11 @@ async function api(url, options = {}) {
 // MEGA POWER ADMIN SIMPLE TOP NAVIGATION
 // -----------------------------------------------------
 function switchAdminTab(tab) {
-  const allowedTabs = ["overview", "deposits", "admins"];
+  const allowedTabs = ["overview", "deposits", "payments", "devices", "admins"];
   if (!allowedTabs.includes(tab)) tab = "overview";
 
   if (tab === "admins" && !canManageAdmins) tab = "overview";
+  if (tab === "overview" && currentAdmin?.is_platform_owner === true) tab = "payments";
 
   document.querySelectorAll(".admin-tab-panel").forEach(panel => {
     panel.classList.toggle("hidden", panel.dataset.adminTab !== tab);
@@ -799,7 +802,7 @@ async function initialize() {
       document.getElementById("adminSelfDepositCard").classList.add("hidden");
       document.getElementById("overviewTabButton").classList.add("hidden");
       document.getElementById("depositsTabButton").classList.add("hidden");
-      document.getElementById("adminWalletDepositCard").classList.remove("hidden");
+      document.getElementById("adminWalletDepositCard").classList.add("hidden");
     }
 
     if (canManageAdmins) {
@@ -1269,7 +1272,7 @@ async function loadPaymentAccounts() {
         : "No receiving account added yet. Touch Add Receiving Account to set one up.";
     document.getElementById("showPaymentAccountFormBtn").textContent =
       totalCount ? "Add Another Account" : "Add Receiving Account";
-    document.getElementById("paymentAccountRows").replaceChildren();
+    renderPaymentAccountList();
     return paymentAccounts;
   } catch (error) {
     summary.textContent = error.message;
@@ -1279,6 +1282,31 @@ async function loadPaymentAccounts() {
   }
 }
 
+function renderPaymentAccountList() {
+  const tbody = document.getElementById("paymentAccountRows");
+  tbody.replaceChildren();
+  if (!paymentAccounts.length) {
+    const row = document.createElement("tr"); const cell = document.createElement("td");
+    cell.colSpan = 4; cell.textContent = "No receiving accounts added yet."; row.appendChild(cell); tbody.appendChild(row); return;
+  }
+  paymentAccounts.forEach(account => {
+    const row = document.createElement("tr");
+    const name = document.createElement("td"); name.textContent = account.account_label || account.account_holder_name || account.payment_method; row.appendChild(name);
+    const method = document.createElement("td"); method.textContent = account.payment_method; row.appendChild(method);
+    const status = document.createElement("td"); status.textContent = account.is_active ? "Active" : "Inactive"; row.appendChild(status);
+    const action = document.createElement("td"); const edit = document.createElement("button"); edit.type = "button"; edit.className = "secondary"; edit.textContent = "Edit";
+    edit.addEventListener("click", () => editPaymentAccount(account)); action.appendChild(edit); row.appendChild(action); tbody.appendChild(row);
+  });
+}
+function editPaymentAccount(account) {
+  document.getElementById("paymentAccountId").value = account.id;
+  document.getElementById("paymentMethod").value = account.payment_method || "Telebirr";
+  document.getElementById("accountHolderName").value = account.account_holder_name || "";
+  document.getElementById("accountIdentifier").value = account.account_identifier || "";
+  document.getElementById("accountLabel").value = account.account_label || "";
+  document.getElementById("savePaymentAccountBtn").textContent = "Update Receiving Account";
+  togglePaymentAccountForm(true);
+}
 function togglePaymentAccountForm(show) {
   const form = document.getElementById("paymentAccountForm");
   const shouldShow = typeof show === "boolean"
@@ -1290,6 +1318,7 @@ function togglePaymentAccountForm(show) {
   } else {
     form.reset();
     document.getElementById("paymentAccountId").value = "";
+    document.getElementById("savePaymentAccountBtn").textContent = "Save Receiving Account";
   }
 }
 

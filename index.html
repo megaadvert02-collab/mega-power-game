@@ -60,6 +60,10 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .currency-toggle button.active{background:#1b7658;border-color:#35c98d;color:#fff}
 .exchange-note{font-size:10px;color:#8294ad;line-height:1.4;margin-top:8px}
 .prize-plan{margin:0 0 18px}
+.prize-heading-row{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.prize-player-circle{width:76px;height:76px;flex:0 0 76px;border-radius:50%;border:2px solid #35c98d;background:#102b25;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.prize-player-circle strong{font-size:21px;line-height:1.1;color:#70e1ad}
+.prize-player-circle span{font-size:10px;color:#b8c6d8;margin-top:3px}
 .prize-plan-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px;margin-top:12px}
 .prize-plan-item{background:#0c1728;border:1px solid #315943;border-radius:12px;padding:12px}
 .prize-plan-place{font-size:11px;color:#70e1ad;text-transform:uppercase;font-weight:800}
@@ -140,7 +144,7 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 
 <section class="hero">
   <h1 id="gameTitle">Choose your numbers.</h1>
-  <p class="sub" id="gameDescription">Select available numbers from the board. Review your selection before continuing.</p>
+  <p class="sub" id="gameDescription"></p>
   <div class="stats">
     <div class="stat"><strong id="statNumbers">—</strong><small>Players</small></div>
     <div class="stat"><strong id="statPrice">—</strong><small>Per number</small></div>
@@ -150,7 +154,13 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 
 <section class="panel prize-plan" id="prizePlan" hidden>
   <div class="eyebrow">PRIZE BREAKDOWN</div>
-  <h2 style="margin:8px 0 4px">Game prizes</h2>
+  <div class="prize-heading-row">
+    <h2 style="margin:8px 0 4px">Game prizes</h2>
+    <div class="prize-player-circle" aria-label="Game player capacity">
+      <strong id="prizePlayerCount">—</strong>
+      <span>Players</span>
+    </div>
+  </div>
   <p class="hint" style="margin-bottom:0">See the prizes for each winning place.</p>
   <div class="prize-plan-list" id="prizePlanList"></div>
 </section>
@@ -591,6 +601,7 @@ async function loadNumbers() {
 
     document.getElementById("gameTitle").textContent = game.name || "Choose your numbers.";
     document.getElementById("statNumbers").textContent = capacity;
+    document.getElementById("prizePlayerCount").textContent = capacity;
     document.getElementById("statPrice").textContent = money(price);
     document.getElementById("statGroups").textContent = Math.ceil(capacity / groupSize);
     document.getElementById("unitPrice").textContent = money(price);

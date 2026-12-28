@@ -648,6 +648,8 @@ async function loadPlayerProfile() {
       playerDisplayName.value = result.displayName;
       document.getElementById("profilePhone").value = result.phoneNumber || "";
       document.getElementById("profileButtonLabel").textContent = result.displayName;
+    }
+    if (result.exists && result.displayName && result.phoneNumber) {
       document.getElementById("profileDeposit").hidden = false;
       document.getElementById("profileModalTitle").textContent = "Your profile";
       document.getElementById("profileModalHint").textContent = "Edit your name or phone number whenever you need.";
@@ -656,7 +658,7 @@ async function loadPlayerProfile() {
       profileSaved = true;
     } else {
       profileSaved = false;
-      document.getElementById("profileModalTitle").textContent = "Create your player profile";
+      document.getElementById("profileModalTitle").textContent = result.exists ? "Complete your player profile" : "Create your player profile";
       document.getElementById("profileModalHint").textContent = "Enter your name and phone number once to join games.";
       document.getElementById("profileDeposit").hidden = true;
       document.getElementById("profileOverlay").hidden = false;

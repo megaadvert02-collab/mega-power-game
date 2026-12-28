@@ -161,6 +161,32 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
+    // Copy the verified global customer phone number to this game's participant record.
+    const customerProfileQuery = new URLSearchParams({
+      select: "phone_number,display_name",
+      telegram_user_id: "eq." + String(user.id),
+      limit: "1"
+    });
+    const customerProfileResponse = await fetch(
+      `${supabaseUrl}/rest/v1/mega_power_customer_profiles?${customerProfileQuery}`,
+      { headers }
+    );
+    const customerProfiles = await customerProfileResponse.json().catch(() => null);
+    if (customerProfileResponse.ok && Array.isArray(customerProfiles) && customerProfiles.length) {
+      const participantParams = new URLSearchParams({
+        game_id: "eq." + gameId,
+        telegram_user_id: "eq." + String(user.id)
+      });
+      await fetch(`${supabaseUrl}/rest/v1/participants?${participantParams}`, {
+        method: "PATCH",
+        headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({
+          full_name: customerProfiles[0].display_name,
+          phone_number: customerProfiles[0].phone_number
+        })
+      });
+    }
+
     // Save only the username from Telegram's verified initData user object.
     const telegramUsername = typeof user.username === "string"
       ? user.username.replace(/^@/, "").trim()

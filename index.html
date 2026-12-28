@@ -26,9 +26,9 @@ body[dir="rtl"] .winner-number,body[dir="rtl"] .winner-prize{text-align:left}
 .eyebrow{color:#55dca7;font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase}
 h1{font-size:clamp(28px,5vw,44px);margin:10px 0}
 .sub{color:#a9bad0;line-height:1.5;margin:0}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px}
-.stat{background:#0c1728;border:1px solid #293b55;border-radius:14px;padding:13px}
-.stat strong{display:block;font-size:22px}.stat small{color:var(--muted)}
+.stats{display:flex;align-items:center;justify-content:flex-start;gap:14px;flex-wrap:wrap;margin-top:22px}
+.stat{width:112px;height:112px;flex:0 0 112px;background:#0c1728;border:1px solid #315943;border-radius:50%;padding:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:5px}
+.stat strong{display:block;font-size:22px;line-height:1.1}.stat small{color:var(--muted);font-size:11px}
 .layout{display:grid;grid-template-columns:1fr 290px;gap:18px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
 .panel h2{font-size:17px;margin:0 0 7px}
@@ -67,6 +67,8 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .wallet-label{font-size:12px;color:#91a2bb}
 .wallet-value{font-size:25px;font-weight:800;color:#55dca7;margin-top:6px}
 .refresh-wallet{background:transparent;border:1px solid #39516e;color:#b8c6d8;border-radius:8px;padding:7px 10px;margin-top:10px;cursor:pointer;font-size:12px}
+.deposit-open{display:block;width:100%;background:#19a66a;border:0;color:#062417;border-radius:8px;padding:9px 12px;margin-top:8px;font-size:13px;font-weight:800;cursor:pointer}
+.deposit-open:disabled{opacity:.45;cursor:not-allowed}
 .profile-trigger{background:#14243a;border:1px solid #36506e;color:#f4f7fb;border-radius:11px;padding:10px 14px;font-size:13px;font-weight:800;cursor:pointer}
 .profile-trigger:hover{border-color:#55dca7;background:#18364a}
 .profile-overlay{position:fixed;inset:0;z-index:1000;background:rgba(3,8,16,.82);backdrop-filter:blur(9px);display:flex;align-items:center;justify-content:center;padding:18px}
@@ -100,8 +102,7 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .deposit-account{background:#14243a;border:1px solid #2b4161;border-radius:9px;padding:10px;margin-top:10px;font-size:12px;line-height:1.6;color:#d8e3f1}
 .deposit-submit{width:100%;background:#3979dc;color:white;border:0;border-radius:9px;padding:12px;font-weight:800;margin-top:12px;cursor:pointer}
 footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
-@media(max-width:760px){.wallet-top{align-items:flex-start;flex-direction:column}.wallet-tools{width:100%}.layout{grid-template-columns:1fr}.summary{position:static}.stats{gap:7px}.stat{padding:10px}.stat strong{font-size:19px}.numbers{grid-template-columns:repeat(5,minmax(0,1fr))}.num{min-height:48px}}
-</style>
+@media(max-width:760px){.wallet-top{align-items:flex-start;flex-direction:column}.wallet-tools{width:100%}.layout{grid-template-columns:1fr}.summary{position:static}.stats{justify-content:center;gap:10px}.stat{width:100px;height:100px;flex-basis:100px;padding:9px}.stat strong{font-size:20px}.numbers{grid-template-columns:repeat(5,minmax(0,1fr))}.num{min-height:48px}}</style>
 </head>
 <body>
 <div class="wrap">
@@ -133,15 +134,15 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
     </div>
     <div class="exchange-note" id="exchangeRateNote">USD conversion uses the latest NBE indicative reference rate.</div>
     <button class="refresh-wallet" id="refreshWallet" type="button">Refresh balance</button>
+    <button class="deposit-open" id="openDeposit" type="button" disabled>Wallet deposit</button>
   </div>
 </section>
 
 <section class="hero">
-  <div class="eyebrow">Your chance starts here</div>
   <h1 id="gameTitle">Choose your numbers.</h1>
   <p class="sub" id="gameDescription">Select available numbers from the board. Review your selection before continuing.</p>
   <div class="stats">
-    <div class="stat"><strong id="statNumbers">—</strong><small>Total numbers</small></div>
+    <div class="stat"><strong id="statNumbers">—</strong><small>Players</small></div>
     <div class="stat"><strong id="statPrice">—</strong><small>Per number</small></div>
     <div class="stat"><strong id="statGroups">—</strong><small>Groups</small></div>
   </div>
@@ -211,10 +212,21 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
       <button class="name-submit" id="savePlayerName" type="button">Save profile</button>
       <div class="name-message" id="nameMessage" aria-live="polite"></div>
     </div>
-    <div class="profile-deposit" id="profileDeposit" hidden>
-      <div class="profile-divider"></div>
-      <h3>Wallet deposit</h3>
-      <p class="hint">Add money to your wallet from your administrator's payment account.</p>
+    
+  </section>
+</div>
+
+<div class="profile-overlay" id="depositOverlay" hidden>
+  <section class="profile-modal" role="dialog" aria-modal="true" aria-labelledby="depositModalTitle">
+    <div class="profile-modal-head">
+      <div>
+        <div class="eyebrow">MEGA POWER WALLET</div>
+        <h2 id="depositModalTitle">Wallet deposit</h2>
+        <p class="hint">Add money to your wallet from your administrator's payment account.</p>
+      </div>
+      <button class="profile-close" id="closeDeposit" type="button" aria-label="Close deposit">×</button>
+    </div>
+    <div class="profile-deposit" id="profileDeposit">
       <label for="depositMethod">Payment method</label>
       <select id="depositMethod" disabled><option value="">Loading payment accounts...</option></select>
       <div class="deposit-account" id="depositAccount">Loading payment accounts...</div>
@@ -650,7 +662,7 @@ async function loadPlayerProfile() {
       document.getElementById("profileButtonLabel").textContent = result.displayName;
     }
     if (result.exists && result.displayName && result.phoneNumber) {
-      document.getElementById("profileDeposit").hidden = false;
+      document.getElementById("openDeposit").disabled = false;
       document.getElementById("profileModalTitle").textContent = "Your profile";
       document.getElementById("profileModalHint").textContent = "Edit your name or phone number whenever you need.";
       document.getElementById("profileOverlay").hidden = true;
@@ -660,7 +672,7 @@ async function loadPlayerProfile() {
       profileSaved = false;
       document.getElementById("profileModalTitle").textContent = result.exists ? "Complete your player profile" : "Create your player profile";
       document.getElementById("profileModalHint").textContent = "Enter your name and phone number once to join games.";
-      document.getElementById("profileDeposit").hidden = true;
+      document.getElementById("openDeposit").disabled = true;
       document.getElementById("profileOverlay").hidden = false;
       document.getElementById("openProfile").hidden = true;
     }
@@ -744,7 +756,7 @@ savePlayerNameButton.addEventListener("click", async () => {
     nameMessage.textContent = "Your profile has been saved.";
     profileSaved = true;
     document.getElementById("profileButtonLabel").textContent = displayName;
-    document.getElementById("profileDeposit").hidden = false;
+    document.getElementById("openDeposit").disabled = false;
     document.getElementById("profileModalTitle").textContent = "Your profile";
     document.getElementById("profileModalHint").textContent = "Edit your name or phone number whenever you need.";
     document.getElementById("openProfile").hidden = false;
@@ -760,6 +772,22 @@ savePlayerNameButton.addEventListener("click", async () => {
   }
 });
 
+document.getElementById("openDeposit").addEventListener("click", () => {
+  if (!profileSaved) {
+    document.getElementById("profileOverlay").hidden = false;
+    return;
+  }
+  document.getElementById("depositOverlay").hidden = false;
+});
+document.getElementById("closeDeposit").addEventListener("click", () => {
+  document.getElementById("depositOverlay").hidden = true;
+});
+document.getElementById("depositOverlay").addEventListener("click", event => {
+  if (event.target.id === "depositOverlay") document.getElementById("depositOverlay").hidden = true;
+});
+document.getElementById("depositOverlay").addEventListener("keydown", event => {
+  if (event.key === "Escape") document.getElementById("depositOverlay").hidden = true;
+});
 document.getElementById("openProfile").addEventListener("click", () => {
   document.getElementById("profileOverlay").dataset.openedFromButton = "true";
   document.getElementById("profileOverlay").hidden = false;

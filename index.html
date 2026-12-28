@@ -540,6 +540,8 @@ function renderPaymentAccounts() {
   depositMethod.replaceChildren();
   const localGrid = document.getElementById("localPaymentMethods");
   localGrid.replaceChildren();
+  // Keep payment details hidden until the player explicitly chooses Telebirr or CBE.
+  depositAccount.hidden = true;
 
   const preferredOrder = ["Telebirr", "CBE"];
   const paymentRank = method => {
@@ -571,6 +573,7 @@ function renderPaymentAccounts() {
     card.append(logo,copy);
     card.addEventListener("click", () => {
       depositMethod.value = account.payment_method;
+      depositAccount.hidden = false;
       document.querySelectorAll("#internationalPaymentMethods [data-demo-method]").forEach(item => {
         item.classList.remove("active");
         item.setAttribute("aria-pressed", "false");
@@ -593,8 +596,8 @@ function renderPaymentAccounts() {
 
   depositMethod.disabled = false;
   submitDepositButton.disabled = false;
-  depositMethod.value = sortedAccounts[0].payment_method;
-  updateDepositAccount();
+  // Do not auto-select a method or show its deposit form on initial page load.
+  depositMethod.value = "";
 }
 
 function updateDepositAccount() {
@@ -1115,6 +1118,8 @@ depositMethod.addEventListener("change", updateDepositAccount);
 document.querySelectorAll("#internationalPaymentMethods [data-demo-method]").forEach(card => {
   card.addEventListener("click", () => {
     const method = card.dataset.demoMethod;
+    depositAccount.hidden = true;
+    depositMethod.value = "";
     document.getElementById("paymentCountryMessage").textContent =
       method + " is a display-only option for now. It is not connected, cannot receive money, and cannot credit your wallet. Choose Telebirr or CBE for deposits.";
     document.querySelectorAll("#internationalPaymentMethods [data-demo-method]").forEach(item => {

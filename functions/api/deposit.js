@@ -262,22 +262,7 @@ export async function onRequestPost({ request, env }) {
       cbeReceiptVerifiedAt = new Date().toISOString();
     }
 
-    // STEP 4: Create the player's shared wallet if necessary.
-
-    await supabaseFetch(
-      env,
-      "wallets?on_conflict=telegram_user_id",
-      {
-        method: "POST",
-        headers: {
-          Prefer: "resolution=ignore-duplicates,return=minimal"
-        },
-        body: JSON.stringify({
-          telegram_user_id: telegramUserId,
-          currency: "ETB"
-        })
-      }
-    );
+    // The administrator-specific player wallet is created atomically only after payment verification.
 
     // STEP 5: Save the deposit with its game, admin and account links.
 
@@ -360,7 +345,7 @@ export async function onRequestPost({ request, env }) {
       gameId,
       paymentMethod,
       status: matchingSuccess ? "verified" : "pending",
-      walletCreationSuccess: true,
+      walletScopedToAdmin: true,
       matchingSuccess,
       matching,
       paymentAccount: {

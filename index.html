@@ -919,14 +919,14 @@ function megaPowerTranslate(value) {
   const source = megaPowerSourceText(value);
   const dictionary = MEGA_POWER_CUSTOMER_TRANSLATIONS[megaPowerCustomerLanguage] || {};
   if (dictionary[source]) return dictionary[source];
-  const groupMatch = source.match(/^Group (\\d+) · Numbers (\\d+)–(\\d+)$/);
+  const groupMatch = source.match(/^Group (\d+) · Numbers (\d+)–(\d+)$/);
   if (groupMatch) {
     const labels = {am:"ቡድን",zh:"组",fr:"Groupe",ar:"المجموعة"};
     return (labels[megaPowerCustomerLanguage] || "Group") + " " + groupMatch[1] + " · " +
       (megaPowerCustomerLanguage === "am" ? "ቁጥሮች" : megaPowerCustomerLanguage === "zh" ? "号码" : megaPowerCustomerLanguage === "fr" ? "Numéros" : "الأرقام") +
       " " + groupMatch[2] + "–" + groupMatch[3];
   }
-  const winnerMatch = source.match(/^Winner (\\d+)$/);
+  const winnerMatch = source.match(/^Winner (\d+)$/);
   if (winnerMatch) {
     const labels = {am:"አሸናፊ",zh:"获奖者",fr:"Gagnant",ar:"الفائز"};
     return (labels[megaPowerCustomerLanguage] || "Winner") + " " + winnerMatch[1];

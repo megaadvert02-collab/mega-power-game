@@ -140,6 +140,40 @@ export async function onRequestPost({ request, env }) {
       }, 201);
     }
 
+    // Rotate a device secret. The previous secret stops working immediately.
+    if (body.action === "rotate") {
+      const deviceId = String(body.deviceId || "").trim();
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deviceId)) {
+        return json({ success: false, error: "Choose a valid registered phone." }, 400);
+      }
+
+      const deviceSecret = generateDeviceSecret();
+      const deviceSecretHash = await hashDeviceSecret(deviceSecret);
+      const updated = await supabaseRequest(
+        env,
+        "mega_power_admin_payment_devices" +
+        `?id=eq.${encodeURIComponent(deviceId)}` +
+        `&telegram_user_id=eq.${encodeURIComponent(admin.telegramUserId)}` +
+        "&is_active=eq.true&select=id,device_label,is_active",
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ device_secret_hash: deviceSecretHash })
+        }
+      );
+
+      if (!Array.isArray(updated) || updated.length !== 1) {
+        return json({ success: false, error: "Active phone not found. Refresh and try again." }, 404);
+      }
+
+      return json({
+        success: true,
+        message: "A new secret was created. The previous secret is no longer valid.",
+        device: updated[0],
+        deviceSecret
+      });
+    }
+
     // Revoke a phone belonging to this administrator.
     if (body.action === "revoke") {
       const deviceId = String(body.deviceId || "").trim();

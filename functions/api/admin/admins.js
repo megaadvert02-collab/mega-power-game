@@ -144,8 +144,8 @@ export async function onRequestGet({ request, env }) {
         role_name: role?.role_name || "Unknown role",
         status: assignment.status,
         is_platform_owner: isOwner,
-        wallet_balance: wallet?.balance ?? 0,
-        free_trials_remaining: wallet?.free_trials_remaining ?? 0,
+        wallet_balance: isOwner ? null : (wallet?.balance ?? 0),
+        free_trials_remaining: isOwner ? null : (wallet?.free_trials_remaining ?? 0),
         assigned_by: assignment.assigned_by_telegram_user_id,
         created_at: assignment.created_at,
         updated_at: assignment.updated_at
@@ -167,8 +167,8 @@ export async function onRequestGet({ request, env }) {
         role_name: "Super Administrator",
         status: "active",
         is_platform_owner: true,
-        wallet_balance: wallet?.balance ?? 0,
-        free_trials_remaining: wallet?.free_trials_remaining ?? 0,
+        wallet_balance: null,
+        free_trials_remaining: null,
         assigned_by: null,
         created_at: null,
         updated_at: null

@@ -77,7 +77,7 @@ export async function onRequestGet({ request, env }) {
     const accounts = await supabaseRequest(
       env,
       "mega_power_admin_payment_accounts" +
-      "?select=id,payment_method,account_holder_name,account_identifier,account_label,is_active,created_at,updated_at" +
+      "?select=id,payment_method,is_active" +
       `&telegram_user_id=eq.${encodeURIComponent(admin.telegramUserId)}` +
       "&order=created_at.desc"
     );
@@ -115,7 +115,7 @@ export async function onRequestPost({ request, env }) {
       const created = await supabaseRequest(
         env,
         "mega_power_admin_payment_accounts" +
-        "?select=id,payment_method,account_holder_name,account_identifier,account_label,is_active,created_at",
+        "?select=id,payment_method,is_active",
         {
           method: "POST",
           headers: {
@@ -158,7 +158,7 @@ export async function onRequestPost({ request, env }) {
         "mega_power_admin_payment_accounts" +
         `?id=eq.${encodeURIComponent(accountId)}` +
         `&telegram_user_id=eq.${encodeURIComponent(admin.telegramUserId)}` +
-        "&select=id,payment_method,account_holder_name,account_identifier,account_label,is_active,updated_at",
+        "&select=id,payment_method,is_active",
         {
           method: "PATCH",
           headers: {

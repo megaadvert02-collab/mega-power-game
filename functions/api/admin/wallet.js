@@ -32,6 +32,18 @@ export async function onRequestGet({ request, env }) {
     const admin = await authenticateAdminRequest(request, env);
     const telegramUserId = String(admin.telegramUserId);
 
+    // The Platform Owner has no personal admin wallet or paid-game allowance.
+    if (admin.isPlatformOwner) {
+      return jsonResponse({
+        success: true,
+        is_platform_owner: true,
+        wallet_required: false,
+        unlimited_free_games: true,
+        wallet: null,
+        transactions: []
+      });
+    }
+
     // Filter every query by the authenticated Telegram identity.
     const [wallets, transactions] = await Promise.all([
       supabaseRequest(

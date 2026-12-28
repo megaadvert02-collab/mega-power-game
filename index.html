@@ -439,6 +439,8 @@ function renderBoard() {
       button.title = "Loading";
     }
   });
+  // Reapply the player's selected columns whenever the board is rendered.
+  applyNumberArrangement();
 }
 
 function buildBoard() {

@@ -203,7 +203,23 @@ export async function onRequestGet({ request, env }) {
       "Could not load game prize settings."
     );
 
-    // 7. Return the game, number board, active accounts, winners and prize plan.
+    // 7. Load the safe shared draw state for live player-side display.
+    const drawStateParams = new URLSearchParams({
+      select: "mode,status,roll_started_at,roll_seed,winners,updated_at",
+      game_id: `eq.${game.id}`,
+      limit: "1"
+    });
+    const drawStateResponse = await fetch(
+      `${supabaseUrl}/rest/v1/mega_power_public_draw_states?${drawStateParams}`,
+      { headers }
+    );
+    const drawStateRows = await readSupabaseResponse(
+      drawStateResponse,
+      "Could not load the public draw state."
+    );
+    const drawState = Array.isArray(drawStateRows) ? drawStateRows[0] || null : null;
+
+    // 8. Return the game, number board, active accounts, winners, prize plan and shared draw state.
     return Response.json(
       {
         success: true,
@@ -218,7 +234,8 @@ export async function onRequestGet({ request, env }) {
         numbers,
         paymentAccounts,
         winners: Array.isArray(winners) ? winners : [],
-        winnerPrizes: Array.isArray(winnerPrizes) ? winnerPrizes : []
+        winnerPrizes: Array.isArray(winnerPrizes) ? winnerPrizes : [],
+        drawState
       },
       {
         headers: {

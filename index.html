@@ -644,7 +644,7 @@ async function loadPlayerProfile() {
     }
 
     // Do not overwrite text the player has already started entering.
-    if (result.exists && result.displayName) {
+    if (result.displayName) {
       playerDisplayName.value = result.displayName;
       document.getElementById("profilePhone").value = result.phoneNumber || "";
       document.getElementById("profileButtonLabel").textContent = result.displayName;

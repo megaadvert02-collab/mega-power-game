@@ -15,6 +15,9 @@ function errorResponse(error) {
 export async function onRequestGet({ request, env }) {
   try {
     const admin = await authenticateAdminRequest(request, env);
+    if (admin.isPlatformOwner) {
+      return json({ success: true, wallet_required: false, accounts: [], deposits: [] });
+    }
     const owners = await supabaseRequest(env, "mega_power_platform_owners?select=telegram_user_id&singleton=eq.true&limit=1");
     const ownerId = owners[0]?.telegram_user_id;
     if (!ownerId) throw new Error("Platform Owner is not configured.");
@@ -32,6 +35,9 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPost({ request, env }) {
   try {
     const admin = await authenticateAdminRequest(request, env);
+    if (admin.isPlatformOwner) {
+      return json({ success: false, error: "The Platform Owner does not use an admin wallet or wallet deposits." }, 403);
+    }
     const body = await request.json();
     const amount = Number(body.amount);
     const paymentMethod = String(body.payment_method || "").trim();

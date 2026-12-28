@@ -140,8 +140,12 @@ export async function onRequestGet({ request, env }) {
         : ""
     }));
 
-    // 4. Load only active receiving accounts belonging to this game's admin.
+    // 4. Optional customer extras must never prevent the core number board from loading.
+    // Missing or temporarily unavailable extras are shown as empty; game and slot errors remain fatal.
     let paymentAccounts = [];
+    let winners = [];
+    let winnerPrizes = [];
+    let drawState = null;
 
     const adminTelegramId = game.admin_telegram_user_id;
 
@@ -150,74 +154,75 @@ export async function onRequestGet({ request, env }) {
       adminTelegramId !== undefined &&
       String(adminTelegramId).trim() !== ""
     ) {
-      const accountParams = new URLSearchParams({
-        select: "payment_method,account_holder_name,account_identifier,account_label",
-        telegram_user_id: `eq.${String(adminTelegramId)}`,
-        is_active: "eq.true",
-        order: "payment_method.asc"
-      });
-
-      const accountsResponse = await fetch(
-        `${supabaseUrl}/rest/v1/mega_power_admin_payment_accounts?${accountParams}`,
-        { headers }
-      );
-
-      paymentAccounts = await readSupabaseResponse(
-        accountsResponse,
-        "Could not load game payment accounts."
-      );
-
-      if (!Array.isArray(paymentAccounts)) {
-        throw new Error("Invalid payment-account response.");
+      try {
+        const accountParams = new URLSearchParams({
+          select: "payment_method,account_holder_name,account_identifier,account_label",
+          telegram_user_id: `eq.${String(adminTelegramId)}`,
+          is_active: "eq.true",
+          order: "payment_method.asc"
+        });
+        const accountsResponse = await fetch(
+          `${supabaseUrl}/rest/v1/mega_power_admin_payment_accounts?${accountParams}`,
+          { headers }
+        );
+        const accountRows = await readSupabaseResponse(accountsResponse, "Could not load game payment accounts.");
+        if (Array.isArray(accountRows)) paymentAccounts = accountRows;
+      } catch (_) {
+        paymentAccounts = [];
       }
     }
 
-    // 5. Load public winner announcement data without exposing Telegram IDs.
-    const winnerParams = new URLSearchParams({
-      select: "place,winning_number,winner_name,prize_amount,draw_mode,created_at",
-      game_id: `eq.${game.id}`,
-      order: "place.asc"
-    });
-    const winnerResponse = await fetch(
-      `${supabaseUrl}/rest/v1/mega_power_game_draw_results?${winnerParams}`,
-      { headers }
-    );
-    const winners = await readSupabaseResponse(
-      winnerResponse,
-      "Could not load winner announcements."
-    );
+    // 5. Optional public winner announcements.
+    try {
+      const winnerParams = new URLSearchParams({
+        select: "place,winning_number,winner_name,prize_amount,draw_mode,created_at",
+        game_id: `eq.${game.id}`,
+        order: "place.asc"
+      });
+      const winnerResponse = await fetch(
+        `${supabaseUrl}/rest/v1/mega_power_game_draw_results?${winnerParams}`,
+        { headers }
+      );
+      const rows = await readSupabaseResponse(winnerResponse, "Could not load winner announcements.");
+      if (Array.isArray(rows)) winners = rows;
+    } catch (_) {
+      winners = [];
+    }
 
-    // 6. Load the configured winner prize amounts for the customer prize preview.
-    const prizeParams = new URLSearchParams({
-      select: "place,prize_amount",
-      game_id: `eq.${game.id}`,
-      prize_type: "eq.winner",
-      order: "place.asc"
-    });
-    const prizeResponse = await fetch(
-      `${supabaseUrl}/rest/v1/game_prizes?${prizeParams}`,
-      { headers }
-    );
-    const winnerPrizes = await readSupabaseResponse(
-      prizeResponse,
-      "Could not load game prize settings."
-    );
+    // 6. Optional prize preview.
+    try {
+      const prizeParams = new URLSearchParams({
+        select: "place,prize_amount",
+        game_id: `eq.${game.id}`,
+        prize_type: "eq.winner",
+        order: "place.asc"
+      });
+      const prizeResponse = await fetch(
+        `${supabaseUrl}/rest/v1/game_prizes?${prizeParams}`,
+        { headers }
+      );
+      const rows = await readSupabaseResponse(prizeResponse, "Could not load game prize settings.");
+      if (Array.isArray(rows)) winnerPrizes = rows;
+    } catch (_) {
+      winnerPrizes = [];
+    }
 
-    // 7. Load the safe shared draw state for live player-side display.
-    const drawStateParams = new URLSearchParams({
-      select: "mode,status,roll_started_at,roll_seed,winners,updated_at",
-      game_id: `eq.${game.id}`,
-      limit: "1"
-    });
-    const drawStateResponse = await fetch(
-      `${supabaseUrl}/rest/v1/mega_power_public_draw_states?${drawStateParams}`,
-      { headers }
-    );
-    const drawStateRows = await readSupabaseResponse(
-      drawStateResponse,
-      "Could not load the public draw state."
-    );
-    const drawState = Array.isArray(drawStateRows) ? drawStateRows[0] || null : null;
+    // 7. Optional public draw state.
+    try {
+      const drawStateParams = new URLSearchParams({
+        select: "mode,status,roll_started_at,roll_seed,winners,updated_at",
+        game_id: `eq.${game.id}`,
+        limit: "1"
+      });
+      const drawStateResponse = await fetch(
+        `${supabaseUrl}/rest/v1/mega_power_public_draw_states?${drawStateParams}`,
+        { headers }
+      );
+      const rows = await readSupabaseResponse(drawStateResponse, "Could not load the public draw state.");
+      drawState = Array.isArray(rows) ? rows[0] || null : null;
+    } catch (_) {
+      drawState = null;
+    }
 
     // 8. Return the game, number board, active accounts, winners, prize plan and shared draw state.
     return Response.json(

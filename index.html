@@ -1026,7 +1026,8 @@ Object.assign(MEGA_POWER_CUSTOMER_TRANSLATIONS.am, {
   "PRIZE BREAKDOWN":"የሽልማት ዝርዝር","Game prizes":"የጨዋታ ሽልማቶች",
   "See the prizes for each winning place.":"ለእያንዳንዱ አሸናፊ ደረጃ የሚሰጠውን ሽልማት ይመልከቱ።",
   "1st Prize":"1ኛ ሽልማት","2nd Prize":"2ኛ ሽልማት","3rd Prize":"3ኛ ሽልማት",
-  "Wallet and payments are held in ETB. Currency selection changes display only.":"የዋሌት እና ክፍያዎች በETB ይቀመጣሉ። የምንዛሬ ምርጫው ማሳያውን ብቻ ይቀይራል။"
+  "Wallet and payments are held in ETB. Currency selection changes display only.":"የዋሌት እና ክፍያዎች በETB ይቀመጣሉ። የምንዛሬ ምርጫው ማሳያውን ብቻ ይቀይራል။",
+  "ETB · Birr":"ETB · ብር","USD · Dollar":"USD · ዶላር"
 });
 Object.assign(MEGA_POWER_CUSTOMER_TRANSLATIONS.zh, {
   "PRIZE BREAKDOWN":"奖项明细","Game prizes":"游戏奖项",
@@ -1074,6 +1075,11 @@ function megaPowerTranslate(value) {
     return (labels[megaPowerCustomerLanguage] || "Group") + " " + groupMatch[1] + " · " +
       (megaPowerCustomerLanguage === "am" ? "ቁጥሮች" : megaPowerCustomerLanguage === "zh" ? "号码" : megaPowerCustomerLanguage === "fr" ? "Numéros" : "الأرقام") +
       " " + groupMatch[2] + "–" + groupMatch[3];
+  }
+  const prizeMatch = source.match(/^Prize (\d+)$/);
+  if (prizeMatch) {
+    const labels = {am:"ሽልማት",zh:"奖项",fr:"Prix",ar:"جائزة"};
+    return (labels[megaPowerCustomerLanguage] || "Prize") + " " + prizeMatch[1];
   }
   const winnerMatch = source.match(/^Winner (\d+)$/);
   if (winnerMatch) {

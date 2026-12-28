@@ -606,7 +606,22 @@ function renderPublicDrawState(state, numbers) {
   const sub = document.getElementById("publicDrawSub");
   const modes = document.querySelectorAll("#publicDrawModes [data-mode]");
   if (!state || state.status === "idle") {
-    panel.hidden = true;
+    const slots = Array.isArray(numbers) ? numbers : [];
+    const allSelected = slots.length > 0 && slots.every(item =>
+      ["reserved", "paid"].includes(String(item.status || "").toLowerCase())
+    );
+    panel.hidden = !allSelected;
+    if (allSelected) {
+      modes.forEach(item => {
+        item.style.borderColor = "#39516e";
+        item.style.background = "transparent";
+        item.style.color = "#b8c5d8";
+        item.style.fontWeight = "500";
+      });
+      status.textContent = "All numbers are selected. Waiting for the administrator to verify payments and start the draw.";
+      number.textContent = "—";
+      sub.textContent = "The administrator will choose Automatic Draw, Manual Draw, or Manual 2 – Live Draw.";
+    }
     return;
   }
   panel.hidden = false;
@@ -711,6 +726,27 @@ function startPublicWinnerPolling() {
       );
       const result = await response.json();
       if (response.ok && result.success) {
+        // Refresh live number availability and player-selected names without
+        // rebuilding the board or disturbing the player's current selection.
+        if (Array.isArray(result.numbers)) {
+          const incoming = new Map();
+          result.numbers.forEach(item => {
+            const n = Number(item.number);
+            if (Number.isInteger(n) && n >= 1 && n <= capacity) incoming.set(n, item);
+          });
+          for (let n = 1; n <= capacity; n++) {
+            const item = incoming.get(n);
+            if (!item) continue;
+            const status = String(item.status || "").toLowerCase();
+            numberStatus.set(n, status === "available" ? "available" :
+              status === "paid" ? "paid" : "reserved");
+            if (item.player_name) numberNames.set(n, String(item.player_name));
+            else numberNames.delete(n);
+            if (numberStatus.get(n) !== "available") selected.delete(n);
+          }
+          renderBoard();
+          update();
+        }
         renderPublicWinnerAnnouncement(result.winners || []);
         renderPublicDrawState(result.drawState || null, result.numbers || []);
       }
@@ -719,7 +755,7 @@ function startPublicWinnerPolling() {
     } finally {
       publicWinnerPollBusy = false;
     }
-  }, 4000);
+  }, 1500);
 }
 
 async function loadNumbers() {

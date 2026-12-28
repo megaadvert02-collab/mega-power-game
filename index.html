@@ -623,9 +623,13 @@ function renderPublicDrawState(state, numbers) {
     manual: "Manual Draw",
     manual_live: "Manual 2 – Live Draw"
   };
-  if (state.status === "rolling") {
-    status.textContent = labels[state.mode] + " is running — watch the numbers.";
-    sub.textContent = "The administrator is controlling the draw. Results are confirmed by the game server.";
+  if (state.status === "rolling" || state.status === "live") {
+    status.textContent = state.status === "live"
+      ? "MANUAL 2 — LIVE DRAW IN PROGRESS"
+      : labels[state.mode] + " is running — watch the numbers.";
+    sub.textContent = state.status === "live"
+      ? "The administrator's live camera is shown below. Watch the live number display and video together."
+      : "The administrator is controlling the draw. Results are confirmed by the game server.";
     const pool = (numbers || []).map(item => Number(item.number)).filter(n => Number.isSafeInteger(n) && n > 0);
     if (pool.length) publicDrawRollPool = pool;
     if (!publicDrawRollTimer && publicDrawRollPool.length) {
@@ -643,7 +647,7 @@ function renderPublicDrawState(state, numbers) {
   if (state.status === "live") {
     status.textContent = "MANUAL 2 — LIVE DRAW IN PROGRESS";
     number.textContent = "LIVE";
-    sub.textContent = "Watch the administrator's live camera below. The number reveal will appear here.";
+    sub.textContent = "Watch the administrator's live camera below.";
     return;
   }
   if (state.status === "awaiting_winner") {
@@ -653,17 +657,45 @@ function renderPublicDrawState(state, numbers) {
     return;
   }
   const winners = Array.isArray(state.winners) ? state.winners : [];
-  if (winners.length) {
-    const latest = winners[winners.length - 1];
-    number.textContent = "#" + (latest.winning_number ?? "—");
-    status.textContent = "Winner " + latest.place + " confirmed";
-    sub.textContent = (latest.winner_name || "Player") + " · " + money(latest.prize_amount || 0) + " prize";
+  if (winners.length && ["revealing", "completed"].includes(state.status)) {
+    const revealKey = String(state.updated_at || "") + ":" + winners.length;
+    if (revealKey !== publicDrawRevealKey) {
+      publicDrawRevealKey = revealKey;
+      animatePublicDrawWinners(winners.slice(), revealKey);
+    }
   } else if (state.status === "completed") {
     status.textContent = "The draw is complete.";
     number.textContent = "DONE";
     sub.textContent = "Official winners are listed below.";
   }
   publicDrawLastState = state;
+}
+
+async function animatePublicDrawWinners(winners, revealKey) {
+  const status = document.getElementById("publicDrawStatus");
+  const number = document.getElementById("publicDrawNumber");
+  const sub = document.getElementById("publicDrawSub");
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  for (const winner of winners) {
+    if (publicDrawRevealKey !== revealKey) return;
+    status.textContent = "Revealing winner " + winner.place + "...";
+    for (let step = 0; step < 32; step++) {
+      if (publicDrawRevealKey !== revealKey) return;
+      if (publicDrawRollPool.length) {
+        number.textContent = "#" + publicDrawRollPool[Math.floor(Math.random() * publicDrawRollPool.length)];
+      }
+      await wait(75);
+    }
+    if (publicDrawRevealKey !== revealKey) return;
+    number.textContent = "#" + (winner.winning_number ?? "—");
+    status.textContent = "Winner " + winner.place + " confirmed";
+    sub.textContent = (winner.winner_name || "Player") + " · " + money(winner.prize_amount || 0) + " prize";
+    await wait(2200);
+  }
+  if (publicDrawRevealKey === revealKey) {
+    const latest = winners[winners.length - 1];
+    status.textContent = "Winner " + latest.place + " confirmed";
+  }
 }
 
 // Keep the public winner board synchronized with the Admin draw results.

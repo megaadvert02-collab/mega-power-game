@@ -606,7 +606,7 @@ function renderPublicDrawState(state, numbers) {
   const sub = document.getElementById("publicDrawSub");
   const modes = document.querySelectorAll("#publicDrawModes [data-mode]");
   if (!state || state.status === "idle") {
-    if (!window.megaPowerPublicDrawWasStarted) panel.hidden = true;
+    panel.hidden = true;
     return;
   }
   panel.hidden = false;

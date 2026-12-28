@@ -49,7 +49,7 @@ export async function notifyMegaPowerWinners(env, gameId, winners) {
         if (winnerDetails.place != null) winnerQuery.set("place", "eq." + winnerDetails.place);
         else if (winnerDetails.winning_number != null) winnerQuery.set("winning_number", "eq." + winnerDetails.winning_number);
         const lookup = await fetch(
-          String(env.SUPABASE_URL).replace(/\\/$/, "") + "/rest/v1/mega_power_game_draw_results?" + winnerQuery,
+          String(env.SUPABASE_URL).replace(/\/$/, "") + "/rest/v1/mega_power_game_draw_results?" + winnerQuery,
           { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY, Accept: "application/json" } }
         );
         if (lookup.ok) {

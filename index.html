@@ -142,15 +142,6 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
   </div>
 </section>
 
-<section class="hero">
-  <h1 id="gameTitle">Choose your numbers.</h1>
-  <div class="stats">
-    <div class="stat"><strong id="statNumbers">—</strong><small>Players</small></div>
-    <div class="stat"><strong id="statPrice">—</strong><small>Per number</small></div>
-    <div class="stat"><strong id="statGroups">—</strong><small>Groups</small></div>
-  </div>
-</section>
-
 <section class="panel prize-plan" id="prizePlan" hidden>
   <div class="eyebrow">PRIZE BREAKDOWN</div>
   <div class="prize-heading-row">
@@ -331,7 +322,6 @@ function refreshCurrencyDisplay() {
   document.getElementById("currencyUSD").setAttribute("aria-pressed", String(displayCurrency === "USD"));
   if (walletBalanceEtb !== null) walletBalance.textContent = money(walletBalanceEtb);
   if (game) {
-    document.getElementById("statPrice").textContent = money(price);
     document.getElementById("unitPrice").textContent = money(price);
   }
   update();
@@ -597,11 +587,7 @@ async function loadNumbers() {
       throw new Error("This game's settings are invalid.");
     }
 
-    document.getElementById("gameTitle").textContent = game.name || "Choose your numbers.";
-    document.getElementById("statNumbers").textContent = capacity;
     document.getElementById("prizePlayerCount").textContent = capacity;
-    document.getElementById("statPrice").textContent = money(price);
-    document.getElementById("statGroups").textContent = Math.ceil(capacity / groupSize);
     document.getElementById("unitPrice").textContent = money(price);
 
     buildBoard();

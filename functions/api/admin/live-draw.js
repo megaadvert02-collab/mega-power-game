@@ -202,6 +202,19 @@ async function startLiveKitDraw(env, admin, game) {
       body: JSON.stringify({ game_id: game.id, ...sessionValues })
     });
   }
+  await supabaseRequest(env, "mega_power_public_draw_states?on_conflict=game_id", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({
+      game_id: game.id,
+      mode: "manual_live",
+      status: "live",
+      roll_started_at: null,
+      roll_seed: null,
+      winners: [],
+      updated_at: startedAt
+    })
+  });
 
   return {
     server_url: serverUrl,
@@ -250,9 +263,22 @@ export async function onRequestPost({ request, env }) {
       if (row.status === "ended_no_recording") {
         return json({ success: true, session: publicSession(row) });
       }
+      const endedAt = row.ended_at || new Date().toISOString();
       const updated = await saveSession(env, gameId, {
         status: "ended_no_recording",
-        ended_at: row.ended_at || new Date().toISOString()
+        ended_at: endedAt
+      });
+      await supabaseRequest(env, "mega_power_public_draw_states?on_conflict=game_id", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({
+          game_id: gameId,
+          mode: "manual_live",
+          status: "awaiting_winner",
+          roll_started_at: null,
+          roll_seed: null,
+          updated_at: endedAt
+        })
       });
       return json({ success: true, session: publicSession(updated?.[0] || { ...row, status: "ended_no_recording" }) });
     }
@@ -276,6 +302,32 @@ export async function onRequestPost({ request, env }) {
       if (!result?.success) {
         return json({ success: false, error: "The winning number could not be confirmed." }, 400);
       }
+      const allWinners = await supabaseRequest(env,
+        "mega_power_game_draw_results?game_id=eq." + encodeURIComponent(gameId) +
+        "&select=place,winning_number,winner_name,prize_amount,draw_mode,created_at&order=place.asc");
+      const games = await supabaseRequest(env,
+        "games?id=eq." + encodeURIComponent(gameId) + "&select=status&limit=1");
+      const publicWinners = (allWinners || []).map(winner => ({
+        place: winner.place,
+        winning_number: winner.winning_number,
+        winner_name: winner.winner_name || "Player",
+        prize_amount: winner.prize_amount || 0,
+        draw_mode: "manual_live",
+        created_at: winner.created_at
+      }));
+      await supabaseRequest(env, "mega_power_public_draw_states?on_conflict=game_id", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({
+          game_id: gameId,
+          mode: "manual_live",
+          status: String(games?.[0]?.status || "").toLowerCase() === "completed" ? "completed" : "revealing",
+          roll_started_at: null,
+          roll_seed: null,
+          winners: publicWinners,
+          updated_at: new Date().toISOString()
+        })
+      });
       const winnerNotifications = await notifyMegaPowerWinners(env, gameId, result.winner || result.winners || []);
       return json({ success: true, ...result, winner_notifications: winnerNotifications });
     }

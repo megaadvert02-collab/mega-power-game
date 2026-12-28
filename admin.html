@@ -393,7 +393,7 @@
         <button type="submit" id="savePaymentAccountBtn">Save Receiving Account</button>
         <button type="button" class="secondary" onclick="togglePaymentAccountForm(false)">Cancel</button>
       </form>
-      <div class="hidden"><tbody id="paymentAccountRows"></tbody></div>
+      <table class="hidden"><tbody id="paymentAccountRows"></tbody></table>
     </section>
 
     <!-- ADMIN CREATION -->
@@ -474,7 +474,7 @@
             </tr>
           </thead>
           <tbody id="adminRows">
-            <tr><td colspan="6">Loading administrators...</td></tr>
+            <tr><td colspan="7">Loading administrators...</td></tr>
           </tbody>
         </table>
       </div>
@@ -767,6 +767,10 @@ async function initialize() {
       "Welcome, " + (currentAdmin.display_name || "Administrator");
     document.getElementById("adminDisplayName").value =
       currentAdmin.display_name || "";
+    if (currentAdmin.has_custom_display_name === false) {
+      toggleAdminProfile(true);
+      showMessage("Please set the name you want displayed in your welcome message.");
+    }
 
     const roles = currentAdmin.roles || [];
     const permissions = currentAdmin.permissions || [];
@@ -802,7 +806,7 @@ async function initialize() {
       await loadAdmins();
     } else {
       document.getElementById("adminRows").innerHTML =
-        "<tr><td colspan='6'>You do not have administrator-management permission.</td></tr>";
+        "<tr><td colspan='7'>You do not have administrator-management permission.</td></tr>";
     }
 
     if (canManageGames) {

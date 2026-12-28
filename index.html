@@ -71,7 +71,7 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .wallet-label{font-size:12px;color:#91a2bb}
 .wallet-value{font-size:25px;font-weight:800;color:#55dca7;margin-top:6px}
 .refresh-wallet{background:transparent;border:1px solid #39516e;color:#b8c6d8;border-radius:8px;padding:7px 10px;margin-top:10px;cursor:pointer;font-size:12px}
-.deposit-open{display:block;width:100%;background:#19a66a;border:0;color:#062417;border-radius:8px;padding:9px 12px;margin-top:8px;font-size:13px;font-weight:800;cursor:pointer}
+.wallet-action-row{display:flex;gap:8px;margin-top:8px}.deposit-open,.transactions-open{display:block;flex:1;min-width:0;border:0;border-radius:8px;padding:8px 9px;font-size:12px;font-weight:800;cursor:pointer}.deposit-open{background:#19a66a;color:#062417;margin-top:0}.transactions-open{background:#1a2d46;border:1px solid #39516e;color:#dce8f7}.deposit-open:disabled{opacity:.45;cursor:not-allowed}
 .deposit-open:disabled{opacity:.45;cursor:not-allowed}
 .profile-trigger{background:#14243a;border:1px solid #36506e;color:#f4f7fb;border-radius:11px;padding:10px 14px;font-size:13px;font-weight:800;cursor:pointer}
 .profile-trigger:hover{border-color:#55dca7;background:#18364a}
@@ -88,7 +88,7 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .profile-deposit h3{margin:0 0 7px;font-size:17px}
 .profile-deposit .deposit-account{margin-top:10px}
 .profile-deposit .hint{margin:8px 0}
-.profile-deposit .deposit-submit{margin-top:14px}
+.profile-deposit .deposit-submit{margin-top:14px}.profile-deposit #depositAccount .deposit-submit{margin-top:10px;padding:10px}
 .profile-deposit[hidden]{display:none}
 .name-box h3,.deposit-box h3{font-size:14px;margin:0 0 8px}
 .name-box label,.deposit-box label{display:block;color:#a9bad0;font-size:12px;margin:10px 0 5px}
@@ -112,7 +112,7 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .deposit-account .deposit-reference-hint{margin:7px 0 0;color:#b6c6d9;font-size:11px}
 @media(max-width:390px){.deposit-detail-row{grid-template-columns:1fr;gap:6px}}
 .deposit-submit{width:100%;background:#3979dc;color:white;border:0;border-radius:9px;padding:12px;font-weight:800;margin-top:12px;cursor:pointer}
-.payment-country{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:linear-gradient(120deg,#142d48,#102238);border:1px solid #3b5878;border-radius:12px;margin:12px 0}
+.transactions-list{display:grid;gap:9px}.transaction-item{background:#0b1727;border:1px solid #2b4161;border-radius:10px;padding:11px;font-size:12px;line-height:1.5}.transaction-item strong{font-size:14px}.transaction-status{color:#70e1ad;font-weight:800}.transaction-empty{color:#a9bad0;font-size:13px;padding:12px 0}\n.payment-country{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:linear-gradient(120deg,#142d48,#102238);border:1px solid #3b5878;border-radius:12px;margin:12px 0}
 .payment-country strong{display:block;font-size:14px}.payment-country small{display:block;color:#9fb2ca;font-size:11px;margin-top:4px}
 .payment-country .country-flag{font-size:27px}
 .payment-section-title{font-size:11px;font-weight:800;letter-spacing:1px;color:#9fb2ca;margin:16px 0 9px;text-transform:uppercase}
@@ -160,7 +160,7 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
     </div>
     <div class="exchange-note" id="exchangeRateNote">USD conversion uses the latest NBE indicative reference rate.</div>
     <button class="refresh-wallet" id="refreshWallet" type="button">Refresh balance</button>
-    <button class="deposit-open" id="openDeposit" type="button" disabled>Wallet deposit</button>
+    <div class="wallet-action-row"><button class="deposit-open" id="openDeposit" type="button" disabled>Deposit</button><button class="transactions-open" id="openTransactions" type="button">Transactions</button></div>
   </div>
 </section>
 
@@ -291,12 +291,18 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
       <p class="payment-country-note" id="paymentCountryMessage" aria-live="polite">International payment methods are not available in Ethiopia. Choose Telebirr or CBE when your game administrator has enabled the account.</p>
       <select id="depositMethod" disabled hidden aria-hidden="true"><option value="">Loading payment accounts...</option></select>
       <!-- MEGA_POWER amount and receipt inputs are placed beside account details. -->
-      <button class="deposit-submit" id="submitDeposit" type="button" disabled>Submit deposit</button>
+
       <div class="deposit-message" id="depositMessage" aria-live="polite">Payment accounts will appear when the game loads.</div>
     </div>
   </section>
 </div>
 
+<div class="profile-overlay" id="transactionsOverlay" hidden>
+  <section class="profile-modal" role="dialog" aria-modal="true" aria-labelledby="transactionsTitle">
+    <div class="profile-modal-head"><div><div class="eyebrow">MEGA POWER WALLET</div><h2 id="transactionsTitle">Transactions</h2><p class="hint">Your deposits and wallet transaction status.</p></div><button class="profile-close" id="closeTransactions" type="button" aria-label="Close transactions">×</button></div>
+    <div id="transactionsList" class="transactions-list" aria-live="polite">Loading transactions...</div>
+  </section>
+</div>
 <script>
 // MEGA_POWER: Initialize Telegram Mini App.
 const tg = window.Telegram?.WebApp;
@@ -664,7 +670,7 @@ function updateDepositAccount() {
     ? "Paste the official CBE receipt link here."
     : "Enter the transaction reference from your receipt.";
 
-  depositAccount.append(method, holderRow, identifierRow, label, referenceHint);
+  depositAccount.append(method, holderRow, identifierRow, label, referenceHint, submitDepositButton);
 }
 
 function renderPublicWinnerAnnouncement(winners) {
@@ -1099,6 +1105,34 @@ document.getElementById("depositOverlay").addEventListener("click", event => {
 document.getElementById("depositOverlay").addEventListener("keydown", event => {
   if (event.key === "Escape") document.getElementById("depositOverlay").hidden = true;
 });
+async function loadCustomerTransactions() {
+  const list = document.getElementById("transactionsList");
+  list.textContent = "Loading transactions...";
+  const data = initData();
+  if (!data || !gameId) { list.textContent = "Open this game inside Telegram to view your transactions."; return; }
+  try {
+    const response = await fetch("/api/transactions", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData:data,game_id:gameId})});
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.error || "Could not load transactions.");
+    list.replaceChildren();
+    if (!result.transactions.length) { const empty=document.createElement("div"); empty.className="transaction-empty"; empty.textContent="No transactions yet."; list.append(empty); return; }
+    result.transactions.forEach(tx => {
+      const item=document.createElement("div"); item.className="transaction-item";
+      const amount=document.createElement("strong"); amount.textContent=Number(tx.amount||0).toLocaleString()+" ETB";
+      const method=document.createElement("div"); method.textContent=(tx.payment_method||"Wallet")+" · "+(tx.transaction_reference||"");
+      const status=document.createElement("div"); status.className="transaction-status"; status.textContent=String(tx.status||"pending").toUpperCase();
+      const date=document.createElement("div"); date.style.color="#91a2bb"; date.textContent=tx.created_at ? new Date(tx.created_at).toLocaleString() : "";
+      item.append(amount,method,status,date); list.append(item);
+    });
+  } catch(error) { list.textContent=error.message; }
+}
+document.getElementById("openTransactions").addEventListener("click", () => {
+  document.getElementById("transactionsOverlay").hidden=false;
+  loadCustomerTransactions();
+});
+document.getElementById("closeTransactions").addEventListener("click", () => document.getElementById("transactionsOverlay").hidden=true);
+document.getElementById("transactionsOverlay").addEventListener("click", event => { if(event.target.id==="transactionsOverlay") event.currentTarget.hidden=true; });
+document.getElementById("transactionsOverlay").addEventListener("keydown", event => { if(event.key==="Escape") event.currentTarget.hidden=true; });
 document.getElementById("openProfile").addEventListener("click", () => {
   document.getElementById("profileOverlay").dataset.openedFromButton = "true";
   document.getElementById("profileOverlay").hidden = false;

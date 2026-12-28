@@ -403,20 +403,20 @@ function renderPersonalGroups() {
 
   if (selected.size === 0 || !Number.isInteger(groupSize) || groupSize < 1) return;
 
-  const groupCount = Math.ceil(capacity / groupSize);
-  for (let group = 1; group <= groupCount; group++) {
-    const start = (group - 1) * groupSize + 1;
-    const end = Math.min(group * groupSize, capacity);
-    const numbers = [...selected].filter(number => number >= start && number <= end).sort((a, b) => a - b);
-    if (!numbers.length) continue;
+  // MEGA_POWER: Group the player's selected numbers in sorted batches,
+  // regardless of the numbers' positions on the full game board.
+  const numbers = [...selected].sort((a, b) => a - b);
+  for (let offset = 0; offset < numbers.length; offset += groupSize) {
+    const groupNumbers = numbers.slice(offset, offset + groupSize);
+    const groupNumber = Math.floor(offset / groupSize) + 1;
 
     const row = document.createElement("div");
     row.className = "personal-group-row";
     row.style.gridTemplateColumns = "minmax(0,1fr)";
     const label = document.createElement("strong");
-    label.textContent = "Group " + group + " · Numbers " + start + "–" + end;
+    label.textContent = "Group " + groupNumber;
     const values = document.createElement("span");
-    values.textContent = numbers.join(", ");
+    values.textContent = groupNumbers.join(", ");
     values.style.color = "#b8c6d8";
     row.append(label, values);
     container.appendChild(row);

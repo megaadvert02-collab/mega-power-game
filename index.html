@@ -73,7 +73,7 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .refresh-wallet{background:transparent;border:1px solid #39516e;color:#b8c6d8;border-radius:8px;padding:7px 10px;margin-top:10px;cursor:pointer;font-size:12px}
 .deposit-open{display:block;width:100%;background:#19a66a;border:0;color:#062417;border-radius:8px;padding:9px 12px;margin-top:8px;font-size:13px;font-weight:800;cursor:pointer}
 .deposit-open:disabled{opacity:.45;cursor:not-allowed}
-.wallet-action-row{display:flex;gap:8px;margin-top:8px}.wallet-action-row .deposit-open,.wallet-action-row .transactions-open{flex:1;width:50%;margin-top:0}.transactions-open{display:block;background:#14243a;border:1px solid #39516e;color:#d8e3f1;border-radius:8px;padding:9px 12px;font-size:13px;font-weight:800;cursor:pointer}.transactions-open:disabled{opacity:.45;cursor:not-allowed}
+.transactions-location{display:flex;justify-content:flex-end;margin:0 0 18px}.transactions-open{display:block;background:#14243a;border:1px solid #39516e;color:#d8e3f1;border-radius:8px;padding:9px 12px;font-size:13px;font-weight:800;cursor:pointer}.transactions-open:disabled{opacity:.45;cursor:not-allowed}
 .transaction-list{display:grid;gap:10px;margin-top:14px}.transaction-item{background:#0b1727;border:1px solid #2b4161;border-radius:12px;padding:12px}.transaction-top{display:flex;justify-content:space-between;gap:10px;align-items:center}.transaction-amount{font-size:17px;font-weight:800;color:#55dca7}.transaction-status{font-size:11px;font-weight:800;text-transform:uppercase;border-radius:99px;padding:5px 8px;background:#263650;color:#d8e3f1}.transaction-meta{font-size:12px;color:#a9bad0;line-height:1.6;margin-top:7px;overflow-wrap:anywhere}.transaction-empty{font-size:13px;color:#a9bad0;padding:18px 4px;text-align:center}
 .profile-trigger{background:#14243a;border:1px solid #36506e;color:#f4f7fb;border-radius:11px;padding:10px 14px;font-size:13px;font-weight:800;cursor:pointer}
 .profile-trigger:hover{border-color:#55dca7;background:#18364a}
@@ -140,7 +140,7 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
     </div>
     <div class="exchange-note" id="exchangeRateNote">USD conversion uses the latest NBE indicative reference rate.</div>
     <button class="refresh-wallet" id="refreshWallet" type="button">Refresh balance</button>
-    <div class="wallet-action-row"><button class="deposit-open" id="openDeposit" type="button" disabled>Wallet deposit</button><button class="transactions-open" id="openTransactions" type="button" disabled>Transactions</button></div>
+    <button class="deposit-open" id="openDeposit" type="button" disabled>Wallet deposit</button>
   </div>
 </section>
 
@@ -182,6 +182,8 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
   <p class="hint" style="margin-bottom:0">Winners are selected by the secure game draw.</p>
   <div class="winner-list" id="publicWinnerList"></div>
 </section>
+
+<div class="transactions-location"><button class="transactions-open" id="openTransactions" type="button" disabled>Transactions</button></div>
 
 <div class="layout">
 <section class="panel">

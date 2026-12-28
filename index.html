@@ -274,6 +274,7 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
         <div class="payment-country-note">Loading Telebirr and CBE availability…</div>
       </div>
       <div class="deposit-account" id="depositAccount">Select Telebirr or CBE above to view its payment details here.</div>
+      <div id="depositInputStaging" hidden><input id="depositAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter amount in ETB"><input id="depositReference" type="text" autocomplete="off" placeholder="Enter transaction reference"></div>
       <div class="payment-section-title">International payment options</div>
       <div class="payment-method-grid" id="internationalPaymentMethods">
         <button class="payment-method-card demo" type="button" data-demo-method="Binance Pay"><span class="payment-logo">₿</span><span><strong>Binance Pay</strong><small>Display only · Not connected</small></span></button>
@@ -598,14 +599,11 @@ function renderPaymentAccounts() {
 
 function updateDepositAccount() {
   const isCbe = depositMethod.value === "CBE";
-  document.getElementById("depositReferenceLabel").textContent =
-    isCbe ? "CBE official receipt link" : "Transaction reference / ID";
-  depositReference.placeholder = isCbe
-    ? "Paste the CBE receipt URL (https://mbreciept.cbe.com.et/v2-...)"
-    : "Enter transaction reference";
-  document.getElementById("depositReferenceHint").textContent = isCbe
-    ? "Paste the receipt link from CBE. MEGA POWER will retrieve the official receipt and extract the reference number."
-    : "Enter the transaction reference from your receipt.";
+  if (depositReference) {
+    depositReference.placeholder = isCbe
+      ? "Paste the CBE receipt URL (https://mbreciept.cbe.com.et/v2-...)"
+      : "Enter transaction reference";
+  }
 
   const account = paymentAccounts.find(
     item => item.payment_method === depositMethod.value
@@ -650,7 +648,7 @@ function updateDepositAccount() {
   const referenceLabel = document.createElement("label");
   referenceLabel.htmlFor = "depositReference";
   referenceLabel.id = "depositReferenceLabel";
-  referenceLabel.textContent = isCbe ? "Receipt link" : "Receipt / reference";
+  referenceLabel.textContent = isCbe ? "CBE official receipt link" : "Transaction reference / ID";
   referenceField.append(referenceLabel, depositReference);
   identifierRow.append(identifier, referenceField);
 

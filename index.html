@@ -53,7 +53,9 @@ button.primary{width:100%;background:#21b779;color:#062417;border:0;border-radiu
 button.primary:disabled{opacity:.45;cursor:not-allowed}
 .notice{font-size:11px;line-height:1.5;color:#8294ad;margin-top:13px;overflow-wrap:anywhere}
 .wallet-box,.name-box,.deposit-box{background:#0c1728;border:1px solid #293b55;border-radius:14px;padding:15px;margin:0 0 20px}
-.currency-toggle{display:flex;align-items:center;gap:6px;margin-top:9px}
+.wallet-top{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:18px}
+.wallet-tools{width:min(100%,300px)}
+.currency-toggle{display:flex;align-items:center;gap:6px;margin-top:0}
 .currency-toggle button{flex:1;background:#101e32;border:1px solid #39516e;color:#b8c6d8;border-radius:8px;padding:8px;font-weight:700;cursor:pointer}
 .currency-toggle button.active{background:#1b7658;border-color:#35c98d;color:#fff}
 .exchange-note{font-size:10px;color:#8294ad;line-height:1.4;margin-top:8px}
@@ -81,7 +83,7 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .deposit-account{background:#14243a;border:1px solid #2b4161;border-radius:9px;padding:10px;margin-top:10px;font-size:12px;line-height:1.6;color:#d8e3f1}
 .deposit-submit{width:100%;background:#3979dc;color:white;border:0;border-radius:9px;padding:12px;font-weight:800;margin-top:12px;cursor:pointer}
 footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
-@media(max-width:760px){.layout{grid-template-columns:1fr}.summary{position:static}.stats{gap:7px}.stat{padding:10px}.stat strong{font-size:19px}.numbers{grid-template-columns:repeat(5,minmax(0,1fr))}.num{min-height:48px}}
+@media(max-width:760px){.wallet-top{align-items:flex-start;flex-direction:column}.wallet-tools{width:100%}.layout{grid-template-columns:1fr}.summary{position:static}.stats{gap:7px}.stat{padding:10px}.stat strong{font-size:19px}.numbers{grid-template-columns:repeat(5,minmax(0,1fr))}.num{min-height:48px}}
 </style>
 </head>
 <body>
@@ -100,6 +102,21 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
     </select>
   </label>
 </header>
+
+<section class="wallet-box wallet-top" aria-label="Customer wallet balance">
+  <div>
+    <div class="wallet-label">AVAILABLE WALLET BALANCE</div>
+    <div class="wallet-value" id="walletBalance">Loading...</div>
+  </div>
+  <div class="wallet-tools">
+    <div class="currency-toggle" role="group" aria-label="Display currency">
+      <button type="button" id="currencyETB" class="active" aria-pressed="true">ETB · Birr</button>
+      <button type="button" id="currencyUSD" aria-pressed="false">USD · Dollar</button>
+    </div>
+    <div class="exchange-note" id="exchangeRateNote">USD conversion uses the latest NBE indicative reference rate.</div>
+    <button class="refresh-wallet" id="refreshWallet" type="button">Refresh balance</button>
+  </div>
+</section>
 
 <section class="hero">
   <div class="eyebrow">Your chance starts here</div>
@@ -142,17 +159,6 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 <aside class="panel summary">
   <h2>Your account</h2>
   <p class="hint">Your balance works across all games.</p>
-
-  <div class="wallet-box">
-    <div class="wallet-label">AVAILABLE WALLET BALANCE</div>
-    <div class="wallet-value" id="walletBalance">Loading...</div>
-    <div class="currency-toggle" role="group" aria-label="Display currency">
-      <button type="button" id="currencyETB" class="active" aria-pressed="true">ETB · Birr</button>
-      <button type="button" id="currencyUSD" aria-pressed="false">USD · Dollar</button>
-    </div>
-    <div class="exchange-note" id="exchangeRateNote">USD conversion uses the latest NBE indicative reference rate.</div>
-    <button class="refresh-wallet" id="refreshWallet" type="button">Refresh balance</button>
-  </div>
 
   <div class="name-box">
     <h3>Your player name</h3>
@@ -263,7 +269,8 @@ function initData() {
 function money(value) {
   const amount = Number(value);
   if (!Number.isFinite(amount)) return "—";
-  if (displayCurrency === "USD" && exchangeRateEtbPerUsd) {
+  if (displayCurrency === "USD") {
+    if (!exchangeRateEtbPerUsd) return "Loading USD rate…";
     return "$" + (amount / exchangeRateEtbPerUsd).toLocaleString(undefined, {
       minimumFractionDigits: 2, maximumFractionDigits: 2
     });

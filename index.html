@@ -144,7 +144,6 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 
 <section class="hero">
   <h1 id="gameTitle">Choose your numbers.</h1>
-  <p class="sub" id="gameDescription"></p>
   <div class="stats">
     <div class="stat"><strong id="statNumbers">—</strong><small>Players</small></div>
     <div class="stat"><strong id="statPrice">—</strong><small>Per number</small></div>
@@ -175,7 +174,6 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 <div class="layout">
 <section class="panel">
   <h2>Number board</h2>
-  <p class="hint">Choose one or more green numbers.</p>
   <div class="legend">
     <span><i class="dot" style="background:#19a66a"></i>Available</span>
     <span><i class="dot" style="background:#e5ad32"></i>Reserved</span>
@@ -1055,10 +1053,10 @@ function startLiveBroadcastChecks() {
 const MEGA_POWER_CUSTOMER_TRANSLATIONS = {
   am: {
     "NUMBER GAME":"የቁጥር ጨዋታ","Your chance starts here":"እድልዎ እዚህ ይጀምራል",
-    "Choose your numbers.":"ቁጥሮችዎን ይምረጡ።","Select available numbers from the board. Review your selection before continuing.":"ከሰሌዳው ላይ ያሉ ቁጥሮችን ይምረጡ። ከመቀጠልዎ በፊት ምርጫዎን ይመልከቱ።",
+    "Choose your numbers.":"ቁጥሮችዎን ይምረጡ።",
     "Total numbers":"ጠቅላላ ቁጥሮች","Per number":"የእያንዳንዱ ቁጥር ዋጋ","Groups":"ቡድኖች","Official game results":"ይፋዊ የጨዋታ ውጤቶች",
     "MEGA POWER Winners":"የMEGA POWER አሸናፊዎች","Winners are selected by the secure game draw.":"አሸናፊዎች በደህንነቱ በተጠበቀ የጨዋታ ዕጣ ይመረጣሉ።",
-    "Number board":"የቁጥር ሰሌዳ","Choose one or more green numbers.":"አንድ ወይም ከዚያ በላይ አረንጓዴ ቁጥሮችን ይምረጡ።",
+    "Number board":"የቁጥር ሰሌዳ",
     "Available":"ይገኛል","Reserved":"ተይዟል","Paid":"ተከፍሏል","Selected":"ተመርጧል",
     "Your account":"መለያዎ","Your balance works across all games.":"ቀሪ ሂሳብዎን በሁሉም ጨዋታዎች መጠቀም ይችላሉ።",
     "AVAILABLE WALLET BALANCE":"ያለው የዋሌት ቀሪ ሂሳብ","Refresh balance":"ቀሪ ሂሳብን አድስ",
@@ -1079,10 +1077,10 @@ const MEGA_POWER_CUSTOMER_TRANSLATIONS = {
   },
   zh: {
     "NUMBER GAME":"数字游戏","Your chance starts here":"您的机会从这里开始","Choose your numbers.":"选择您的号码。",
-    "Select available numbers from the board. Review your selection before continuing.":"从号码板中选择可用号码。继续前请检查您的选择。",
+    
     "Total numbers":"号码总数","Per number":"每个号码价格","Groups":"分组","Official game results":"官方游戏结果",
     "MEGA POWER Winners":"MEGA POWER 获奖者","Winners are selected by the secure game draw.":"获奖者通过安全抽奖选出。",
-    "Number board":"号码板","Choose one or more green numbers.":"选择一个或多个绿色号码。","Available":"可选","Reserved":"已预留","Paid":"已付款","Selected":"已选择",
+    "Number board":"号码板","Available":"可选","Reserved":"已预留","Paid":"已付款","Selected":"已选择",
     "Your account":"您的账户","Your balance works across all games.":"您的余额可用于所有游戏。","AVAILABLE WALLET BALANCE":"钱包可用余额","Refresh balance":"刷新余额",
     "Your player name":"您的玩家名称","Choose a short name to display under your numbers. You can change it later.":"设置一个显示在号码下方的昵称。之后可以修改。",
     "Display name (2–20 characters)":"显示名称（2–20 个字符）","Enter your player name":"输入玩家名称","Save / Update Name":"保存 / 更新名称",
@@ -1100,10 +1098,10 @@ const MEGA_POWER_CUSTOMER_TRANSLATIONS = {
   },
   fr: {
     "NUMBER GAME":"JEU DE NUMÉROS","Your chance starts here":"Votre chance commence ici","Choose your numbers.":"Choisissez vos numéros.",
-    "Select available numbers from the board. Review your selection before continuing.":"Sélectionnez les numéros disponibles sur le tableau. Vérifiez votre sélection avant de continuer.",
+    
     "Total numbers":"Nombre total","Per number":"Prix par numéro","Groups":"Groupes","Official game results":"Résultats officiels du jeu",
     "MEGA POWER Winners":"Gagnants MEGA POWER","Winners are selected by the secure game draw.":"Les gagnants sont désignés par le tirage sécurisé.",
-    "Number board":"Tableau des numéros","Choose one or more green numbers.":"Choisissez un ou plusieurs numéros verts.","Available":"Disponible","Reserved":"Réservé","Paid":"Payé","Selected":"Sélectionné",
+    "Number board":"Tableau des numéros","Available":"Disponible","Reserved":"Réservé","Paid":"Payé","Selected":"Sélectionné",
     "Your account":"Votre compte","Your balance works across all games.":"Votre solde est utilisable dans tous les jeux.","AVAILABLE WALLET BALANCE":"SOLDE DISPONIBLE DU PORTEFEUILLE","Refresh balance":"Actualiser le solde",
     "Your player name":"Votre nom de joueur","Choose a short name to display under your numbers. You can change it later.":"Choisissez un nom court à afficher sous vos numéros. Vous pourrez le modifier plus tard.",
     "Display name (2–20 characters)":"Nom affiché (2 à 20 caractères)","Enter your player name":"Saisissez votre nom de joueur","Save / Update Name":"Enregistrer / Modifier le nom",
@@ -1121,10 +1119,10 @@ const MEGA_POWER_CUSTOMER_TRANSLATIONS = {
   },
   ar: {
     "NUMBER GAME":"لعبة الأرقام","Your chance starts here":"فرصتك تبدأ هنا","Choose your numbers.":"اختر أرقامك.",
-    "Select available numbers from the board. Review your selection before continuing.":"اختر الأرقام المتاحة من اللوحة وراجع اختيارك قبل المتابعة.",
+    
     "Total numbers":"إجمالي الأرقام","Per number":"سعر الرقم","Groups":"المجموعات","Official game results":"نتائج اللعبة الرسمية",
     "MEGA POWER Winners":"الفائزون في MEGA POWER","Winners are selected by the secure game draw.":"يتم اختيار الفائزين عبر سحب آمن.",
-    "Number board":"لوحة الأرقام","Choose one or more green numbers.":"اختر رقمًا أخضر واحدًا أو أكثر.","Available":"متاح","Reserved":"محجوز","Paid":"مدفوع","Selected":"محدد",
+    "Number board":"لوحة الأرقام","Available":"متاح","Reserved":"محجوز","Paid":"مدفوع","Selected":"محدد",
     "Your account":"حسابك","Your balance works across all games.":"يمكنك استخدام رصيدك في جميع الألعاب.","AVAILABLE WALLET BALANCE":"رصيد المحفظة المتاح","Refresh balance":"تحديث الرصيد",
     "Your player name":"اسم اللاعب","Choose a short name to display under your numbers. You can change it later.":"اختر اسمًا قصيرًا ليظهر أسفل أرقامك. يمكنك تغييره لاحقًا.",
     "Display name (2–20 characters)":"الاسم الظاهر (2–20 حرفًا)","Enter your player name":"أدخل اسم اللاعب","Save / Update Name":"حفظ / تحديث الاسم",

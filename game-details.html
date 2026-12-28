@@ -432,7 +432,7 @@ th { color:var(--muted); font-weight:normal; }
     <div id="numberBoard" class="number-board"></div>
 
     <div class="help">
-      Select available numbers to reserve them. Tap a reserved or paid number to send that player a private message through the MEGA POWER bot.
+      Number reservations are made by players in the customer game. Tap a reserved or paid number to message that player privately through the MEGA POWER bot.
     </div>
   </section>
 
@@ -449,99 +449,6 @@ th { color:var(--muted); font-weight:normal; }
       <button type="button" class="success-button" id="sendPlayerMessageButton" onclick="submitPlayerMessage()">Send via MEGA POWER Bot</button>
       <button type="button" class="secondary" onclick="closePlayerContact()">Close</button>
     </div>    <div class="help">The message is delivered privately by the MEGA POWER bot. The player must have started the bot at least once. No phone number or username is needed.</div>  </section>
-
-  <section class="panel">
-    <h2>Administrator Reservation</h2>
-
-    <div class="form-grid">
-      <div class="field">
-        <label for="playerTelegramId">Player Telegram ID</label>
-        <input
-          id="playerTelegramId"
-          type="number"
-          min="1"
-          step="1"
-          placeholder="Enter player's Telegram ID"
-        >
-      </div>
-
-      <div class="field">
-        <label for="playerName">Player Display Name</label>
-        <input
-          id="playerName"
-          type="text"
-          maxlength="60"
-          placeholder="Enter player's chosen name"
-        >
-      </div>
-      <div class="field">
-        <label for="playerTelegramUsername">Player Telegram Username (optional)</label>
-        <input id="playerTelegramUsername" type="text" maxlength="33" placeholder="username without @">
-      </div>
-    </div>
-
-    <div class="field">
-      <label for="paymentMode">Payment Method</label>
-      <select id="paymentMode" onchange="updatePaymentFields()">
-        <option value="wallet">Deduct from player's wallet</option>
-        <option value="direct">Direct verified payment</option>
-      </select>
-    </div>
-
-    <div id="directPaymentFields" hidden>
-      <div class="form-grid">
-        <div class="field">
-          <label for="paymentMethod">Payment Channel</label>
-          <select id="paymentMethod">
-            <option value="">Choose payment channel</option>
-            <option value="Telebirr">Telebirr</option>
-            <option value="CBE">CBE</option>
-            <option value="Bank Transfer">Bank Transfer</option>
-            <option value="Cash">Cash</option>
-            <option value="Other">Other</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label for="transactionReference">Transaction Reference</label>
-          <input
-            id="transactionReference"
-            type="text"
-            maxlength="150"
-            placeholder="Enter verified reference"
-          >
-        </div>
-      </div>
-
-      <div class="help">
-        Only select direct payment after you have independently verified
-        that the money was received.
-      </div>
-    </div>
-
-    <div class="selection-summary">
-      Selected numbers: <strong id="selectedNumbers">None</strong><br>
-      Number count: <strong id="selectedCount">0</strong><br>
-      Entry fee: <strong id="summaryEntryFee">0 ETB</strong><br>
-      Total payment: <strong id="summaryTotal">0 ETB</strong>
-    </div>
-
-    <div class="form-actions">
-      <button class="success-button" id="reserveButton" onclick="submitReservation()">
-        Confirm Reservation
-      </button>
-
-      <button class="secondary" onclick="clearSelection()">
-        Clear Selection
-      </button>
-    </div>
-
-    <div class="help">
-      Wallet mode deducts the full amount from the player's wallet.
-      Direct mode records a confirmed external payment without changing
-      the player's wallet.
-    </div>
-  </section>
 
   <section class="panel">
     <h2>Participants</h2>
@@ -627,8 +534,6 @@ let currentGame = null;
 let currentSlots = [];
 let currentParticipants = [];
 let currentWinners = [];
-let selectedNumbers = new Set();
-let reservationSubmitting = false;
 let manualRollTimer = null;
 let drawBusy = false;
 let liveDrawSession = null;
@@ -840,11 +745,9 @@ function renderNumberBoard(slots) {
     if (contactable) className += " contactable";
     else if (!available && player) className += " no-contact";
     const playerName = player?.full_name || "";
-    const click = available
-      ? `onclick="toggleNumber(${number})"`
-      : contactable
-        ? `onclick="contactPlayer('${escapeHTML(playerTelegramId)}',${number})"`
-        : "disabled";
+    const click = contactable
+      ? 'onclick="contactPlayer(\'' + escapeHTML(playerTelegramId) + '\',' + number + ')"'
+      : "disabled";
     const title = contactable
       ? `Number ${number} — ${status}. Tap to message ${playerName || "this player"}.`
       : playerName
@@ -923,52 +826,6 @@ async function submitPlayerMessage() {
     button.disabled = false;
     button.textContent = "Send via MEGA POWER Bot";
   }
-}
-
-function toggleNumber(number) {
-  const slot = currentSlots.find(item => Number(item.number) === number);
-
-  if (!slot || String(slot.status).toLowerCase() !== "available") {
-    return;
-  }
-
-  if (selectedNumbers.has(number)) {
-    selectedNumbers.delete(number);
-  } else {
-    selectedNumbers.add(number);
-  }
-
-  renderNumberBoard(currentSlots);
-  updateSelectionSummary();
-}
-
-function clearSelection() {
-  selectedNumbers.clear();
-  renderNumberBoard(currentSlots);
-  updateSelectionSummary();
-}
-
-function updateSelectionSummary() {
-  const numbers = [...selectedNumbers].sort((a,b) => a-b);
-  const count = numbers.length;
-  const fee = Number(currentGame?.entry_fee || 0);
-  const total = fee * count;
-  const currency = currentGame?.currency || "ETB";
-
-  document.getElementById("selectedNumbers").textContent =
-    numbers.length ? numbers.join(", ") : "None";
-
-  document.getElementById("selectedCount").textContent = count;
-
-  document.getElementById("summaryTotal").textContent =
-    total + " " + currency;
-}
-
-function updatePaymentFields() {
-  const mode = document.getElementById("paymentMode").value;
-
-  document.getElementById("directPaymentFields").hidden =
-    mode !== "direct";
 }
 
 function renderParticipants(participants) {
@@ -1160,132 +1017,6 @@ async function submitManualWalletCredit() {
   } finally {
     button.disabled = false;
     button.textContent = "Add & Verify Payment";
-  }
-}
-
-async function submitReservation() {
-  clearMessage();
-
-  if (reservationSubmitting) return;
-
-  if (!currentGame) {
-    showError("Game details have not loaded.");
-    return;
-  }
-
-  const playerIdText =
-    document.getElementById("playerTelegramId").value.trim();
-
-  const playerName =
-    document.getElementById("playerName").value.trim();
-
-  const paymentMode =
-    document.getElementById("paymentMode").value;
-
-  const numbers = [...selectedNumbers].sort((a,b) => a-b);
-
-  if (!playerIdText || !/^[1-9]\d*$/.test(playerIdText)) {
-    showError("Enter a valid player Telegram ID.");
-    return;
-  }
-
-  const playerId = Number(playerIdText);
-
-  if (!Number.isSafeInteger(playerId)) {
-    showError("The player Telegram ID is invalid.");
-    return;
-  }
-
-  if (!playerName) {
-    showError("Enter the player's display name.");
-    return;
-  }
-
-  if (!numbers.length) {
-    showError("Select at least one available number.");
-    return;
-  }
-
-  const entryFee = Number(currentGame.entry_fee);
-  const total = entryFee * numbers.length;
-
-  if (
-    !Number.isSafeInteger(total) ||
-    total <= 0
-  ) {
-    showError("The reservation total is invalid.");
-    return;
-  }
-
-  let paymentMethod = null;
-  let transactionReference = null;
-
-  if (paymentMode === "direct") {
-    paymentMethod =
-      document.getElementById("paymentMethod").value;
-
-    transactionReference =
-      document.getElementById("transactionReference").value.trim();
-
-    if (!paymentMethod) {
-      showError("Select the direct payment channel.");
-      return;
-    }
-  }
-
-  const confirmed = window.confirm(
-    "Confirm reservation?\n\n" +
-    "Player: " + playerName + "\n" +
-    "Numbers: " + numbers.join(", ") + "\n" +
-    "Total: " + total + " " + (currentGame.currency || "ETB") + "\n" +
-    "Payment: " + paymentMode.toUpperCase()
-  );
-
-  if (!confirmed) return;
-
-  const button = document.getElementById("reserveButton");
-  reservationSubmitting = true;
-  button.disabled = true;
-  button.textContent = "Processing...";
-
-  try {
-    const result = await apiRequest(API, {
-      method:"POST",
-      headers:{ "Content-Type":"application/json" },
-      body:JSON.stringify({
-        game_id:gameId,
-        player_telegram_user_id:playerId,
-        player_name:playerName,
-        player_telegram_username:document.getElementById("playerTelegramUsername").value.trim(),
-        numbers,
-        payment_mode:paymentMode,
-        payment_amount:total,
-        payment_method:paymentMethod,
-        transaction_reference:transactionReference
-      })
-    });
-
-    selectedNumbers.clear();
-
-    document.getElementById("playerTelegramId").value = "";
-    document.getElementById("playerName").value = "";
-    document.getElementById("playerTelegramUsername").value = "";
-    document.getElementById("transactionReference").value = "";
-    document.getElementById("paymentMethod").value = "";
-
-    await refreshGame();
-
-    showSuccess(
-      "Reservation completed successfully. Payment ID: " +
-      (result.reservation?.payment_id || "Created")
-    );
-
-  } catch (error) {
-    showError(error.message || "Reservation failed.");
-  } finally {
-    reservationSubmitting = false;
-    button.disabled = false;
-    button.textContent = "Confirm Reservation";
   }
 }
 

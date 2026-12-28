@@ -473,8 +473,8 @@ th { color:var(--muted); font-weight:normal; }
   </section>
 
   <section class="panel">
-    <h2>Manual Verified Wallet Credit</h2>
-    <div class="subtitle">Add money after you have independently confirmed that the player paid you. This credits the player's wallet immediately and records your manager ID in the audit history.</div>
+    <h2>Deposit for Player</h2>
+    <div class="subtitle">Deposit money into a player's wallet after you have independently confirmed that the payment was received. The credit is recorded in the audit history.</div>
     <div class="form-grid" style="margin-top:15px">
       <div class="field">
         <label for="manualCreditPlayerId">Player Telegram ID</label>
@@ -490,7 +490,7 @@ th { color:var(--muted); font-weight:normal; }
       <input id="manualCreditNote" type="text" maxlength="250" placeholder="Example: Cash received / Telebirr verified">
     </div>
     <button type="button" class="success-button" id="manualCreditButton" onclick="submitManualWalletCredit()">Add & Verify Payment</button>
-    <div class="help">You can credit a player before they join the game. Enter their Telegram ID. Managers can credit only their own games; the Platform Owner can access all games.</div>
+    <div class="help">You can credit a player before they join the game. Enter their Telegram ID. Administrators can deposit only for players in their own games; the Platform Owner can access all games.</div>
   </section>
 
   <section class="panel">

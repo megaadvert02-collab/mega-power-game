@@ -73,6 +73,8 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .refresh-wallet{background:transparent;border:1px solid #39516e;color:#b8c6d8;border-radius:8px;padding:7px 10px;margin-top:10px;cursor:pointer;font-size:12px}
 .deposit-open{display:block;width:100%;background:#19a66a;border:0;color:#062417;border-radius:8px;padding:9px 12px;margin-top:8px;font-size:13px;font-weight:800;cursor:pointer}
 .deposit-open:disabled{opacity:.45;cursor:not-allowed}
+.wallet-action-row{display:flex;gap:8px;margin-top:8px}.wallet-action-row .deposit-open,.wallet-action-row .transactions-open{flex:1;width:50%;margin-top:0}.transactions-open{display:block;background:#14243a;border:1px solid #39516e;color:#d8e3f1;border-radius:8px;padding:9px 12px;font-size:13px;font-weight:800;cursor:pointer}.transactions-open:disabled{opacity:.45;cursor:not-allowed}
+.transaction-list{display:grid;gap:10px;margin-top:14px}.transaction-item{background:#0b1727;border:1px solid #2b4161;border-radius:12px;padding:12px}.transaction-top{display:flex;justify-content:space-between;gap:10px;align-items:center}.transaction-amount{font-size:17px;font-weight:800;color:#55dca7}.transaction-status{font-size:11px;font-weight:800;text-transform:uppercase;border-radius:99px;padding:5px 8px;background:#263650;color:#d8e3f1}.transaction-meta{font-size:12px;color:#a9bad0;line-height:1.6;margin-top:7px;overflow-wrap:anywhere}.transaction-empty{font-size:13px;color:#a9bad0;padding:18px 4px;text-align:center}
 .profile-trigger{background:#14243a;border:1px solid #36506e;color:#f4f7fb;border-radius:11px;padding:10px 14px;font-size:13px;font-weight:800;cursor:pointer}
 .profile-trigger:hover{border-color:#55dca7;background:#18364a}
 .profile-overlay{position:fixed;inset:0;z-index:1000;background:rgba(3,8,16,.82);backdrop-filter:blur(9px);display:flex;align-items:center;justify-content:center;padding:18px}
@@ -138,7 +140,7 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
     </div>
     <div class="exchange-note" id="exchangeRateNote">USD conversion uses the latest NBE indicative reference rate.</div>
     <button class="refresh-wallet" id="refreshWallet" type="button">Refresh balance</button>
-    <button class="deposit-open" id="openDeposit" type="button" disabled>Wallet deposit</button>
+    <div class="wallet-action-row"><button class="deposit-open" id="openDeposit" type="button" disabled>Wallet deposit</button><button class="transactions-open" id="openTransactions" type="button" disabled>Transactions</button></div>
   </div>
 </section>
 
@@ -254,6 +256,17 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
       <button class="deposit-submit" id="submitDeposit" type="button" disabled>Submit deposit</button>
       <div class="deposit-message" id="depositMessage" aria-live="polite">Payment accounts will appear when the game loads.</div>
     </div>
+  </section>
+</div>
+
+<div class="profile-overlay" id="transactionsOverlay" hidden>
+  <section class="profile-modal" role="dialog" aria-modal="true" aria-labelledby="transactionsModalTitle">
+    <div class="profile-modal-head">
+      <div><div class="eyebrow">MEGA POWER WALLET</div><h2 id="transactionsModalTitle">Transactions</h2><p class="hint">Your deposit history for this game.</p></div>
+      <button class="profile-close" id="closeTransactions" type="button" aria-label="Close transactions">×</button>
+    </div>
+    <div id="transactionsMessage" class="transaction-empty" aria-live="polite">Loading transactions...</div>
+    <div id="transactionsList" class="transaction-list"></div>
   </section>
 </div>
 
@@ -863,6 +876,7 @@ async function loadPlayerProfile() {
     }
     if (result.exists && result.displayName && result.phoneNumber) {
       document.getElementById("openDeposit").disabled = false;
+      document.getElementById("openTransactions").disabled = false;
       document.getElementById("profileModalTitle").textContent = "Your profile";
       document.getElementById("profileModalHint").textContent = "Edit your name or phone number whenever you need.";
       document.getElementById("profileOverlay").hidden = true;
@@ -873,6 +887,7 @@ async function loadPlayerProfile() {
       document.getElementById("profileModalTitle").textContent = result.exists ? "Complete your player profile" : "Create your player profile";
       document.getElementById("profileModalHint").textContent = "Enter your name and phone number once to join games.";
       document.getElementById("openDeposit").disabled = true;
+      document.getElementById("openTransactions").disabled = true;
       document.getElementById("profileOverlay").hidden = false;
       document.getElementById("openProfile").hidden = true;
     }
@@ -957,6 +972,7 @@ savePlayerNameButton.addEventListener("click", async () => {
     profileSaved = true;
     document.getElementById("profileButtonLabel").textContent = displayName;
     document.getElementById("openDeposit").disabled = false;
+    document.getElementById("openTransactions").disabled = false;
     document.getElementById("profileModalTitle").textContent = "Your profile";
     document.getElementById("profileModalHint").textContent = "Edit your name or phone number whenever you need.";
     document.getElementById("openProfile").hidden = false;
@@ -970,6 +986,73 @@ savePlayerNameButton.addEventListener("click", async () => {
     savePlayerNameButton.disabled = false;
     savePlayerNameButton.textContent = "Save profile";
   }
+});
+
+async function loadTransactions() {
+  const data = initData();
+  const message = document.getElementById("transactionsMessage");
+  const list = document.getElementById("transactionsList");
+  list.replaceChildren();
+  if (!data || !gameId) {
+    message.textContent = !data ? "Please open the Mini App using Telegram." : "Game link is missing its game ID.";
+    return;
+  }
+  message.textContent = "Loading transactions...";
+  try {
+    const response = await fetch("/api/transactions", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      cache: "no-store",
+      body: JSON.stringify({initData:data, game_id:gameId})
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.error || "Could not load transactions.");
+    const rows = Array.isArray(result.transactions) ? result.transactions : [];
+    if (!rows.length) {
+      message.textContent = "No transactions yet.";
+      return;
+    }
+    message.textContent = rows.length + " transaction" + (rows.length === 1 ? "" : "s");
+    rows.forEach(row => {
+      const item = document.createElement("div");
+      item.className = "transaction-item";
+      const top = document.createElement("div");
+      top.className = "transaction-top";
+      const amount = document.createElement("div");
+      amount.className = "transaction-amount";
+      amount.textContent = Number(row.amount || 0).toLocaleString() + " ETB";
+      const status = document.createElement("span");
+      status.className = "transaction-status";
+      status.textContent = String(row.status || "pending").replace(/_/g," ");
+      top.append(amount,status);
+      const meta = document.createElement("div");
+      meta.className = "transaction-meta";
+      const date = row.created_at ? new Date(row.created_at).toLocaleString() : "Date unavailable";
+      meta.textContent = [row.payment_method || "Payment method unavailable", row.transaction_reference ? "Reference: " + row.transaction_reference : "", date].filter(Boolean).join(" · ");
+      item.append(top,meta);
+      list.appendChild(item);
+    });
+  } catch (error) {
+    message.textContent = error.message || "Unable to load transactions.";
+  }
+}
+
+document.getElementById("openTransactions").addEventListener("click", async () => {
+  if (!profileSaved) {
+    document.getElementById("profileOverlay").hidden = false;
+    return;
+  }
+  document.getElementById("transactionsOverlay").hidden = false;
+  await loadTransactions();
+});
+document.getElementById("closeTransactions").addEventListener("click", () => {
+  document.getElementById("transactionsOverlay").hidden = true;
+});
+document.getElementById("transactionsOverlay").addEventListener("click", event => {
+  if (event.target.id === "transactionsOverlay") document.getElementById("transactionsOverlay").hidden = true;
+});
+document.getElementById("transactionsOverlay").addEventListener("keydown", event => {
+  if (event.key === "Escape") document.getElementById("transactionsOverlay").hidden = true;
 });
 
 document.getElementById("openDeposit").addEventListener("click", () => {

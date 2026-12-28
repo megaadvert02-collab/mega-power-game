@@ -249,9 +249,14 @@
       <div id="ownerLabel" class="brand"></div>
     </div>
 
+    <div id="ownerFreeAccessCard" class="card hidden">
+      <h2>Super Admin — Unlimited Free Access</h2>
+      <p class="muted">Your platform-owner account has full access. Creating and starting games is always free. No admin wallet, deposit, free-trial limit, or commission applies.</p>
+    </div>
+
     <nav class="admin-nav" id="adminNav" aria-label="Admin sections">
-      <button type="button" class="active-tab" data-admin-tab="overview" onclick="switchAdminTab('overview')">Overview & Wallet</button>
-      <button type="button" data-admin-tab="deposits" onclick="switchAdminTab('deposits')">Deposit</button>
+      <button type="button" class="active-tab" id="overviewTabButton" data-admin-tab="overview" onclick="switchAdminTab('overview')">Overview & Wallet</button>
+      <button type="button" id="depositsTabButton" data-admin-tab="deposits" onclick="switchAdminTab('deposits')">Deposit</button>
       <button type="button" data-admin-tab="payments" onclick="switchAdminTab('payments')">Payment Setup</button>
       <button type="button" class="hidden" id="adminsTabButton" data-admin-tab="admins" onclick="switchAdminTab('admins')">Administrators</button>
     </nav>
@@ -807,8 +812,11 @@ async function initialize() {
     if (isOwner) {
       document.getElementById("ownerLabel").textContent =
         "PLATFORM OWNER • SUPER ADMIN";
-      document.getElementById("adminWalletDepositCard")
-        .classList.remove("hidden");
+      document.getElementById("ownerFreeAccessCard").classList.remove("hidden");
+      document.getElementById("myAdminWalletCard").classList.add("hidden");
+      document.getElementById("adminSelfDepositCard").classList.add("hidden");
+      document.getElementById("overviewTabButton").classList.add("hidden");
+      document.getElementById("depositsTabButton").classList.add("hidden");
     }
 
     if (canManageAdmins) {
@@ -825,9 +833,11 @@ async function initialize() {
       document.getElementById("gameManagerBtn").classList.remove("hidden");
     }
 
-    switchAdminTab("overview");
-    await loadAdminWallet();
-    await loadAdminWalletDeposits();
+    switchAdminTab(isOwner ? "payments" : "overview");
+    if (!isOwner) {
+      await loadAdminWallet();
+      await loadAdminWalletDeposits();
+    }
     await loadPaymentDevices();
     await loadPaymentAccounts();
 
@@ -850,6 +860,7 @@ function formatDate(value) {
  // -----------------------------------------------------
 
  async function loadAdminWallet() {
+   if (currentAdmin?.is_platform_owner === true) return;
    const button = document.getElementById("refreshAdminWalletBtn");
    const balance = document.getElementById("myAdminWalletBalance");
    const trials = document.getElementById("myAdminFreeTrials");
@@ -937,6 +948,7 @@ function renderAdminDepositAccount() {
 }
 
 async function loadAdminWalletDeposits() {
+  if (currentAdmin?.is_platform_owner === true) return;
   const rows = document.getElementById("adminWalletDepositRows");
   rows.innerHTML = "<tr><td colspan='5'>Loading deposits...</td></tr>";
   try {
@@ -1451,8 +1463,8 @@ async function loadAdmins() {
       const statusCell = cell(admin.status);
       statusCell.className = admin.status;
 
-      cell(Number(admin.wallet_balance || 0).toFixed(2));
-      cell(admin.free_trials_remaining ?? 0);
+      cell(admin.is_platform_owner ? "Not required" : Number(admin.wallet_balance || 0).toFixed(2));
+      cell(admin.is_platform_owner ? "Unlimited" : (admin.free_trials_remaining ?? 0));
 
       const actions = document.createElement("td");
 
@@ -1601,7 +1613,10 @@ document.getElementById("addAdminForm").addEventListener(
 async function refreshDashboard() {
   hideMessage();
 
-  await loadAdminWallet();
+  if (currentAdmin?.is_platform_owner !== true) {
+    await loadAdminWallet();
+    await loadAdminWalletDeposits();
+  }
   await loadPaymentDevices();
   await loadPaymentAccounts();
 

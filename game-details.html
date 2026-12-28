@@ -706,16 +706,12 @@ function renderGame(game, slots, participants, payments, winners = []) {
   document.getElementById("reservationPolicy").textContent =
     game.reservation_policy || "Unknown";
 
-  document.getElementById("summaryEntryFee").textContent =
-    (game.entry_fee ?? 0) + " " + (game.currency || "ETB");
-
   renderNumberBoard(slots);
   renderParticipants(participants);
   renderPayments(payments, participants);
   renderDrawState();
   renderWinnerResults(currentWinners);
   renderLiveDrawPanel(liveDrawSession);
-  updateSelectionSummary();
 }
 
 function renderNumberBoard(slots) {
@@ -731,7 +727,6 @@ function renderNumberBoard(slots) {
     const status = String(slot.status || "unknown").toLowerCase();
     const number = Number(slot.number);
     const available = status === "available";
-    const selected = selectedNumbers.has(number);
     const player = slot.participant_id
       ? participantMap.get(String(slot.participant_id))
       : null;
@@ -741,7 +736,6 @@ function renderNumberBoard(slots) {
     if (available) className = "available";
     if (status === "reserved") className = "reserved";
     if (status === "paid") className = "paid";
-    if (selected) className += " selected";
     if (contactable) className += " contactable";
     else if (!available && player) className += " no-contact";
     const playerName = player?.full_name || "";

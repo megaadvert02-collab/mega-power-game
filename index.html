@@ -105,6 +105,21 @@ button.primary:disabled{opacity:.45;cursor:not-allowed}
 .name-message,.deposit-message{font-size:12px;line-height:1.5;color:#a9bad0;margin-top:10px;overflow-wrap:anywhere}
 .deposit-account{background:#14243a;border:1px solid #2b4161;border-radius:9px;padding:10px;margin-top:10px;font-size:12px;line-height:1.6;color:#d8e3f1}
 .deposit-submit{width:100%;background:#3979dc;color:white;border:0;border-radius:9px;padding:12px;font-weight:800;margin-top:12px;cursor:pointer}
+.payment-country{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:linear-gradient(120deg,#142d48,#102238);border:1px solid #3b5878;border-radius:12px;margin:12px 0}
+.payment-country strong{display:block;font-size:14px}.payment-country small{display:block;color:#9fb2ca;font-size:11px;margin-top:4px}
+.payment-country .country-flag{font-size:27px}
+.payment-section-title{font-size:11px;font-weight:800;letter-spacing:1px;color:#9fb2ca;margin:16px 0 9px;text-transform:uppercase}
+.payment-method-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.payment-method-card{display:flex;align-items:center;gap:10px;text-align:left;min-height:66px;padding:11px;background:#101e32;border:1px solid #344b68;border-radius:12px;color:#f4f7fb;cursor:pointer}
+.payment-method-card:focus-visible{outline:2px solid #55dca7;outline-offset:2px}
+.payment-method-card.active{border-color:#35c98d;background:#123629;box-shadow:0 0 0 1px rgba(53,201,141,.15)}
+.payment-method-card.demo{opacity:.78}
+.payment-method-card .payment-logo{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;background:#1b304b;border-radius:9px;font-size:19px;font-weight:900}
+.payment-method-card strong{display:block;font-size:12px}.payment-method-card small{display:block;color:#91a2bb;font-size:10px;margin-top:4px}
+.payment-country-note{font-size:11px;line-height:1.5;color:#91a2bb;margin:9px 0}
+.payment-method-grid .payment-method-card{min-width:0}
+@media(max-width:390px){.payment-method-grid{grid-template-columns:1fr}}
+
 footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
 @media(max-width:760px){.wallet-top{align-items:flex-start;flex-direction:column}.wallet-tools{width:100%}.layout{grid-template-columns:1fr}.summary{position:static}.stats{justify-content:center;gap:10px}.stat{width:100px;height:100px;flex-basis:100px;padding:9px}.stat strong{font-size:20px}.numbers{grid-template-columns:repeat(5,minmax(0,1fr))}.num{min-height:48px}}</style>
 </head>
@@ -243,8 +258,24 @@ footer{text-align:center;color:#73849d;font-size:12px;margin-top:25px}
       <button class="profile-close" id="closeDeposit" type="button" aria-label="Close deposit">×</button>
     </div>
     <div class="profile-deposit" id="profileDeposit">
-      <label for="depositMethod">Payment method</label>
-      <select id="depositMethod" disabled><option value="">Loading payment accounts...</option></select>
+      <div class="payment-country" aria-label="Detected country">
+        <div><strong>🌍 Your country: Ethiopia</strong><small>Recommended payment methods for your location</small></div>
+        <span class="country-flag" aria-hidden="true">🇪🇹</span>
+      </div>
+      <div class="payment-section-title">Recommended in Ethiopia</div>
+      <div class="payment-method-grid" id="localPaymentMethods" aria-label="Available Ethiopian payment methods">
+        <div class="payment-country-note">Loading Telebirr and CBE availability…</div>
+      </div>
+      <div class="payment-section-title">International payment options</div>
+      <div class="payment-method-grid" id="internationalPaymentMethods">
+        <button class="payment-method-card demo" type="button" data-demo-method="Binance Pay"><span class="payment-logo">₿</span><span><strong>Binance Pay</strong><small>Not enabled in Ethiopia</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Bybit Pay"><span class="payment-logo">B</span><span><strong>Bybit Pay</strong><small>Display option only</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Solana"><span class="payment-logo">◎</span><span><strong>Solana</strong><small>Display option only</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="PayPal"><span class="payment-logo">P</span><span><strong>PayPal</strong><small>Display option only</small></span></button>
+        <button class="payment-method-card demo" type="button" data-demo-method="Visa / Mastercard"><span class="payment-logo">💳</span><span><strong>Visa / Mastercard</strong><small>Display option only</small></span></button>
+      </div>
+      <p class="payment-country-note" id="paymentCountryMessage" aria-live="polite">For Ethiopia, choose Telebirr or CBE when your game administrator has enabled the account. International methods are shown for display only and do not accept payments.</p>
+      <select id="depositMethod" disabled hidden aria-hidden="true"><option value="">Loading payment accounts...</option></select>
       <div class="deposit-account" id="depositAccount">Loading payment accounts...</div>
       <label for="depositAmount">Amount (ETB)</label>
       <input id="depositAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter amount">
@@ -498,17 +529,46 @@ function buildBoard() {
 
 function renderPaymentAccounts() {
   depositMethod.replaceChildren();
+  const localGrid = document.getElementById("localPaymentMethods");
+  localGrid.replaceChildren();
 
-  paymentAccounts.forEach(account => {
+  const preferredOrder = ["Telebirr", "CBE"];
+  const sortedAccounts = [...paymentAccounts].sort((a,b) =>
+    preferredOrder.indexOf(a.payment_method) - preferredOrder.indexOf(b.payment_method)
+  );
+  sortedAccounts.forEach(account => {
     const option = document.createElement("option");
     option.value = account.payment_method;
     option.textContent = account.payment_method;
     depositMethod.appendChild(option);
+
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "payment-method-card";
+    card.dataset.realMethod = account.payment_method;
+    const logo = document.createElement("span");
+    logo.className = "payment-logo";
+    logo.textContent = account.payment_method === "Telebirr" ? "T" : account.payment_method === "CBE" ? "C" : "₿";
+    const copy = document.createElement("span");
+    const name = document.createElement("strong");
+    name.textContent = account.payment_method;
+    const sub = document.createElement("small");
+    sub.textContent = "Available for Ethiopia";
+    copy.append(name,sub);
+    card.append(logo,copy);
+    card.addEventListener("click", () => {
+      depositMethod.value = account.payment_method;
+      updateDepositAccount();
+      document.getElementById("paymentCountryMessage").textContent =
+        account.payment_method + " selected. Follow the account details below, then submit your transaction reference.";
+    });
+    localGrid.appendChild(card);
   });
 
   if (!paymentAccounts.length) {
     depositMethod.disabled = true;
     submitDepositButton.disabled = true;
+    localGrid.textContent = "Telebirr and CBE are not configured by this game's administrator yet.";
     depositAccount.textContent = "This game's admin has not configured active payment accounts.";
     depositMessage.textContent = "Please contact the game administrator.";
     return;
@@ -516,6 +576,7 @@ function renderPaymentAccounts() {
 
   depositMethod.disabled = false;
   submitDepositButton.disabled = false;
+  depositMethod.value = sortedAccounts[0].payment_method;
   updateDepositAccount();
 }
 
@@ -539,6 +600,11 @@ function updateDepositAccount() {
     return;
   }
 
+  document.querySelectorAll("#localPaymentMethods [data-real-method]").forEach(card => {
+    const active = card.dataset.realMethod === depositMethod.value;
+    card.classList.toggle("active", active);
+    card.setAttribute("aria-pressed", String(active));
+  });
   depositAccount.replaceChildren();
 
   const method = document.createElement("strong");
@@ -1004,6 +1070,14 @@ document.getElementById("profileOverlay").addEventListener("keydown", event => {
   if (event.key === "Escape" && profileSaved) document.getElementById("profileOverlay").hidden = true;
 });
 depositMethod.addEventListener("change", updateDepositAccount);
+document.querySelectorAll("#internationalPaymentMethods [data-demo-method]").forEach(card => {
+  card.addEventListener("click", () => {
+    const method = card.dataset.demoMethod;
+    document.getElementById("paymentCountryMessage").textContent =
+      method + " is shown as an international payment option, but it is not connected and cannot accept deposits. For Ethiopia, please select Telebirr or CBE.";
+    document.querySelectorAll("#internationalPaymentMethods [data-demo-method]").forEach(item => item.classList.remove("active"));
+  });
+});
 
 submitDepositButton.addEventListener("click", async () => {
   const data = initData();

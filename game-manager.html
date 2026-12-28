@@ -533,11 +533,14 @@ async function initialize() {
     const session = await establishAdminSession();
 
     currentAdmin = session.administrator;
-    const nameInput = document.getElementById("name");
-    if (nameInput && !nameInput.value) nameInput.value = currentAdmin.display_name || currentAdmin.first_name || "My Game";
 
     if (!currentAdmin) {
       throw new Error("Administrator information was not returned.");
+    }
+
+    const nameInput = document.getElementById("name");
+    if (nameInput && !nameInput.value) {
+      nameInput.value = currentAdmin.display_name || currentAdmin.first_name || "My Game";
     }
 
     const permissions = currentAdmin.permissions || [];

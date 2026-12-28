@@ -751,6 +751,7 @@ async function loadNumbers() {
     renderBoard();
     update();
     renderPublicWinnerAnnouncement(result.winners || []);
+    renderPublicDrawState(result.drawState || null, result.numbers || []);
     refreshCurrencyDisplay();
 
     if (game.status !== "open") {

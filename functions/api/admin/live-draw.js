@@ -1,3 +1,4 @@
+import { notifyMegaPowerWinners } from "./_winner-notifications.js";
 // MEGA POWER - LiveKit live draw API (live video only; no recording).
 import { authenticateAdminRequest, supabaseRequest } from "./_auth.js";
 
@@ -275,7 +276,8 @@ export async function onRequestPost({ request, env }) {
       if (!result?.success) {
         return json({ success: false, error: "The winning number could not be confirmed." }, 400);
       }
-      return json({ success: true, ...result });
+      const winnerNotifications = await notifyMegaPowerWinners(env, gameId, result.winner || result.winners || []);
+      return json({ success: true, ...result, winner_notifications: winnerNotifications });
     }
 
     return json({ success: false, error: "Choose a valid live-draw action." }, 400);

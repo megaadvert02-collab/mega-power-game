@@ -839,6 +839,7 @@ submitDepositButton.addEventListener("click", async () => {
 
     depositAmount.value = "";
     depositReference.value = "";
+    if (result.matchingSuccess === true) await loadWallet();
   } catch (error) {
     depositMessage.textContent = error.message;
   } finally {
